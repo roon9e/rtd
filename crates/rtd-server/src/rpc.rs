@@ -497,6 +497,7 @@ fn build_config(config: &ServerConfig) -> Object {
         base_lang_pack_version: None,
         reactions_default: None,
         autologin_token: None,
+        fpnv_allowed: false,
     }))
 }
 

@@ -7,11 +7,11 @@
 use rtd_bin::Writer;
 use rtd_tg::{
     AuthBindTempAuthKey, Bool, BotCommand, BotInfo, BotVerification, ButtonType,
-    ChannelsJoinChannel, ChannelsToggleForum, ChatAdminRights, Decoder, InitConnection,
-    InputChannel, InputInvoice, InputPeer, InvokeAfterMsg, InvokeAfterMsgs, InvokeWithLayer,
-    KeyboardButton, MessageEntity, MessageMedia, MessagesChatInviteJoinResult,
-    MessagesDeleteMessages, Method, Object, SendMessageAction, TextWithEntities, Update,
-    WebViewResult,
+    ChannelsJoinChannel, ChannelsToggleForum, ChatAdminRights, Decoder, HelpGetConfig,
+    HelpGetNearestDc, InitConnection, InputChannel, InputInvoice, InputPeer, InvokeAfterMsg,
+    InvokeAfterMsgs, InvokeWithLayer, KeyboardButton, MessageEntity, MessageMedia,
+    MessagesChatInviteJoinResult, MessagesDeleteMessages, Method, Object, SendMessageAction,
+    TextWithEntities, Update, WebViewResult,
 };
 use rtd_tlprofile::{
     Admission, AdmitError, Dispatcher, FrozenObject, Limits, Profile, ProjectionError, RouteMode,
@@ -1391,5 +1391,64 @@ fn widget_media_projects_to_unsupported_in_historical_profiles() {
             "Layer 233 did not keep the widget"
         ),
         other => panic!("unexpected {other:?}"),
+    }
+}
+
+/// Layer 234 gave `Config` a new optional field, so `help.getConfig` is no longer
+/// wire-identical across 225–234 and drops out of the wire-invariant terminal
+/// set: an unprofiled admission now requires an exact profile. `help.getNearestDc`
+/// carries no arguments and remains wire-invariant.
+#[test]
+fn get_config_requires_a_profile_after_layer_234() {
+    const GET_CONFIG_ID: u32 = 0xc4f9_186b;
+    const GET_NEAREST_DC_ID: u32 = 0x1fb3_3026;
+
+    let config = encode_method(&Method::HelpGetConfig(Box::new(HelpGetConfig)));
+    assert_eq!(
+        admit_unprofiled(&config).unwrap_err(),
+        AdmitError::RequiresProfile(GET_CONFIG_ID)
+    );
+
+    let nearest = encode_method(&Method::HelpGetNearestDc(Box::new(HelpGetNearestDc)));
+    let admission = admit_unprofiled(&nearest).expect("help.getNearestDc is invariant");
+    assert_eq!(admission.effective_profile, None);
+    assert_eq!(admission.wire_id, GET_NEAREST_DC_ID);
+}
+
+/// A Layer 234 optional field on an existing constructor is dropped when the
+/// canonical value is encoded for 225–233. `updateChannelTooLong` gained
+/// `last_msg_id:flags.1?int` and `last_msg_date:flags.1?int`; the canonical value
+/// carries them, and the historical decoder reads both back as `None`.
+#[test]
+fn layer_234_optional_field_drops_for_historical_profiles() {
+    let value = Object::Update(Box::new(Update::UpdateChannelTooLong {
+        flags: 1 << 1,
+        channel_id: 7,
+        pts: None,
+        last_msg_id: Some(100),
+        last_msg_date: Some(200),
+    }));
+    let frozen = FrozenObject::freeze(value.clone()).expect("freeze");
+
+    for layer in 225..=233 {
+        let profile = resolve_profile(layer).expect("enabled layer resolves");
+        let mut writer = Writer::new();
+        frozen
+            .encode(profile, &mut writer)
+            .unwrap_or_else(|error| panic!("layer {layer} encode: {error:?}"));
+        match decode_object(profile, &writer.into_vec(), Limits::default()).expect("decode") {
+            Object::Update(update) => match *update {
+                Update::UpdateChannelTooLong {
+                    last_msg_id,
+                    last_msg_date,
+                    ..
+                } => assert!(
+                    last_msg_id.is_none() && last_msg_date.is_none(),
+                    "layer {layer} kept a Layer 234 field"
+                ),
+                other => panic!("layer {layer}: unexpected {other:?}"),
+            },
+            other => panic!("layer {layer}: unexpected {other:?}"),
+        }
     }
 }

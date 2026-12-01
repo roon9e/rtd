@@ -272,8 +272,8 @@ mod tests {
     fn loads_real_manifest() {
         let manifest = load_manifest(std::path::Path::new("../../schema/layers/manifest.json"));
         let manifest = manifest.expect("manifest loads");
-        assert_eq!(manifest.canonical_layer, 233);
-        assert_eq!(manifest.layers.len(), 9);
+        assert_eq!(manifest.canonical_layer, 234);
+        assert_eq!(manifest.layers.len(), 10);
     }
 
     #[test]
@@ -288,7 +288,7 @@ mod tests {
         let config = config.expect("config loads");
         assert_eq!(
             config.enabled_layers,
-            vec![225, 226, 227, 228, 229, 230, 231, 232, 233]
+            vec![225, 226, 227, 228, 229, 230, 231, 232, 233, 234]
         );
     }
 }

@@ -121,19 +121,6 @@ not unavailable, without clamping to the canonical layer.
 - **WHEN** a request selects an enabled non-canonical layer with a servable route
 - **THEN** the request is served on that layer rather than refused or clamped
 
-### Requirement: Canonical layer 233
-
-The system SHALL use canonical layer 233, with exact profiles 225 through 233 generated, and
-SHALL admit a request only against an exact supported profile.
-
-#### Scenario: Canonical is 233
-- **WHEN** the generator runs
-- **THEN** it reports canonical 233 with layers 225–233 enabled and accepts the reviewed policy
-
-#### Scenario: New layout flags are canonical-only
-- **WHEN** a canonical `channel`/`user` carrying the new sidebar flags is encoded for 225–232
-- **THEN** the flags are dropped
-
 ### Requirement: Required-field route defaulting
 
 The system SHALL admit a historical `channels.toggleForum` request that cannot express the
@@ -156,3 +143,16 @@ encoding it for an exact profile before 233, instead of dropping the media.
 #### Scenario: Widget media survives at 233
 - **WHEN** a canonical message media widget is encoded for profile 233
 - **THEN** the widget is emitted unchanged
+
+### Requirement: Canonical layer 234
+
+The system SHALL use canonical layer 234, with exact profiles 225 through 234 generated, and
+SHALL admit a request only against an exact supported profile.
+
+#### Scenario: Canonical is 234
+- **WHEN** the generator runs
+- **THEN** it reports canonical 234 with layers 225–234 enabled and accepts the reviewed policy
+
+#### Scenario: New optional fields are canonical-only
+- **WHEN** a canonical constructor carrying a Layer 234 optional field or list is encoded for 225–233
+- **THEN** the field or list is dropped

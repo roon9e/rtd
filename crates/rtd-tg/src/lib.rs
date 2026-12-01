@@ -5,7 +5,7 @@
 //! Generated canonical Telegram API value model.
 
 /// The canonical schema layer.
-pub const LAYER: i32 = 233;
+pub const LAYER: i32 = 234;
 
 /// Decode limits enforced while materializing a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -11355,6 +11355,7 @@ pub enum ChatFull {
         about: ::std::string::String,
         chat_photo: ::std::boxed::Box<Photo>,
         linked_peers: ::std::vec::Vec<CommunityPeer>,
+        notify_settings: Option<::std::boxed::Box<PeerNotifySettings>>,
         admins_count: Option<i32>,
         kicked_count: Option<i32>,
         peer_link_requests_pending: Option<i32>,
@@ -11366,7 +11367,7 @@ impl ChatFull {
         match self {
             ChatFull::ChannelFull { .. } => 0xc4c4dd40,
             ChatFull::ChatFull { .. } => 0x2633421b,
-            ChatFull::CommunityFull { .. } => 0xcbb7a507,
+            ChatFull::CommunityFull { .. } => 0x706702fb,
         }
     }
 
@@ -11898,12 +11899,16 @@ impl ChatFull {
                 about,
                 chat_photo,
                 linked_peers,
+                notify_settings,
                 admins_count,
                 kicked_count,
                 peer_link_requests_pending,
             } => {
-                __w.put_u32(0xcbb7a507);
-                let mut __flags_flags = *flags & !0x00000007u32;
+                __w.put_u32(0x706702fb);
+                let mut __flags_flags = *flags & !0x0000000fu32;
+                if notify_settings.is_some() {
+                    __flags_flags |= 1u32 << 3;
+                }
                 if admins_count.is_some() {
                     __flags_flags |= 1u32 << 1;
                 }
@@ -11920,6 +11925,9 @@ impl ChatFull {
                 __w.put_vector_header(linked_peers.len());
                 for item in linked_peers.iter() {
                     item.encode(__w);
+                }
+                if let Some(value) = notify_settings {
+                    value.encode(__w);
                 }
                 if let Some(value) = admins_count {
                     __w.put_i32(*value);
@@ -12460,11 +12468,15 @@ impl ChatFull {
                 about,
                 chat_photo,
                 linked_peers,
+                notify_settings,
                 admins_count,
                 kicked_count,
                 peer_link_requests_pending,
             } => {
-                let mut __flags_flags = *flags & !0x00000007u32;
+                let mut __flags_flags = *flags & !0x0000000fu32;
+                if notify_settings.is_some() {
+                    __flags_flags |= 1u32 << 3;
+                }
                 if admins_count.is_some() {
                     __flags_flags |= 1u32 << 1;
                 }
@@ -12481,6 +12493,9 @@ impl ChatFull {
                 __w.put_vector_header(linked_peers.len());
                 for item in linked_peers.iter() {
                     item.encode(__w);
+                }
+                if let Some(value) = notify_settings {
+                    value.encode(__w);
                 }
                 if let Some(value) = admins_count {
                     __w.put_i32(*value);
@@ -13075,7 +13090,7 @@ impl ChatFull {
                     reactions_limit,
                 })
             }
-            0xcbb7a507 => {
+            0x706702fb => {
                 let flags = __d.take_u32()?;
                 let id: i64 = __d.take_i64()?;
                 let about: ::std::string::String = __d.take_string()?.to_owned();
@@ -13098,6 +13113,17 @@ impl ChatFull {
                     }
                     items
                 };
+                let notify_settings: Option<::std::boxed::Box<PeerNotifySettings>> =
+                    if flags & (1u32 << 3) != 0 {
+                        Some({
+                            __d.enter()?;
+                            let value = PeerNotifySettings::decode(__d)?;
+                            __d.leave();
+                            ::std::boxed::Box::new(value)
+                        })
+                    } else {
+                        None
+                    };
                 let admins_count: Option<i32> = if flags & (1u32 << 1) != 0 {
                     Some(__d.take_i32()?)
                 } else {
@@ -13119,6 +13145,7 @@ impl ChatFull {
                     about,
                     chat_photo,
                     linked_peers,
+                    notify_settings,
                     admins_count,
                     kicked_count,
                     peer_link_requests_pending,
@@ -14694,6 +14721,7 @@ pub struct Config {
     pub revoke_pm_inbox: bool,
     pub blocked_mode: bool,
     pub force_try_ipv6: bool,
+    pub fpnv_allowed: bool,
     pub date: i32,
     pub expires: i32,
     pub test_mode: bool,
@@ -14748,7 +14776,7 @@ impl Config {
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
         __w.put_u32(0xcc1a241e);
-        let mut __flags_flags = self.flags & !0x0001dfddu32;
+        let mut __flags_flags = self.flags & !0x0003dfddu32;
         if self.default_p2p_contacts {
             __flags_flags |= 1u32 << 3;
         }
@@ -14763,6 +14791,9 @@ impl Config {
         }
         if self.force_try_ipv6 {
             __flags_flags |= 1u32 << 14;
+        }
+        if self.fpnv_allowed {
+            __flags_flags |= 1u32 << 17;
         }
         if self.tmp_sessions.is_some() {
             __flags_flags |= 1u32 << 0;
@@ -14869,7 +14900,7 @@ impl Config {
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
-        let mut __flags_flags = self.flags & !0x0001dfddu32;
+        let mut __flags_flags = self.flags & !0x0003dfddu32;
         if self.default_p2p_contacts {
             __flags_flags |= 1u32 << 3;
         }
@@ -14884,6 +14915,9 @@ impl Config {
         }
         if self.force_try_ipv6 {
             __flags_flags |= 1u32 << 14;
+        }
+        if self.fpnv_allowed {
+            __flags_flags |= 1u32 << 17;
         }
         if self.tmp_sessions.is_some() {
             __flags_flags |= 1u32 << 0;
@@ -15002,6 +15036,7 @@ impl Config {
         let revoke_pm_inbox: bool = flags & (1u32 << 6) != 0;
         let blocked_mode: bool = flags & (1u32 << 8) != 0;
         let force_try_ipv6: bool = flags & (1u32 << 14) != 0;
+        let fpnv_allowed: bool = flags & (1u32 << 17) != 0;
         let date: i32 = __d.take_i32()?;
         let expires: i32 = __d.take_i32()?;
         let test_mode: bool = __d.take_bool()?;
@@ -15112,6 +15147,7 @@ impl Config {
             revoke_pm_inbox,
             blocked_mode,
             force_try_ipv6,
+            fpnv_allowed,
             date,
             expires,
             test_mode,
@@ -17646,18 +17682,20 @@ pub enum DraftMessage {
         effect: Option<i64>,
         suggested_post: Option<::std::boxed::Box<SuggestedPost>>,
         rich_message: Option<::std::boxed::Box<RichMessage>>,
+        ai_style: Option<::std::boxed::Box<InputAiComposeStyle>>,
     },
     DraftMessageEmpty {
         flags: u32,
         date: Option<i32>,
+        ai_style: Option<::std::boxed::Box<InputAiComposeStyle>>,
     },
 }
 impl DraftMessage {
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         match self {
-            DraftMessage::DraftMessage { .. } => 0x60fe3294,
-            DraftMessage::DraftMessageEmpty { .. } => 0x1b0c841a,
+            DraftMessage::DraftMessage { .. } => 0x9cb1d4fa,
+            DraftMessage::DraftMessageEmpty { .. } => 0x22c44bc8,
         }
     }
 
@@ -17676,9 +17714,10 @@ impl DraftMessage {
                 effect,
                 suggested_post,
                 rich_message,
+                ai_style,
             } => {
-                __w.put_u32(0x60fe3294);
-                let mut __flags_flags = *flags & !0x000003fau32;
+                __w.put_u32(0x9cb1d4fa);
+                let mut __flags_flags = *flags & !0x000007fau32;
                 if *no_webpage {
                     __flags_flags |= 1u32 << 1;
                 }
@@ -17702,6 +17741,9 @@ impl DraftMessage {
                 }
                 if rich_message.is_some() {
                     __flags_flags |= 1u32 << 9;
+                }
+                if ai_style.is_some() {
+                    __flags_flags |= 1u32 << 10;
                 }
                 __w.put_u32(__flags_flags);
                 if let Some(value) = reply_to {
@@ -17727,16 +17769,29 @@ impl DraftMessage {
                 if let Some(value) = rich_message {
                     value.encode(__w);
                 }
+                if let Some(value) = ai_style {
+                    value.encode(__w);
+                }
             }
-            DraftMessage::DraftMessageEmpty { flags, date } => {
-                __w.put_u32(0x1b0c841a);
-                let mut __flags_flags = *flags & !0x00000001u32;
+            DraftMessage::DraftMessageEmpty {
+                flags,
+                date,
+                ai_style,
+            } => {
+                __w.put_u32(0x22c44bc8);
+                let mut __flags_flags = *flags & !0x00000003u32;
                 if date.is_some() {
                     __flags_flags |= 1u32 << 0;
+                }
+                if ai_style.is_some() {
+                    __flags_flags |= 1u32 << 1;
                 }
                 __w.put_u32(__flags_flags);
                 if let Some(value) = date {
                     __w.put_i32(*value);
+                }
+                if let Some(value) = ai_style {
+                    value.encode(__w);
                 }
             }
         }
@@ -17757,8 +17812,9 @@ impl DraftMessage {
                 effect,
                 suggested_post,
                 rich_message,
+                ai_style,
             } => {
-                let mut __flags_flags = *flags & !0x000003fau32;
+                let mut __flags_flags = *flags & !0x000007fau32;
                 if *no_webpage {
                     __flags_flags |= 1u32 << 1;
                 }
@@ -17782,6 +17838,9 @@ impl DraftMessage {
                 }
                 if rich_message.is_some() {
                     __flags_flags |= 1u32 << 9;
+                }
+                if ai_style.is_some() {
+                    __flags_flags |= 1u32 << 10;
                 }
                 __w.put_u32(__flags_flags);
                 if let Some(value) = reply_to {
@@ -17807,15 +17866,28 @@ impl DraftMessage {
                 if let Some(value) = rich_message {
                     value.encode(__w);
                 }
+                if let Some(value) = ai_style {
+                    value.encode(__w);
+                }
             }
-            DraftMessage::DraftMessageEmpty { flags, date } => {
-                let mut __flags_flags = *flags & !0x00000001u32;
+            DraftMessage::DraftMessageEmpty {
+                flags,
+                date,
+                ai_style,
+            } => {
+                let mut __flags_flags = *flags & !0x00000003u32;
                 if date.is_some() {
                     __flags_flags |= 1u32 << 0;
+                }
+                if ai_style.is_some() {
+                    __flags_flags |= 1u32 << 1;
                 }
                 __w.put_u32(__flags_flags);
                 if let Some(value) = date {
                     __w.put_i32(*value);
+                }
+                if let Some(value) = ai_style {
+                    value.encode(__w);
                 }
             }
         }
@@ -17830,7 +17902,7 @@ impl DraftMessage {
     /// Decodes a value whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x60fe3294 => {
+            0x9cb1d4fa => {
                 let flags = __d.take_u32()?;
                 let no_webpage: bool = flags & (1u32 << 1) != 0;
                 let invert_media: bool = flags & (1u32 << 6) != 0;
@@ -17902,6 +17974,17 @@ impl DraftMessage {
                     } else {
                         None
                     };
+                let ai_style: Option<::std::boxed::Box<InputAiComposeStyle>> =
+                    if flags & (1u32 << 10) != 0 {
+                        Some({
+                            __d.enter()?;
+                            let value = InputAiComposeStyle::decode(__d)?;
+                            __d.leave();
+                            ::std::boxed::Box::new(value)
+                        })
+                    } else {
+                        None
+                    };
                 Ok(DraftMessage::DraftMessage {
                     flags,
                     no_webpage,
@@ -17914,20 +17997,36 @@ impl DraftMessage {
                     effect,
                     suggested_post,
                     rich_message,
+                    ai_style,
                 })
             }
-            0x1b0c841a => {
+            0x22c44bc8 => {
                 let flags = __d.take_u32()?;
                 let date: Option<i32> = if flags & (1u32 << 0) != 0 {
                     Some(__d.take_i32()?)
                 } else {
                     None
                 };
-                Ok(DraftMessage::DraftMessageEmpty { flags, date })
+                let ai_style: Option<::std::boxed::Box<InputAiComposeStyle>> =
+                    if flags & (1u32 << 1) != 0 {
+                        Some({
+                            __d.enter()?;
+                            let value = InputAiComposeStyle::decode(__d)?;
+                            __d.leave();
+                            ::std::boxed::Box::new(value)
+                        })
+                    } else {
+                        None
+                    };
+                Ok(DraftMessage::DraftMessageEmpty {
+                    flags,
+                    date,
+                    ai_style,
+                })
             }
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
-                expected: 0x60fe3294,
+                expected: 0x9cb1d4fa,
             }),
         }
     }
@@ -23287,6 +23386,112 @@ impl InlineQueryPeerType {
                 expected: 0x0e3b2d0c,
             }),
         }
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct InputAiComposeStyle {
+    pub flags: u32,
+    pub emojify: bool,
+    pub proofread: bool,
+    pub tone: Option<::std::boxed::Box<InputAiComposeTone>>,
+    pub to_lang: Option<::std::string::String>,
+}
+impl InputAiComposeStyle {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0xa82101f0;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0xa82101f0);
+        let mut __flags_flags = self.flags & !0x0000000fu32;
+        if self.emojify {
+            __flags_flags |= 1u32 << 2;
+        }
+        if self.proofread {
+            __flags_flags |= 1u32 << 3;
+        }
+        if self.tone.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.to_lang.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        __w.put_u32(__flags_flags);
+        if let Some(value) = &self.tone {
+            value.encode(__w);
+        }
+        if let Some(value) = &self.to_lang {
+            __w.put_string(value.as_str());
+        }
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x0000000fu32;
+        if self.emojify {
+            __flags_flags |= 1u32 << 2;
+        }
+        if self.proofread {
+            __flags_flags |= 1u32 << 3;
+        }
+        if self.tone.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.to_lang.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        __w.put_u32(__flags_flags);
+        if let Some(value) = &self.tone {
+            value.encode(__w);
+        }
+        if let Some(value) = &self.to_lang {
+            __w.put_string(value.as_str());
+        }
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0xa82101f0 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0xa82101f0,
+            });
+        }
+        let flags = __d.take_u32()?;
+        let emojify: bool = flags & (1u32 << 2) != 0;
+        let proofread: bool = flags & (1u32 << 3) != 0;
+        let tone: Option<::std::boxed::Box<InputAiComposeTone>> = if flags & (1u32 << 0) != 0 {
+            Some({
+                __d.enter()?;
+                let value = InputAiComposeTone::decode(__d)?;
+                __d.leave();
+                ::std::boxed::Box::new(value)
+            })
+        } else {
+            None
+        };
+        let to_lang: Option<::std::string::String> = if flags & (1u32 << 1) != 0 {
+            Some(__d.take_string()?.to_owned())
+        } else {
+            None
+        };
+        Ok(InputAiComposeStyle {
+            flags,
+            emojify,
+            proofread,
+            tone,
+            to_lang,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
     }
 }
 #[allow(clippy::large_enum_variant)]
@@ -39156,6 +39361,9 @@ pub enum MessageAction {
         domain: Option<::std::string::String>,
         app: Option<::std::boxed::Box<BotApp>>,
     },
+    MessageActionBotInvite {
+        inviter_id: i64,
+    },
     MessageActionChangeCommunity {
         flags: u32,
         community_id: Option<i64>,
@@ -39276,6 +39484,7 @@ pub enum MessageAction {
         peer_address: ::std::string::String,
         transaction_id: ::std::string::String,
         comment: Option<::std::string::String>,
+        onramp_provider_name: Option<::std::string::String>,
     },
     MessageActionGroupCall {
         flags: u32,
@@ -39422,6 +39631,24 @@ pub enum MessageAction {
         to_id: Option<::std::boxed::Box<Peer>>,
         gift_num: Option<i32>,
     },
+    MessageActionStarGiftOnchainOffer {
+        flags: u32,
+        accepted: bool,
+        declined: bool,
+        cancelled: bool,
+        expired: bool,
+        settled: bool,
+        buyer: bool,
+        cancelling: bool,
+        offer_id: i64,
+        gift: ::std::boxed::Box<StarGift>,
+        amount: i64,
+        fee_bps: i32,
+        expires_at: i32,
+        offer_address: ::std::string::String,
+        buyer_refund: Option<i64>,
+        fine: Option<i64>,
+    },
     MessageActionStarGiftPurchaseOffer {
         flags: u32,
         accepted: bool,
@@ -39526,6 +39753,7 @@ impl MessageAction {
         match self {
             MessageAction::MessageActionBoostApply { .. } => 0xcc02aa6d,
             MessageAction::MessageActionBotAllowed { .. } => 0xc516d679,
+            MessageAction::MessageActionBotInvite { .. } => 0xe509b17b,
             MessageAction::MessageActionChangeCommunity { .. } => 0x5d20bae8,
             MessageAction::MessageActionChangeCreator { .. } => 0xe188503b,
             MessageAction::MessageActionChannelCreate { .. } => 0x95d2ac92,
@@ -39552,7 +39780,7 @@ impl MessageAction {
             MessageAction::MessageActionGiftTon { .. } => 0xa8a3c699,
             MessageAction::MessageActionGiveawayLaunch { .. } => 0xa80f51e4,
             MessageAction::MessageActionGiveawayResults { .. } => 0x87e2f155,
-            MessageAction::MessageActionGramTransfer { .. } => 0x9329ea33,
+            MessageAction::MessageActionGramTransfer { .. } => 0x34f87469,
             MessageAction::MessageActionGroupCall { .. } => 0x7a0d7f42,
             MessageAction::MessageActionGroupCallScheduled { .. } => 0xb3a07661,
             MessageAction::MessageActionHistoryClear => 0x9fbab604,
@@ -39581,6 +39809,7 @@ impl MessageAction {
             MessageAction::MessageActionSetChatWallPaper { .. } => 0x5060a3f4,
             MessageAction::MessageActionSetMessagesTTL { .. } => 0x3c134d7b,
             MessageAction::MessageActionStarGift { .. } => 0xea2c31d3,
+            MessageAction::MessageActionStarGiftOnchainOffer { .. } => 0x444a6568,
             MessageAction::MessageActionStarGiftPurchaseOffer { .. } => 0x774278d4,
             MessageAction::MessageActionStarGiftPurchaseOfferDeclined { .. } => 0x73ada76b,
             MessageAction::MessageActionStarGiftUnique { .. } => 0x7e1c1187,
@@ -39634,6 +39863,10 @@ impl MessageAction {
                 if let Some(value) = app {
                     value.encode(__w);
                 }
+            }
+            MessageAction::MessageActionBotInvite { inviter_id } => {
+                __w.put_u32(0xe509b17b);
+                __w.put_i64(*inviter_id);
             }
             MessageAction::MessageActionChangeCommunity {
                 flags,
@@ -39954,20 +40187,27 @@ impl MessageAction {
                 peer_address,
                 transaction_id,
                 comment,
+                onramp_provider_name,
             } => {
-                __w.put_u32(0x9329ea33);
-                let mut __flags_flags = *flags & !0x00000003u32;
+                __w.put_u32(0x34f87469);
+                let mut __flags_flags = *flags & !0x00000007u32;
                 if *comment_encrypted {
                     __flags_flags |= 1u32 << 1;
                 }
                 if comment.is_some() {
                     __flags_flags |= 1u32 << 0;
                 }
+                if onramp_provider_name.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
                 __w.put_u32(__flags_flags);
                 __w.put_i64(*amount);
                 __w.put_string(peer_address.as_str());
                 __w.put_string(transaction_id.as_str());
                 if let Some(value) = comment {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = onramp_provider_name {
                     __w.put_string(value.as_str());
                 }
             }
@@ -40410,6 +40650,67 @@ impl MessageAction {
                     __w.put_i32(*value);
                 }
             }
+            MessageAction::MessageActionStarGiftOnchainOffer {
+                flags,
+                accepted,
+                declined,
+                cancelled,
+                expired,
+                settled,
+                buyer,
+                cancelling,
+                offer_id,
+                gift,
+                amount,
+                fee_bps,
+                expires_at,
+                offer_address,
+                buyer_refund,
+                fine,
+            } => {
+                __w.put_u32(0x444a6568);
+                let mut __flags_flags = *flags & !0x000001ffu32;
+                if *accepted {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if *declined {
+                    __flags_flags |= 1u32 << 1;
+                }
+                if *cancelled {
+                    __flags_flags |= 1u32 << 2;
+                }
+                if *expired {
+                    __flags_flags |= 1u32 << 3;
+                }
+                if *settled {
+                    __flags_flags |= 1u32 << 6;
+                }
+                if *buyer {
+                    __flags_flags |= 1u32 << 7;
+                }
+                if *cancelling {
+                    __flags_flags |= 1u32 << 8;
+                }
+                if buyer_refund.is_some() {
+                    __flags_flags |= 1u32 << 4;
+                }
+                if fine.is_some() {
+                    __flags_flags |= 1u32 << 5;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_i64(*offer_id);
+                gift.encode(__w);
+                __w.put_i64(*amount);
+                __w.put_i32(*fee_bps);
+                __w.put_i32(*expires_at);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = buyer_refund {
+                    __w.put_i64(*value);
+                }
+                if let Some(value) = fine {
+                    __w.put_i64(*value);
+                }
+            }
             MessageAction::MessageActionStarGiftPurchaseOffer {
                 flags,
                 accepted,
@@ -40791,6 +41092,9 @@ impl MessageAction {
                     value.encode(__w);
                 }
             }
+            MessageAction::MessageActionBotInvite { inviter_id } => {
+                __w.put_i64(*inviter_id);
+            }
             MessageAction::MessageActionChangeCommunity {
                 flags,
                 community_id,
@@ -41080,19 +41384,26 @@ impl MessageAction {
                 peer_address,
                 transaction_id,
                 comment,
+                onramp_provider_name,
             } => {
-                let mut __flags_flags = *flags & !0x00000003u32;
+                let mut __flags_flags = *flags & !0x00000007u32;
                 if *comment_encrypted {
                     __flags_flags |= 1u32 << 1;
                 }
                 if comment.is_some() {
                     __flags_flags |= 1u32 << 0;
                 }
+                if onramp_provider_name.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
                 __w.put_u32(__flags_flags);
                 __w.put_i64(*amount);
                 __w.put_string(peer_address.as_str());
                 __w.put_string(transaction_id.as_str());
                 if let Some(value) = comment {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = onramp_provider_name {
                     __w.put_string(value.as_str());
                 }
             }
@@ -41503,6 +41814,66 @@ impl MessageAction {
                     __w.put_i32(*value);
                 }
             }
+            MessageAction::MessageActionStarGiftOnchainOffer {
+                flags,
+                accepted,
+                declined,
+                cancelled,
+                expired,
+                settled,
+                buyer,
+                cancelling,
+                offer_id,
+                gift,
+                amount,
+                fee_bps,
+                expires_at,
+                offer_address,
+                buyer_refund,
+                fine,
+            } => {
+                let mut __flags_flags = *flags & !0x000001ffu32;
+                if *accepted {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if *declined {
+                    __flags_flags |= 1u32 << 1;
+                }
+                if *cancelled {
+                    __flags_flags |= 1u32 << 2;
+                }
+                if *expired {
+                    __flags_flags |= 1u32 << 3;
+                }
+                if *settled {
+                    __flags_flags |= 1u32 << 6;
+                }
+                if *buyer {
+                    __flags_flags |= 1u32 << 7;
+                }
+                if *cancelling {
+                    __flags_flags |= 1u32 << 8;
+                }
+                if buyer_refund.is_some() {
+                    __flags_flags |= 1u32 << 4;
+                }
+                if fine.is_some() {
+                    __flags_flags |= 1u32 << 5;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_i64(*offer_id);
+                gift.encode(__w);
+                __w.put_i64(*amount);
+                __w.put_i32(*fee_bps);
+                __w.put_i32(*expires_at);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = buyer_refund {
+                    __w.put_i64(*value);
+                }
+                if let Some(value) = fine {
+                    __w.put_i64(*value);
+                }
+            }
             MessageAction::MessageActionStarGiftPurchaseOffer {
                 flags,
                 accepted,
@@ -41875,6 +42246,10 @@ impl MessageAction {
                     app,
                 })
             }
+            0xe509b17b => {
+                let inviter_id: i64 = __d.take_i64()?;
+                Ok(MessageAction::MessageActionBotInvite { inviter_id })
+            }
             0x5d20bae8 => {
                 let flags = __d.take_u32()?;
                 let community_id: Option<i64> = if flags & (1u32 << 0) != 0 {
@@ -42193,7 +42568,7 @@ impl MessageAction {
                     unclaimed_count,
                 })
             }
-            0x9329ea33 => {
+            0x34f87469 => {
                 let flags = __d.take_u32()?;
                 let comment_encrypted: bool = flags & (1u32 << 1) != 0;
                 let amount: i64 = __d.take_i64()?;
@@ -42204,6 +42579,12 @@ impl MessageAction {
                 } else {
                     None
                 };
+                let onramp_provider_name: Option<::std::string::String> =
+                    if flags & (1u32 << 2) != 0 {
+                        Some(__d.take_string()?.to_owned())
+                    } else {
+                        None
+                    };
                 Ok(MessageAction::MessageActionGramTransfer {
                     flags,
                     comment_encrypted,
@@ -42211,6 +42592,7 @@ impl MessageAction {
                     peer_address,
                     transaction_id,
                     comment,
+                    onramp_provider_name,
                 })
             }
             0x7a0d7f42 => {
@@ -42712,6 +43094,55 @@ impl MessageAction {
                     gift_msg_id,
                     to_id,
                     gift_num,
+                })
+            }
+            0x444a6568 => {
+                let flags = __d.take_u32()?;
+                let accepted: bool = flags & (1u32 << 0) != 0;
+                let declined: bool = flags & (1u32 << 1) != 0;
+                let cancelled: bool = flags & (1u32 << 2) != 0;
+                let expired: bool = flags & (1u32 << 3) != 0;
+                let settled: bool = flags & (1u32 << 6) != 0;
+                let buyer: bool = flags & (1u32 << 7) != 0;
+                let cancelling: bool = flags & (1u32 << 8) != 0;
+                let offer_id: i64 = __d.take_i64()?;
+                let gift: ::std::boxed::Box<StarGift> = {
+                    __d.enter()?;
+                    let value = StarGift::decode(__d)?;
+                    __d.leave();
+                    ::std::boxed::Box::new(value)
+                };
+                let amount: i64 = __d.take_i64()?;
+                let fee_bps: i32 = __d.take_i32()?;
+                let expires_at: i32 = __d.take_i32()?;
+                let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+                let buyer_refund: Option<i64> = if flags & (1u32 << 4) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                let fine: Option<i64> = if flags & (1u32 << 5) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                Ok(MessageAction::MessageActionStarGiftOnchainOffer {
+                    flags,
+                    accepted,
+                    declined,
+                    cancelled,
+                    expired,
+                    settled,
+                    buyer,
+                    cancelling,
+                    offer_id,
+                    gift,
+                    amount,
+                    fee_bps,
+                    expires_at,
+                    offer_address,
+                    buyer_refund,
+                    fine,
                 })
             }
             0x774278d4 => {
@@ -48691,6 +49122,8 @@ pub enum PageBlock {
         caption: ::std::boxed::Box<RichText>,
     },
     PageBlockBlockquoteBlocks {
+        flags: u32,
+        collapsed: bool,
         blocks: ::std::vec::Vec<PageBlock>,
         caption: ::std::boxed::Box<RichText>,
     },
@@ -48855,7 +49288,7 @@ impl PageBlock {
             PageBlock::PageBlockAudio { .. } => 0x804361ea,
             PageBlock::PageBlockAuthorDate { .. } => 0xbaafe5e0,
             PageBlock::PageBlockBlockquote { .. } => 0x66d1670b,
-            PageBlock::PageBlockBlockquoteBlocks { .. } => 0x0e6e47c4,
+            PageBlock::PageBlockBlockquoteBlocks { .. } => 0x2613f896,
             PageBlock::PageBlockButtonRow { .. } => 0x6d640318,
             PageBlock::PageBlockChannel { .. } => 0xef1751b5,
             PageBlock::PageBlockCollage { .. } => 0x65a0fa4d,
@@ -48943,8 +49376,18 @@ impl PageBlock {
                 text.encode(__w);
                 caption.encode(__w);
             }
-            PageBlock::PageBlockBlockquoteBlocks { blocks, caption } => {
-                __w.put_u32(0x0e6e47c4);
+            PageBlock::PageBlockBlockquoteBlocks {
+                flags,
+                collapsed,
+                blocks,
+                caption,
+            } => {
+                __w.put_u32(0x2613f896);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if *collapsed {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
                 __w.put_vector_header(blocks.len());
                 for item in blocks.iter() {
                     item.encode(__w);
@@ -49358,7 +49801,17 @@ impl PageBlock {
                 text.encode(__w);
                 caption.encode(__w);
             }
-            PageBlock::PageBlockBlockquoteBlocks { blocks, caption } => {
+            PageBlock::PageBlockBlockquoteBlocks {
+                flags,
+                collapsed,
+                blocks,
+                caption,
+            } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if *collapsed {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
                 __w.put_vector_header(blocks.len());
                 for item in blocks.iter() {
                     item.encode(__w);
@@ -49773,7 +50226,9 @@ impl PageBlock {
                     caption,
                 })
             }
-            0x0e6e47c4 => {
+            0x2613f896 => {
+                let flags = __d.take_u32()?;
+                let collapsed: bool = flags & (1u32 << 0) != 0;
                 let blocks: ::std::vec::Vec<PageBlock> = {
                     let n = __d.take_vector_header()?;
                     let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
@@ -49793,7 +50248,12 @@ impl PageBlock {
                     __d.leave();
                     ::std::boxed::Box::new(value)
                 };
-                Ok(PageBlock::PageBlockBlockquoteBlocks { blocks, caption })
+                Ok(PageBlock::PageBlockBlockquoteBlocks {
+                    flags,
+                    collapsed,
+                    blocks,
+                    caption,
+                })
             }
             0x6d640318 => {
                 let flags = __d.take_u32()?;
@@ -52613,10 +53073,12 @@ pub struct PeerSettings {
     pub phone_country: Option<::std::string::String>,
     pub name_change_date: Option<i32>,
     pub photo_change_date: Option<i32>,
+    pub bot_inviter_id: Option<i64>,
+    pub bot_owner_id: Option<i64>,
 }
 impl PeerSettings {
     /// The wire constructor identifier.
-    pub const TYPE_ID: u32 = 0xf47741f7;
+    pub const TYPE_ID: u32 = 0x2441c84b;
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         Self::TYPE_ID
@@ -52624,8 +53086,8 @@ impl PeerSettings {
 
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
-        __w.put_u32(0xf47741f7);
-        let mut __flags_flags = self.flags & !0x0007ffffu32;
+        __w.put_u32(0x2441c84b);
+        let mut __flags_flags = self.flags & !0x001fffffu32;
         if self.report_spam {
             __flags_flags |= 1u32 << 0;
         }
@@ -52689,6 +53151,12 @@ impl PeerSettings {
         if self.photo_change_date.is_some() {
             __flags_flags |= 1u32 << 18;
         }
+        if self.bot_inviter_id.is_some() {
+            __flags_flags |= 1u32 << 19;
+        }
+        if self.bot_owner_id.is_some() {
+            __flags_flags |= 1u32 << 20;
+        }
         __w.put_u32(__flags_flags);
         if let Some(value) = &self.geo_distance {
             __w.put_i32(*value);
@@ -52719,12 +53187,18 @@ impl PeerSettings {
         }
         if let Some(value) = &self.photo_change_date {
             __w.put_i32(*value);
+        }
+        if let Some(value) = &self.bot_inviter_id {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.bot_owner_id {
+            __w.put_i64(*value);
         }
     }
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
-        let mut __flags_flags = self.flags & !0x0007ffffu32;
+        let mut __flags_flags = self.flags & !0x001fffffu32;
         if self.report_spam {
             __flags_flags |= 1u32 << 0;
         }
@@ -52788,6 +53262,12 @@ impl PeerSettings {
         if self.photo_change_date.is_some() {
             __flags_flags |= 1u32 << 18;
         }
+        if self.bot_inviter_id.is_some() {
+            __flags_flags |= 1u32 << 19;
+        }
+        if self.bot_owner_id.is_some() {
+            __flags_flags |= 1u32 << 20;
+        }
         __w.put_u32(__flags_flags);
         if let Some(value) = &self.geo_distance {
             __w.put_i32(*value);
@@ -52819,14 +53299,20 @@ impl PeerSettings {
         if let Some(value) = &self.photo_change_date {
             __w.put_i32(*value);
         }
+        if let Some(value) = &self.bot_inviter_id {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.bot_owner_id {
+            __w.put_i64(*value);
+        }
     }
 
     /// Decodes a value with an already-read identifier.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
-        if id != 0xf47741f7 {
+        if id != 0x2441c84b {
             return Err(::rtd_bin::Error::UnexpectedId {
                 id,
-                expected: 0xf47741f7,
+                expected: 0x2441c84b,
             });
         }
         let flags = __d.take_u32()?;
@@ -52891,6 +53377,16 @@ impl PeerSettings {
         } else {
             None
         };
+        let bot_inviter_id: Option<i64> = if flags & (1u32 << 19) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        let bot_owner_id: Option<i64> = if flags & (1u32 << 20) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
         Ok(PeerSettings {
             flags,
             report_spam,
@@ -52914,6 +53410,8 @@ impl PeerSettings {
             phone_country,
             name_change_date,
             photo_change_date,
+            bot_inviter_id,
+            bot_owner_id,
         })
     }
 
@@ -63423,6 +63921,11 @@ pub enum StarGift {
         theme_available: bool,
         burned: bool,
         crafted: bool,
+        onchain_sale: bool,
+        fixed_sale: bool,
+        my_sale: bool,
+        offer_min_amount: Option<i64>,
+        fee_bps: Option<i32>,
         id: i64,
         gift_id: i64,
         title: ::std::string::String,
@@ -63452,7 +63955,7 @@ impl StarGift {
     pub fn type_id(&self) -> u32 {
         match self {
             StarGift::StarGift { .. } => 0x313a9547,
-            StarGift::StarGiftUnique { .. } => 0x85f0a9cd,
+            StarGift::StarGiftUnique { .. } => 0x87214192,
         }
     }
 
@@ -63628,6 +64131,11 @@ impl StarGift {
                 theme_available,
                 burned,
                 crafted,
+                onchain_sale,
+                fixed_sale,
+                my_sale,
+                offer_min_amount,
+                fee_bps,
                 id,
                 gift_id,
                 title,
@@ -63651,8 +64159,8 @@ impl StarGift {
                 offer_min_stars,
                 craft_chance_permille,
             } => {
-                __w.put_u32(0x85f0a9cd);
-                let mut __flags_flags = *flags & !0x0001ffffu32;
+                __w.put_u32(0x87214192);
+                let mut __flags_flags = *flags & !0x003fffffu32;
                 if *require_premium {
                     __flags_flags |= 1u32 << 6;
                 }
@@ -63667,6 +64175,21 @@ impl StarGift {
                 }
                 if *crafted {
                     __flags_flags |= 1u32 << 15;
+                }
+                if *onchain_sale {
+                    __flags_flags |= 1u32 << 17;
+                }
+                if *fixed_sale {
+                    __flags_flags |= 1u32 << 19;
+                }
+                if *my_sale {
+                    __flags_flags |= 1u32 << 21;
+                }
+                if offer_min_amount.is_some() {
+                    __flags_flags |= 1u32 << 18;
+                }
+                if fee_bps.is_some() {
+                    __flags_flags |= 1u32 << 20;
                 }
                 if owner_id.is_some() {
                     __flags_flags |= 1u32 << 0;
@@ -63711,6 +64234,12 @@ impl StarGift {
                     __flags_flags |= 1u32 << 16;
                 }
                 __w.put_u32(__flags_flags);
+                if let Some(value) = offer_min_amount {
+                    __w.put_i64(*value);
+                }
+                if let Some(value) = fee_bps {
+                    __w.put_i32(*value);
+                }
                 __w.put_i64(*id);
                 __w.put_i64(*gift_id);
                 __w.put_string(title.as_str());
@@ -63942,6 +64471,11 @@ impl StarGift {
                 theme_available,
                 burned,
                 crafted,
+                onchain_sale,
+                fixed_sale,
+                my_sale,
+                offer_min_amount,
+                fee_bps,
                 id,
                 gift_id,
                 title,
@@ -63965,7 +64499,7 @@ impl StarGift {
                 offer_min_stars,
                 craft_chance_permille,
             } => {
-                let mut __flags_flags = *flags & !0x0001ffffu32;
+                let mut __flags_flags = *flags & !0x003fffffu32;
                 if *require_premium {
                     __flags_flags |= 1u32 << 6;
                 }
@@ -63980,6 +64514,21 @@ impl StarGift {
                 }
                 if *crafted {
                     __flags_flags |= 1u32 << 15;
+                }
+                if *onchain_sale {
+                    __flags_flags |= 1u32 << 17;
+                }
+                if *fixed_sale {
+                    __flags_flags |= 1u32 << 19;
+                }
+                if *my_sale {
+                    __flags_flags |= 1u32 << 21;
+                }
+                if offer_min_amount.is_some() {
+                    __flags_flags |= 1u32 << 18;
+                }
+                if fee_bps.is_some() {
+                    __flags_flags |= 1u32 << 20;
                 }
                 if owner_id.is_some() {
                     __flags_flags |= 1u32 << 0;
@@ -64024,6 +64573,12 @@ impl StarGift {
                     __flags_flags |= 1u32 << 16;
                 }
                 __w.put_u32(__flags_flags);
+                if let Some(value) = offer_min_amount {
+                    __w.put_i64(*value);
+                }
+                if let Some(value) = fee_bps {
+                    __w.put_i32(*value);
+                }
                 __w.put_i64(*id);
                 __w.put_i64(*gift_id);
                 __w.put_string(title.as_str());
@@ -64239,13 +64794,26 @@ impl StarGift {
                     background,
                 })
             }
-            0x85f0a9cd => {
+            0x87214192 => {
                 let flags = __d.take_u32()?;
                 let require_premium: bool = flags & (1u32 << 6) != 0;
                 let resale_ton_only: bool = flags & (1u32 << 7) != 0;
                 let theme_available: bool = flags & (1u32 << 9) != 0;
                 let burned: bool = flags & (1u32 << 14) != 0;
                 let crafted: bool = flags & (1u32 << 15) != 0;
+                let onchain_sale: bool = flags & (1u32 << 17) != 0;
+                let fixed_sale: bool = flags & (1u32 << 19) != 0;
+                let my_sale: bool = flags & (1u32 << 21) != 0;
+                let offer_min_amount: Option<i64> = if flags & (1u32 << 18) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                let fee_bps: Option<i32> = if flags & (1u32 << 20) != 0 {
+                    Some(__d.take_i32()?)
+                } else {
+                    None
+                };
                 let id: i64 = __d.take_i64()?;
                 let gift_id: i64 = __d.take_i64()?;
                 let title: ::std::string::String = __d.take_string()?.to_owned();
@@ -64383,6 +64951,11 @@ impl StarGift {
                     theme_available,
                     burned,
                     crafted,
+                    onchain_sale,
+                    fixed_sale,
+                    my_sale,
+                    offer_min_amount,
+                    fee_bps,
                     id,
                     gift_id,
                     title,
@@ -71443,6 +72016,77 @@ impl TopPeerCategoryPeers {
     }
 }
 #[derive(Debug, Clone, PartialEq)]
+pub struct TranscriptionModel {
+    pub document: ::std::boxed::Box<Document>,
+    pub languages: ::std::vec::Vec<::std::string::String>,
+    pub version: i32,
+}
+impl TranscriptionModel {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x00c16f15;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x00c16f15);
+        self.document.encode(__w);
+        __w.put_vector_header(self.languages.len());
+        for item in self.languages.iter() {
+            __w.put_string(item.as_str());
+        }
+        __w.put_i32(self.version);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        self.document.encode(__w);
+        __w.put_vector_header(self.languages.len());
+        for item in self.languages.iter() {
+            __w.put_string(item.as_str());
+        }
+        __w.put_i32(self.version);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x00c16f15 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x00c16f15,
+            });
+        }
+        let document: ::std::boxed::Box<Document> = {
+            __d.enter()?;
+            let value = Document::decode(__d)?;
+            __d.leave();
+            ::std::boxed::Box::new(value)
+        };
+        let languages: ::std::vec::Vec<::std::string::String> = {
+            let n = __d.take_vector_header()?;
+            let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+            for _ in 0..n {
+                items.push(__d.take_string()?.to_owned());
+            }
+            items
+        };
+        let version: i32 = __d.take_i32()?;
+        Ok(TranscriptionModel {
+            document,
+            languages,
+            version,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
 pub struct True;
 impl True {
     /// The wire constructor identifier.
@@ -71697,6 +72341,8 @@ pub enum Update {
         flags: u32,
         channel_id: i64,
         pts: Option<i32>,
+        last_msg_id: Option<i32>,
+        last_msg_date: Option<i32>,
     },
     UpdateChannelUserTyping {
         flags: u32,
@@ -72407,7 +73053,7 @@ impl Update {
             Update::UpdateChannelMessageViews { .. } => 0xf226ac08,
             Update::UpdateChannelParticipant { .. } => 0x985d3abb,
             Update::UpdateChannelReadMessagesContents { .. } => 0x25f324f7,
-            Update::UpdateChannelTooLong { .. } => 0x108d941f,
+            Update::UpdateChannelTooLong { .. } => 0x0f4e4e5a,
             Update::UpdateChannelUserTyping { .. } => 0x8c88c923,
             Update::UpdateChannelViewForumAsMessages { .. } => 0x07b68920,
             Update::UpdateChannelWebPage { .. } => 0x2f2ba99f,
@@ -73128,15 +73774,29 @@ impl Update {
                 flags,
                 channel_id,
                 pts,
+                last_msg_id,
+                last_msg_date,
             } => {
-                __w.put_u32(0x108d941f);
-                let mut __flags_flags = *flags & !0x00000001u32;
+                __w.put_u32(0x0f4e4e5a);
+                let mut __flags_flags = *flags & !0x00000003u32;
                 if pts.is_some() {
                     __flags_flags |= 1u32 << 0;
+                }
+                if last_msg_id.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                if last_msg_date.is_some() {
+                    __flags_flags |= 1u32 << 1;
                 }
                 __w.put_u32(__flags_flags);
                 __w.put_i64(*channel_id);
                 if let Some(value) = pts {
+                    __w.put_i32(*value);
+                }
+                if let Some(value) = last_msg_id {
+                    __w.put_i32(*value);
+                }
+                if let Some(value) = last_msg_date {
                     __w.put_i32(*value);
                 }
             }
@@ -75368,14 +76028,28 @@ impl Update {
                 flags,
                 channel_id,
                 pts,
+                last_msg_id,
+                last_msg_date,
             } => {
-                let mut __flags_flags = *flags & !0x00000001u32;
+                let mut __flags_flags = *flags & !0x00000003u32;
                 if pts.is_some() {
                     __flags_flags |= 1u32 << 0;
+                }
+                if last_msg_id.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                if last_msg_date.is_some() {
+                    __flags_flags |= 1u32 << 1;
                 }
                 __w.put_u32(__flags_flags);
                 __w.put_i64(*channel_id);
                 if let Some(value) = pts {
+                    __w.put_i32(*value);
+                }
+                if let Some(value) = last_msg_id {
+                    __w.put_i32(*value);
+                }
+                if let Some(value) = last_msg_date {
                     __w.put_i32(*value);
                 }
             }
@@ -77685,10 +78359,20 @@ impl Update {
                     messages,
                 })
             }
-            0x108d941f => {
+            0x0f4e4e5a => {
                 let flags = __d.take_u32()?;
                 let channel_id: i64 = __d.take_i64()?;
                 let pts: Option<i32> = if flags & (1u32 << 0) != 0 {
+                    Some(__d.take_i32()?)
+                } else {
+                    None
+                };
+                let last_msg_id: Option<i32> = if flags & (1u32 << 1) != 0 {
+                    Some(__d.take_i32()?)
+                } else {
+                    None
+                };
+                let last_msg_date: Option<i32> = if flags & (1u32 << 1) != 0 {
                     Some(__d.take_i32()?)
                 } else {
                     None
@@ -77697,6 +78381,8 @@ impl Update {
                     flags,
                     channel_id,
                     pts,
+                    last_msg_id,
+                    last_msg_date,
                 })
             }
             0x8c88c923 => {
@@ -84343,6 +85029,539 @@ impl WallPaperSettings {
         Self::decode_with_id(__d, id)
     }
 }
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum WalletOnchainGiftAction {
+    WalletOnchainGiftActionBuy,
+    WalletOnchainGiftActionChangePrice {
+        flags: u32,
+        old_price: Option<i64>,
+        new_price: i64,
+    },
+    WalletOnchainGiftActionDelist,
+    WalletOnchainGiftActionOfferAccept {
+        flags: u32,
+        buyer: bool,
+        offer_address: ::std::string::String,
+        counterparty_address: ::std::string::String,
+        price: i64,
+        service_fee: i64,
+    },
+    WalletOnchainGiftActionOfferCancel {
+        flags: u32,
+        offer_address: ::std::string::String,
+        counterparty_address: Option<::std::string::String>,
+        price: Option<i64>,
+        refund_amount: i64,
+        fine: Option<i64>,
+    },
+    WalletOnchainGiftActionOfferCreate {
+        flags: u32,
+        offer_address: ::std::string::String,
+        counterparty_address: Option<::std::string::String>,
+        price: i64,
+        amount: i64,
+        service_fee: i64,
+        expires_at: Option<i32>,
+    },
+    WalletOnchainGiftActionOfferDecline {
+        flags: u32,
+        offer_address: ::std::string::String,
+        counterparty_address: Option<::std::string::String>,
+        price: Option<i64>,
+        refund_amount: i64,
+    },
+    WalletOnchainGiftActionOfferExpire {
+        flags: u32,
+        offer_address: ::std::string::String,
+        counterparty_address: Option<::std::string::String>,
+        price: Option<i64>,
+        refund_amount: i64,
+    },
+}
+impl WalletOnchainGiftAction {
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        match self {
+            WalletOnchainGiftAction::WalletOnchainGiftActionBuy => 0xf932b52d,
+            WalletOnchainGiftAction::WalletOnchainGiftActionChangePrice { .. } => 0x480a59bd,
+            WalletOnchainGiftAction::WalletOnchainGiftActionDelist => 0x9a082f8e,
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferAccept { .. } => 0xf4d60e48,
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferCancel { .. } => 0x65c8b78d,
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferCreate { .. } => 0xe50fd20e,
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferDecline { .. } => 0xc5a854ec,
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferExpire { .. } => 0xda858ed0,
+        }
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        match self {
+            WalletOnchainGiftAction::WalletOnchainGiftActionBuy => {
+                __w.put_u32(0xf932b52d);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionChangePrice {
+                flags,
+                old_price,
+                new_price,
+            } => {
+                __w.put_u32(0x480a59bd);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if old_price.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = old_price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*new_price);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionDelist => {
+                __w.put_u32(0x9a082f8e);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferAccept {
+                flags,
+                buyer,
+                offer_address,
+                counterparty_address,
+                price,
+                service_fee,
+            } => {
+                __w.put_u32(0xf4d60e48);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if *buyer {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                __w.put_string(counterparty_address.as_str());
+                __w.put_i64(*price);
+                __w.put_i64(*service_fee);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferCancel {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                refund_amount,
+                fine,
+            } => {
+                __w.put_u32(0x65c8b78d);
+                let mut __flags_flags = *flags & !0x00000007u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if price.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                if fine.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*refund_amount);
+                if let Some(value) = fine {
+                    __w.put_i64(*value);
+                }
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferCreate {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                amount,
+                service_fee,
+                expires_at,
+            } => {
+                __w.put_u32(0xe50fd20e);
+                let mut __flags_flags = *flags & !0x00000003u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if expires_at.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                __w.put_i64(*price);
+                __w.put_i64(*amount);
+                __w.put_i64(*service_fee);
+                if let Some(value) = expires_at {
+                    __w.put_i32(*value);
+                }
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferDecline {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                refund_amount,
+            } => {
+                __w.put_u32(0xc5a854ec);
+                let mut __flags_flags = *flags & !0x00000003u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if price.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*refund_amount);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferExpire {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                refund_amount,
+            } => {
+                __w.put_u32(0xda858ed0);
+                let mut __flags_flags = *flags & !0x00000003u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if price.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*refund_amount);
+            }
+        }
+    }
+
+    /// Encodes the value without its constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        match self {
+            WalletOnchainGiftAction::WalletOnchainGiftActionBuy => {}
+            WalletOnchainGiftAction::WalletOnchainGiftActionChangePrice {
+                flags,
+                old_price,
+                new_price,
+            } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if old_price.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = old_price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*new_price);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionDelist => {}
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferAccept {
+                flags,
+                buyer,
+                offer_address,
+                counterparty_address,
+                price,
+                service_fee,
+            } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if *buyer {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                __w.put_string(counterparty_address.as_str());
+                __w.put_i64(*price);
+                __w.put_i64(*service_fee);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferCancel {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                refund_amount,
+                fine,
+            } => {
+                let mut __flags_flags = *flags & !0x00000007u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if price.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                if fine.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*refund_amount);
+                if let Some(value) = fine {
+                    __w.put_i64(*value);
+                }
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferCreate {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                amount,
+                service_fee,
+                expires_at,
+            } => {
+                let mut __flags_flags = *flags & !0x00000003u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if expires_at.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                __w.put_i64(*price);
+                __w.put_i64(*amount);
+                __w.put_i64(*service_fee);
+                if let Some(value) = expires_at {
+                    __w.put_i32(*value);
+                }
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferDecline {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                refund_amount,
+            } => {
+                let mut __flags_flags = *flags & !0x00000003u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if price.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*refund_amount);
+            }
+            WalletOnchainGiftAction::WalletOnchainGiftActionOfferExpire {
+                flags,
+                offer_address,
+                counterparty_address,
+                price,
+                refund_amount,
+            } => {
+                let mut __flags_flags = *flags & !0x00000003u32;
+                if counterparty_address.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                if price.is_some() {
+                    __flags_flags |= 1u32 << 1;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(offer_address.as_str());
+                if let Some(value) = counterparty_address {
+                    __w.put_string(value.as_str());
+                }
+                if let Some(value) = price {
+                    __w.put_i64(*value);
+                }
+                __w.put_i64(*refund_amount);
+            }
+        }
+    }
+
+    /// Decodes a value, reading and dispatching on its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+
+    /// Decodes a value whose identifier has already been read.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        match id {
+            0xf932b52d => Ok(WalletOnchainGiftAction::WalletOnchainGiftActionBuy),
+            0x480a59bd => {
+                let flags = __d.take_u32()?;
+                let old_price: Option<i64> = if flags & (1u32 << 0) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                let new_price: i64 = __d.take_i64()?;
+                Ok(
+                    WalletOnchainGiftAction::WalletOnchainGiftActionChangePrice {
+                        flags,
+                        old_price,
+                        new_price,
+                    },
+                )
+            }
+            0x9a082f8e => Ok(WalletOnchainGiftAction::WalletOnchainGiftActionDelist),
+            0xf4d60e48 => {
+                let flags = __d.take_u32()?;
+                let buyer: bool = flags & (1u32 << 0) != 0;
+                let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+                let counterparty_address: ::std::string::String = __d.take_string()?.to_owned();
+                let price: i64 = __d.take_i64()?;
+                let service_fee: i64 = __d.take_i64()?;
+                Ok(
+                    WalletOnchainGiftAction::WalletOnchainGiftActionOfferAccept {
+                        flags,
+                        buyer,
+                        offer_address,
+                        counterparty_address,
+                        price,
+                        service_fee,
+                    },
+                )
+            }
+            0x65c8b78d => {
+                let flags = __d.take_u32()?;
+                let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+                let counterparty_address: Option<::std::string::String> =
+                    if flags & (1u32 << 0) != 0 {
+                        Some(__d.take_string()?.to_owned())
+                    } else {
+                        None
+                    };
+                let price: Option<i64> = if flags & (1u32 << 1) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                let refund_amount: i64 = __d.take_i64()?;
+                let fine: Option<i64> = if flags & (1u32 << 2) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                Ok(
+                    WalletOnchainGiftAction::WalletOnchainGiftActionOfferCancel {
+                        flags,
+                        offer_address,
+                        counterparty_address,
+                        price,
+                        refund_amount,
+                        fine,
+                    },
+                )
+            }
+            0xe50fd20e => {
+                let flags = __d.take_u32()?;
+                let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+                let counterparty_address: Option<::std::string::String> =
+                    if flags & (1u32 << 0) != 0 {
+                        Some(__d.take_string()?.to_owned())
+                    } else {
+                        None
+                    };
+                let price: i64 = __d.take_i64()?;
+                let amount: i64 = __d.take_i64()?;
+                let service_fee: i64 = __d.take_i64()?;
+                let expires_at: Option<i32> = if flags & (1u32 << 1) != 0 {
+                    Some(__d.take_i32()?)
+                } else {
+                    None
+                };
+                Ok(
+                    WalletOnchainGiftAction::WalletOnchainGiftActionOfferCreate {
+                        flags,
+                        offer_address,
+                        counterparty_address,
+                        price,
+                        amount,
+                        service_fee,
+                        expires_at,
+                    },
+                )
+            }
+            0xc5a854ec => {
+                let flags = __d.take_u32()?;
+                let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+                let counterparty_address: Option<::std::string::String> =
+                    if flags & (1u32 << 0) != 0 {
+                        Some(__d.take_string()?.to_owned())
+                    } else {
+                        None
+                    };
+                let price: Option<i64> = if flags & (1u32 << 1) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                let refund_amount: i64 = __d.take_i64()?;
+                Ok(
+                    WalletOnchainGiftAction::WalletOnchainGiftActionOfferDecline {
+                        flags,
+                        offer_address,
+                        counterparty_address,
+                        price,
+                        refund_amount,
+                    },
+                )
+            }
+            0xda858ed0 => {
+                let flags = __d.take_u32()?;
+                let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+                let counterparty_address: Option<::std::string::String> =
+                    if flags & (1u32 << 0) != 0 {
+                        Some(__d.take_string()?.to_owned())
+                    } else {
+                        None
+                    };
+                let price: Option<i64> = if flags & (1u32 << 1) != 0 {
+                    Some(__d.take_i64()?)
+                } else {
+                    None
+                };
+                let refund_amount: i64 = __d.take_i64()?;
+                Ok(
+                    WalletOnchainGiftAction::WalletOnchainGiftActionOfferExpire {
+                        flags,
+                        offer_address,
+                        counterparty_address,
+                        price,
+                        refund_amount,
+                    },
+                )
+            }
+            other => Err(::rtd_bin::Error::UnexpectedId {
+                id: other,
+                expected: 0xf932b52d,
+            }),
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct WalletOwnershipProof {
     pub timestamp: i32,
@@ -84540,6 +85759,7 @@ pub struct WalletTransaction {
     pub failed: bool,
     pub key_change: bool,
     pub comment_encrypted: bool,
+    pub suspected_spam: bool,
     pub id: ::std::string::String,
     pub amount: i64,
     pub fee: i64,
@@ -84560,7 +85780,7 @@ impl WalletTransaction {
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
         __w.put_u32(0x952dc143);
-        let mut __flags_flags = self.flags & !0x000000ffu32;
+        let mut __flags_flags = self.flags & !0x000001ffu32;
         if self.incoming {
             __flags_flags |= 1u32 << 0;
         }
@@ -84575,6 +85795,9 @@ impl WalletTransaction {
         }
         if self.comment_encrypted {
             __flags_flags |= 1u32 << 6;
+        }
+        if self.suspected_spam {
+            __flags_flags |= 1u32 << 8;
         }
         if self.comment.is_some() {
             __flags_flags |= 1u32 << 3;
@@ -84604,7 +85827,7 @@ impl WalletTransaction {
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
-        let mut __flags_flags = self.flags & !0x000000ffu32;
+        let mut __flags_flags = self.flags & !0x000001ffu32;
         if self.incoming {
             __flags_flags |= 1u32 << 0;
         }
@@ -84619,6 +85842,9 @@ impl WalletTransaction {
         }
         if self.comment_encrypted {
             __flags_flags |= 1u32 << 6;
+        }
+        if self.suspected_spam {
+            __flags_flags |= 1u32 << 8;
         }
         if self.comment.is_some() {
             __flags_flags |= 1u32 << 3;
@@ -84660,6 +85886,7 @@ impl WalletTransaction {
         let failed: bool = flags & (1u32 << 2) != 0;
         let key_change: bool = flags & (1u32 << 5) != 0;
         let comment_encrypted: bool = flags & (1u32 << 6) != 0;
+        let suspected_spam: bool = flags & (1u32 << 8) != 0;
         let id: ::std::string::String = __d.take_string()?.to_owned();
         let amount: i64 = __d.take_i64()?;
         let fee: i64 = __d.take_i64()?;
@@ -84697,6 +85924,7 @@ impl WalletTransaction {
             failed,
             key_change,
             comment_encrypted,
+            suspected_spam,
             id,
             amount,
             fee,
@@ -84728,6 +85956,9 @@ pub enum WalletTransactionPeer {
         address: ::std::string::String,
         domain: Option<::std::string::String>,
     },
+    WalletTransactionPeerOnchainGift {
+        action: ::std::boxed::Box<WalletOnchainGiftAction>,
+    },
     WalletTransactionPeerOnramp {
         flags: u32,
         address: ::std::string::String,
@@ -84752,6 +85983,7 @@ impl WalletTransactionPeer {
         match self {
             WalletTransactionPeer::WalletTransactionPeerAddress { .. } => 0x062cc1bc,
             WalletTransactionPeer::WalletTransactionPeerChannel { .. } => 0x54e70c31,
+            WalletTransactionPeer::WalletTransactionPeerOnchainGift { .. } => 0x4af4aff8,
             WalletTransactionPeer::WalletTransactionPeerOnramp { .. } => 0xe595186e,
             WalletTransactionPeer::WalletTransactionPeerTelegramGift { .. } => 0xf4729499,
             WalletTransactionPeer::WalletTransactionPeerUnsupported => 0x728bed5a,
@@ -84795,6 +86027,10 @@ impl WalletTransactionPeer {
                 if let Some(value) = domain {
                     __w.put_string(value.as_str());
                 }
+            }
+            WalletTransactionPeer::WalletTransactionPeerOnchainGift { action } => {
+                __w.put_u32(0x4af4aff8);
+                action.encode(__w);
             }
             WalletTransactionPeer::WalletTransactionPeerOnramp {
                 flags,
@@ -84881,6 +86117,9 @@ impl WalletTransactionPeer {
                     __w.put_string(value.as_str());
                 }
             }
+            WalletTransactionPeer::WalletTransactionPeerOnchainGift { action } => {
+                action.encode(__w);
+            }
             WalletTransactionPeer::WalletTransactionPeerOnramp {
                 flags,
                 address,
@@ -84964,6 +86203,15 @@ impl WalletTransactionPeer {
                     address,
                     domain,
                 })
+            }
+            0x4af4aff8 => {
+                let action: ::std::boxed::Box<WalletOnchainGiftAction> = {
+                    __d.enter()?;
+                    let value = WalletOnchainGiftAction::decode(__d)?;
+                    __d.leave();
+                    ::std::boxed::Box::new(value)
+                };
+                Ok(WalletTransactionPeer::WalletTransactionPeerOnchainGift { action })
             }
             0xe595186e => {
                 let flags = __d.take_u32()?;
@@ -97854,6 +99102,8 @@ impl MessagesDialogFilters {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MessagesDialogs {
     Dialogs {
+        flags: u32,
+        topics: Option<::std::vec::Vec<ForumTopic>>,
         dialogs: ::std::vec::Vec<Dialog>,
         messages: ::std::vec::Vec<Message>,
         chats: ::std::vec::Vec<Chat>,
@@ -97863,7 +99113,9 @@ pub enum MessagesDialogs {
         count: i32,
     },
     DialogsSlice {
+        flags: u32,
         count: i32,
+        topics: Option<::std::vec::Vec<ForumTopic>>,
         dialogs: ::std::vec::Vec<Dialog>,
         messages: ::std::vec::Vec<Message>,
         chats: ::std::vec::Vec<Chat>,
@@ -97874,9 +99126,9 @@ impl MessagesDialogs {
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         match self {
-            MessagesDialogs::Dialogs { .. } => 0x15ba6c40,
+            MessagesDialogs::Dialogs { .. } => 0x2dfdd993,
             MessagesDialogs::DialogsNotModified { .. } => 0xf0e3e596,
-            MessagesDialogs::DialogsSlice { .. } => 0x71e094f3,
+            MessagesDialogs::DialogsSlice { .. } => 0xd1747044,
         }
     }
 
@@ -97884,12 +99136,25 @@ impl MessagesDialogs {
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
         match self {
             MessagesDialogs::Dialogs {
+                flags,
+                topics,
                 dialogs,
                 messages,
                 chats,
                 users,
             } => {
-                __w.put_u32(0x15ba6c40);
+                __w.put_u32(0x2dfdd993);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(dialogs.len());
                 for item in dialogs.iter() {
                     item.encode(__w);
@@ -97912,14 +99177,27 @@ impl MessagesDialogs {
                 __w.put_i32(*count);
             }
             MessagesDialogs::DialogsSlice {
+                flags,
                 count,
+                topics,
                 dialogs,
                 messages,
                 chats,
                 users,
             } => {
-                __w.put_u32(0x71e094f3);
+                __w.put_u32(0xd1747044);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
                 __w.put_i32(*count);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(dialogs.len());
                 for item in dialogs.iter() {
                     item.encode(__w);
@@ -97944,11 +99222,24 @@ impl MessagesDialogs {
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
         match self {
             MessagesDialogs::Dialogs {
+                flags,
+                topics,
                 dialogs,
                 messages,
                 chats,
                 users,
             } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(dialogs.len());
                 for item in dialogs.iter() {
                     item.encode(__w);
@@ -97970,13 +99261,26 @@ impl MessagesDialogs {
                 __w.put_i32(*count);
             }
             MessagesDialogs::DialogsSlice {
+                flags,
                 count,
+                topics,
                 dialogs,
                 messages,
                 chats,
                 users,
             } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
                 __w.put_i32(*count);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(dialogs.len());
                 for item in dialogs.iter() {
                     item.encode(__w);
@@ -98006,7 +99310,26 @@ impl MessagesDialogs {
     /// Decodes a value whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x15ba6c40 => {
+            0x2dfdd993 => {
+                let flags = __d.take_u32()?;
+                let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 0) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = ForumTopic::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
+                } else {
+                    None
+                };
                 let dialogs: ::std::vec::Vec<Dialog> = {
                     let n = __d.take_vector_header()?;
                     let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
@@ -98060,6 +99383,8 @@ impl MessagesDialogs {
                     items
                 };
                 Ok(MessagesDialogs::Dialogs {
+                    flags,
+                    topics,
                     dialogs,
                     messages,
                     chats,
@@ -98070,8 +99395,27 @@ impl MessagesDialogs {
                 let count: i32 = __d.take_i32()?;
                 Ok(MessagesDialogs::DialogsNotModified { count })
             }
-            0x71e094f3 => {
+            0xd1747044 => {
+                let flags = __d.take_u32()?;
                 let count: i32 = __d.take_i32()?;
+                let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 0) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = ForumTopic::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
+                } else {
+                    None
+                };
                 let dialogs: ::std::vec::Vec<Dialog> = {
                     let n = __d.take_vector_header()?;
                     let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
@@ -98125,7 +99469,9 @@ impl MessagesDialogs {
                     items
                 };
                 Ok(MessagesDialogs::DialogsSlice {
+                    flags,
                     count,
+                    topics,
                     dialogs,
                     messages,
                     chats,
@@ -98134,7 +99480,7 @@ impl MessagesDialogs {
             }
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
-                expected: 0x15ba6c40,
+                expected: 0x2dfdd993,
             }),
         }
     }
@@ -99083,6 +100429,7 @@ impl MessagesFeaturedStickers {
 pub struct MessagesForumTopics {
     pub flags: u32,
     pub order_by_create_date: bool,
+    pub top_icons: Option<::std::vec::Vec<i64>>,
     pub count: i32,
     pub topics: ::std::vec::Vec<ForumTopic>,
     pub messages: ::std::vec::Vec<Message>,
@@ -99092,7 +100439,7 @@ pub struct MessagesForumTopics {
 }
 impl MessagesForumTopics {
     /// The wire constructor identifier.
-    pub const TYPE_ID: u32 = 0x367617d3;
+    pub const TYPE_ID: u32 = 0xa9ce6e95;
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         Self::TYPE_ID
@@ -99100,12 +100447,21 @@ impl MessagesForumTopics {
 
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
-        __w.put_u32(0x367617d3);
-        let mut __flags_flags = self.flags & !0x00000001u32;
+        __w.put_u32(0xa9ce6e95);
+        let mut __flags_flags = self.flags & !0x00000003u32;
         if self.order_by_create_date {
             __flags_flags |= 1u32 << 0;
         }
+        if self.top_icons.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
         __w.put_u32(__flags_flags);
+        if let Some(value) = &self.top_icons {
+            __w.put_vector_header(value.len());
+            for item in value.iter() {
+                __w.put_i64(*item);
+            }
+        }
         __w.put_i32(self.count);
         __w.put_vector_header(self.topics.len());
         for item in self.topics.iter() {
@@ -99128,11 +100484,20 @@ impl MessagesForumTopics {
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
-        let mut __flags_flags = self.flags & !0x00000001u32;
+        let mut __flags_flags = self.flags & !0x00000003u32;
         if self.order_by_create_date {
             __flags_flags |= 1u32 << 0;
         }
+        if self.top_icons.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
         __w.put_u32(__flags_flags);
+        if let Some(value) = &self.top_icons {
+            __w.put_vector_header(value.len());
+            for item in value.iter() {
+                __w.put_i64(*item);
+            }
+        }
         __w.put_i32(self.count);
         __w.put_vector_header(self.topics.len());
         for item in self.topics.iter() {
@@ -99155,14 +100520,26 @@ impl MessagesForumTopics {
 
     /// Decodes a value with an already-read identifier.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
-        if id != 0x367617d3 {
+        if id != 0xa9ce6e95 {
             return Err(::rtd_bin::Error::UnexpectedId {
                 id,
-                expected: 0x367617d3,
+                expected: 0xa9ce6e95,
             });
         }
         let flags = __d.take_u32()?;
         let order_by_create_date: bool = flags & (1u32 << 0) != 0;
+        let top_icons: Option<::std::vec::Vec<i64>> = if flags & (1u32 << 1) != 0 {
+            Some({
+                let n = __d.take_vector_header()?;
+                let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                for _ in 0..n {
+                    items.push(__d.take_i64()?);
+                }
+                items
+            })
+        } else {
+            None
+        };
         let count: i32 = __d.take_i32()?;
         let topics: ::std::vec::Vec<ForumTopic> = {
             let n = __d.take_vector_header()?;
@@ -99220,6 +100597,7 @@ impl MessagesForumTopics {
         Ok(MessagesForumTopics {
             flags,
             order_by_create_date,
+            top_icons,
             count,
             topics,
             messages,
@@ -100753,6 +102131,8 @@ impl MessagesMyStickers {
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct MessagesPeerDialogs {
+    pub flags: u32,
+    pub topics: Option<::std::vec::Vec<ForumTopic>>,
     pub dialogs: ::std::vec::Vec<Dialog>,
     pub messages: ::std::vec::Vec<Message>,
     pub chats: ::std::vec::Vec<Chat>,
@@ -100761,7 +102141,7 @@ pub struct MessagesPeerDialogs {
 }
 impl MessagesPeerDialogs {
     /// The wire constructor identifier.
-    pub const TYPE_ID: u32 = 0x3371c354;
+    pub const TYPE_ID: u32 = 0xa749f3e5;
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         Self::TYPE_ID
@@ -100769,7 +102149,18 @@ impl MessagesPeerDialogs {
 
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
-        __w.put_u32(0x3371c354);
+        __w.put_u32(0xa749f3e5);
+        let mut __flags_flags = self.flags & !0x00000001u32;
+        if self.topics.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        __w.put_u32(__flags_flags);
+        if let Some(value) = &self.topics {
+            __w.put_vector_header(value.len());
+            for item in value.iter() {
+                item.encode(__w);
+            }
+        }
         __w.put_vector_header(self.dialogs.len());
         for item in self.dialogs.iter() {
             item.encode(__w);
@@ -100791,6 +102182,17 @@ impl MessagesPeerDialogs {
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x00000001u32;
+        if self.topics.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        __w.put_u32(__flags_flags);
+        if let Some(value) = &self.topics {
+            __w.put_vector_header(value.len());
+            for item in value.iter() {
+                item.encode(__w);
+            }
+        }
         __w.put_vector_header(self.dialogs.len());
         for item in self.dialogs.iter() {
             item.encode(__w);
@@ -100812,12 +102214,30 @@ impl MessagesPeerDialogs {
 
     /// Decodes a value with an already-read identifier.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
-        if id != 0x3371c354 {
+        if id != 0xa749f3e5 {
             return Err(::rtd_bin::Error::UnexpectedId {
                 id,
-                expected: 0x3371c354,
+                expected: 0xa749f3e5,
             });
         }
+        let flags = __d.take_u32()?;
+        let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 0) != 0 {
+            Some({
+                let n = __d.take_vector_header()?;
+                let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                for _ in 0..n {
+                    items.push({
+                        __d.enter()?;
+                        let value = ForumTopic::decode(__d)?;
+                        __d.leave();
+                        value
+                    });
+                }
+                items
+            })
+        } else {
+            None
+        };
         let dialogs: ::std::vec::Vec<Dialog> = {
             let n = __d.take_vector_header()?;
             let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
@@ -100877,6 +102297,8 @@ impl MessagesPeerDialogs {
             ::std::boxed::Box::new(value)
         };
         Ok(MessagesPeerDialogs {
+            flags,
+            topics,
             dialogs,
             messages,
             chats,
@@ -106166,6 +107588,509 @@ impl PaymentsStarGiftDepositPayload {
     }
 }
 #[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsStarGiftOnchainOfferTx {
+    pub flags: u32,
+    pub offer_id: i64,
+    pub offer_address: ::std::string::String,
+    pub expires_at: i32,
+    pub message: ::std::boxed::Box<PaymentsStarGiftOnchainOfferTxMessage>,
+    pub gasless_message: Option<::std::boxed::Box<PaymentsStarGiftOnchainOfferTxMessage>>,
+    pub rent_budget: Option<i64>,
+    pub execution_allowance: Option<i64>,
+    pub forward_amount: Option<i64>,
+    pub fine: Option<i64>,
+}
+impl PaymentsStarGiftOnchainOfferTx {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0xfe5681cf;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0xfe5681cf);
+        let mut __flags_flags = self.flags & !0x0000000fu32;
+        if self.gasless_message.is_some() {
+            __flags_flags |= 1u32 << 3;
+        }
+        if self.rent_budget.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.execution_allowance.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.forward_amount.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        if self.fine.is_some() {
+            __flags_flags |= 1u32 << 2;
+        }
+        __w.put_u32(__flags_flags);
+        __w.put_i64(self.offer_id);
+        __w.put_string(self.offer_address.as_str());
+        __w.put_i32(self.expires_at);
+        self.message.encode(__w);
+        if let Some(value) = &self.gasless_message {
+            value.encode(__w);
+        }
+        if let Some(value) = &self.rent_budget {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.execution_allowance {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.forward_amount {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.fine {
+            __w.put_i64(*value);
+        }
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x0000000fu32;
+        if self.gasless_message.is_some() {
+            __flags_flags |= 1u32 << 3;
+        }
+        if self.rent_budget.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.execution_allowance.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.forward_amount.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        if self.fine.is_some() {
+            __flags_flags |= 1u32 << 2;
+        }
+        __w.put_u32(__flags_flags);
+        __w.put_i64(self.offer_id);
+        __w.put_string(self.offer_address.as_str());
+        __w.put_i32(self.expires_at);
+        self.message.encode(__w);
+        if let Some(value) = &self.gasless_message {
+            value.encode(__w);
+        }
+        if let Some(value) = &self.rent_budget {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.execution_allowance {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.forward_amount {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.fine {
+            __w.put_i64(*value);
+        }
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0xfe5681cf {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0xfe5681cf,
+            });
+        }
+        let flags = __d.take_u32()?;
+        let offer_id: i64 = __d.take_i64()?;
+        let offer_address: ::std::string::String = __d.take_string()?.to_owned();
+        let expires_at: i32 = __d.take_i32()?;
+        let message: ::std::boxed::Box<PaymentsStarGiftOnchainOfferTxMessage> = {
+            __d.enter()?;
+            let value = PaymentsStarGiftOnchainOfferTxMessage::decode(__d)?;
+            __d.leave();
+            ::std::boxed::Box::new(value)
+        };
+        let gasless_message: Option<::std::boxed::Box<PaymentsStarGiftOnchainOfferTxMessage>> =
+            if flags & (1u32 << 3) != 0 {
+                Some({
+                    __d.enter()?;
+                    let value = PaymentsStarGiftOnchainOfferTxMessage::decode(__d)?;
+                    __d.leave();
+                    ::std::boxed::Box::new(value)
+                })
+            } else {
+                None
+            };
+        let rent_budget: Option<i64> = if flags & (1u32 << 0) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        let execution_allowance: Option<i64> = if flags & (1u32 << 0) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        let forward_amount: Option<i64> = if flags & (1u32 << 1) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        let fine: Option<i64> = if flags & (1u32 << 2) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        Ok(PaymentsStarGiftOnchainOfferTx {
+            flags,
+            offer_id,
+            offer_address,
+            expires_at,
+            message,
+            gasless_message,
+            rent_budget,
+            execution_allowance,
+            forward_amount,
+            fine,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsStarGiftOnchainOfferTxInitState {
+    pub code: ::std::vec::Vec<u8>,
+    pub data: ::std::vec::Vec<u8>,
+}
+impl PaymentsStarGiftOnchainOfferTxInitState {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x08d6e475;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x08d6e475);
+        __w.put_bytes(self.code.as_slice());
+        __w.put_bytes(self.data.as_slice());
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_bytes(self.code.as_slice());
+        __w.put_bytes(self.data.as_slice());
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x08d6e475 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x08d6e475,
+            });
+        }
+        let code: ::std::vec::Vec<u8> = __d.take_bytes()?.to_vec();
+        let data: ::std::vec::Vec<u8> = __d.take_bytes()?.to_vec();
+        Ok(PaymentsStarGiftOnchainOfferTxInitState { code, data })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsStarGiftOnchainOfferTxMessage {
+    pub flags: u32,
+    pub destination: ::std::string::String,
+    pub value: i64,
+    pub mode: i32,
+    pub body: ::std::vec::Vec<u8>,
+    pub init_state: Option<::std::boxed::Box<PaymentsStarGiftOnchainOfferTxInitState>>,
+}
+impl PaymentsStarGiftOnchainOfferTxMessage {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x889c8615;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x889c8615);
+        let mut __flags_flags = self.flags & !0x00000001u32;
+        if self.init_state.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        __w.put_u32(__flags_flags);
+        __w.put_string(self.destination.as_str());
+        __w.put_i64(self.value);
+        __w.put_i32(self.mode);
+        __w.put_bytes(self.body.as_slice());
+        if let Some(value) = &self.init_state {
+            value.encode(__w);
+        }
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x00000001u32;
+        if self.init_state.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        __w.put_u32(__flags_flags);
+        __w.put_string(self.destination.as_str());
+        __w.put_i64(self.value);
+        __w.put_i32(self.mode);
+        __w.put_bytes(self.body.as_slice());
+        if let Some(value) = &self.init_state {
+            value.encode(__w);
+        }
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x889c8615 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x889c8615,
+            });
+        }
+        let flags = __d.take_u32()?;
+        let destination: ::std::string::String = __d.take_string()?.to_owned();
+        let value: i64 = __d.take_i64()?;
+        let mode: i32 = __d.take_i32()?;
+        let body: ::std::vec::Vec<u8> = __d.take_bytes()?.to_vec();
+        let init_state: Option<::std::boxed::Box<PaymentsStarGiftOnchainOfferTxInitState>> =
+            if flags & (1u32 << 0) != 0 {
+                Some({
+                    __d.enter()?;
+                    let value = PaymentsStarGiftOnchainOfferTxInitState::decode(__d)?;
+                    __d.leave();
+                    ::std::boxed::Box::new(value)
+                })
+            } else {
+                None
+            };
+        Ok(PaymentsStarGiftOnchainOfferTxMessage {
+            flags,
+            destination,
+            value,
+            mode,
+            body,
+            init_state,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum PaymentsStarGiftOnchainSalePayload {
+    StarGiftOnchainFixedSalePayload {
+        flags: u32,
+        sale_address: ::std::string::String,
+        messages: ::std::vec::Vec<PaymentsStarGiftOnchainOfferTxMessage>,
+        gasless_messages: Option<::std::vec::Vec<PaymentsStarGiftOnchainOfferTxMessage>>,
+    },
+    StarGiftOnchainSalePayload {
+        flags: u32,
+        gasless_available: bool,
+        nft_address: ::std::string::String,
+        amount: i64,
+        payload: ::std::vec::Vec<u8>,
+    },
+}
+impl PaymentsStarGiftOnchainSalePayload {
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        match self {
+            PaymentsStarGiftOnchainSalePayload::StarGiftOnchainFixedSalePayload { .. } => {
+                0x82f9c2b7
+            }
+            PaymentsStarGiftOnchainSalePayload::StarGiftOnchainSalePayload { .. } => 0x3d1356f0,
+        }
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        match self {
+            PaymentsStarGiftOnchainSalePayload::StarGiftOnchainFixedSalePayload {
+                flags,
+                sale_address,
+                messages,
+                gasless_messages,
+            } => {
+                __w.put_u32(0x82f9c2b7);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if gasless_messages.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(sale_address.as_str());
+                __w.put_vector_header(messages.len());
+                for item in messages.iter() {
+                    item.encode(__w);
+                }
+                if let Some(value) = gasless_messages {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
+            }
+            PaymentsStarGiftOnchainSalePayload::StarGiftOnchainSalePayload {
+                flags,
+                gasless_available,
+                nft_address,
+                amount,
+                payload,
+            } => {
+                __w.put_u32(0x3d1356f0);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if *gasless_available {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(nft_address.as_str());
+                __w.put_i64(*amount);
+                __w.put_bytes(payload.as_slice());
+            }
+        }
+    }
+
+    /// Encodes the value without its constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        match self {
+            PaymentsStarGiftOnchainSalePayload::StarGiftOnchainFixedSalePayload {
+                flags,
+                sale_address,
+                messages,
+                gasless_messages,
+            } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if gasless_messages.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(sale_address.as_str());
+                __w.put_vector_header(messages.len());
+                for item in messages.iter() {
+                    item.encode(__w);
+                }
+                if let Some(value) = gasless_messages {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
+            }
+            PaymentsStarGiftOnchainSalePayload::StarGiftOnchainSalePayload {
+                flags,
+                gasless_available,
+                nft_address,
+                amount,
+                payload,
+            } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if *gasless_available {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                __w.put_string(nft_address.as_str());
+                __w.put_i64(*amount);
+                __w.put_bytes(payload.as_slice());
+            }
+        }
+    }
+
+    /// Decodes a value, reading and dispatching on its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+
+    /// Decodes a value whose identifier has already been read.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        match id {
+            0x82f9c2b7 => {
+                let flags = __d.take_u32()?;
+                let sale_address: ::std::string::String = __d.take_string()?.to_owned();
+                let messages: ::std::vec::Vec<PaymentsStarGiftOnchainOfferTxMessage> = {
+                    let n = __d.take_vector_header()?;
+                    let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                    for _ in 0..n {
+                        items.push({
+                            __d.enter()?;
+                            let value = PaymentsStarGiftOnchainOfferTxMessage::decode(__d)?;
+                            __d.leave();
+                            value
+                        });
+                    }
+                    items
+                };
+                let gasless_messages: Option<
+                    ::std::vec::Vec<PaymentsStarGiftOnchainOfferTxMessage>,
+                > = if flags & (1u32 << 0) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = PaymentsStarGiftOnchainOfferTxMessage::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
+                } else {
+                    None
+                };
+                Ok(
+                    PaymentsStarGiftOnchainSalePayload::StarGiftOnchainFixedSalePayload {
+                        flags,
+                        sale_address,
+                        messages,
+                        gasless_messages,
+                    },
+                )
+            }
+            0x3d1356f0 => {
+                let flags = __d.take_u32()?;
+                let gasless_available: bool = flags & (1u32 << 0) != 0;
+                let nft_address: ::std::string::String = __d.take_string()?.to_owned();
+                let amount: i64 = __d.take_i64()?;
+                let payload: ::std::vec::Vec<u8> = __d.take_bytes()?.to_vec();
+                Ok(
+                    PaymentsStarGiftOnchainSalePayload::StarGiftOnchainSalePayload {
+                        flags,
+                        gasless_available,
+                        nft_address,
+                        amount,
+                        payload,
+                    },
+                )
+            }
+            other => Err(::rtd_bin::Error::UnexpectedId {
+                id: other,
+                expected: 0x82f9c2b7,
+            }),
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
 pub struct PaymentsStarGiftUpgradeAttributes {
     pub attributes: ::std::vec::Vec<StarGiftAttribute>,
 }
@@ -111134,6 +113059,7 @@ pub enum UpdatesChannelDifference {
         final_: bool,
         pts: i32,
         timeout: Option<i32>,
+        topics: Option<::std::vec::Vec<ForumTopic>>,
         new_messages: ::std::vec::Vec<Message>,
         other_updates: ::std::vec::Vec<Update>,
         chats: ::std::vec::Vec<Chat>,
@@ -111149,6 +113075,7 @@ pub enum UpdatesChannelDifference {
         flags: u32,
         final_: bool,
         timeout: Option<i32>,
+        topics: Option<::std::vec::Vec<ForumTopic>>,
         dialog: ::std::boxed::Box<Dialog>,
         messages: ::std::vec::Vec<Message>,
         chats: ::std::vec::Vec<Chat>,
@@ -111159,9 +113086,9 @@ impl UpdatesChannelDifference {
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         match self {
-            UpdatesChannelDifference::ChannelDifference { .. } => 0x2064674e,
+            UpdatesChannelDifference::ChannelDifference { .. } => 0xd29de13d,
             UpdatesChannelDifference::ChannelDifferenceEmpty { .. } => 0x3e11affb,
-            UpdatesChannelDifference::ChannelDifferenceTooLong { .. } => 0xa4bcc6fe,
+            UpdatesChannelDifference::ChannelDifferenceTooLong { .. } => 0x15b37781,
         }
     }
 
@@ -111173,23 +113100,33 @@ impl UpdatesChannelDifference {
                 final_,
                 pts,
                 timeout,
+                topics,
                 new_messages,
                 other_updates,
                 chats,
                 users,
             } => {
-                __w.put_u32(0x2064674e);
-                let mut __flags_flags = *flags & !0x00000003u32;
+                __w.put_u32(0xd29de13d);
+                let mut __flags_flags = *flags & !0x00000007u32;
                 if *final_ {
                     __flags_flags |= 1u32 << 0;
                 }
                 if timeout.is_some() {
                     __flags_flags |= 1u32 << 1;
                 }
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
                 __w.put_u32(__flags_flags);
                 __w.put_i32(*pts);
                 if let Some(value) = timeout {
                     __w.put_i32(*value);
+                }
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
                 }
                 __w.put_vector_header(new_messages.len());
                 for item in new_messages.iter() {
@@ -111232,22 +113169,32 @@ impl UpdatesChannelDifference {
                 flags,
                 final_,
                 timeout,
+                topics,
                 dialog,
                 messages,
                 chats,
                 users,
             } => {
-                __w.put_u32(0xa4bcc6fe);
-                let mut __flags_flags = *flags & !0x00000003u32;
+                __w.put_u32(0x15b37781);
+                let mut __flags_flags = *flags & !0x00000007u32;
                 if *final_ {
                     __flags_flags |= 1u32 << 0;
                 }
                 if timeout.is_some() {
                     __flags_flags |= 1u32 << 1;
                 }
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
                 __w.put_u32(__flags_flags);
                 if let Some(value) = timeout {
                     __w.put_i32(*value);
+                }
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
                 }
                 dialog.encode(__w);
                 __w.put_vector_header(messages.len());
@@ -111274,22 +113221,32 @@ impl UpdatesChannelDifference {
                 final_,
                 pts,
                 timeout,
+                topics,
                 new_messages,
                 other_updates,
                 chats,
                 users,
             } => {
-                let mut __flags_flags = *flags & !0x00000003u32;
+                let mut __flags_flags = *flags & !0x00000007u32;
                 if *final_ {
                     __flags_flags |= 1u32 << 0;
                 }
                 if timeout.is_some() {
                     __flags_flags |= 1u32 << 1;
                 }
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
                 __w.put_u32(__flags_flags);
                 __w.put_i32(*pts);
                 if let Some(value) = timeout {
                     __w.put_i32(*value);
+                }
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
                 }
                 __w.put_vector_header(new_messages.len());
                 for item in new_messages.iter() {
@@ -111331,21 +113288,31 @@ impl UpdatesChannelDifference {
                 flags,
                 final_,
                 timeout,
+                topics,
                 dialog,
                 messages,
                 chats,
                 users,
             } => {
-                let mut __flags_flags = *flags & !0x00000003u32;
+                let mut __flags_flags = *flags & !0x00000007u32;
                 if *final_ {
                     __flags_flags |= 1u32 << 0;
                 }
                 if timeout.is_some() {
                     __flags_flags |= 1u32 << 1;
                 }
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 2;
+                }
                 __w.put_u32(__flags_flags);
                 if let Some(value) = timeout {
                     __w.put_i32(*value);
+                }
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
                 }
                 dialog.encode(__w);
                 __w.put_vector_header(messages.len());
@@ -111373,12 +113340,30 @@ impl UpdatesChannelDifference {
     /// Decodes a value whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x2064674e => {
+            0xd29de13d => {
                 let flags = __d.take_u32()?;
                 let final_: bool = flags & (1u32 << 0) != 0;
                 let pts: i32 = __d.take_i32()?;
                 let timeout: Option<i32> = if flags & (1u32 << 1) != 0 {
                     Some(__d.take_i32()?)
+                } else {
+                    None
+                };
+                let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 2) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = ForumTopic::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
                 } else {
                     None
                 };
@@ -111439,6 +113424,7 @@ impl UpdatesChannelDifference {
                     final_,
                     pts,
                     timeout,
+                    topics,
                     new_messages,
                     other_updates,
                     chats,
@@ -111461,11 +113447,29 @@ impl UpdatesChannelDifference {
                     timeout,
                 })
             }
-            0xa4bcc6fe => {
+            0x15b37781 => {
                 let flags = __d.take_u32()?;
                 let final_: bool = flags & (1u32 << 0) != 0;
                 let timeout: Option<i32> = if flags & (1u32 << 1) != 0 {
                     Some(__d.take_i32()?)
+                } else {
+                    None
+                };
+                let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 2) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = ForumTopic::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
                 } else {
                     None
                 };
@@ -111518,6 +113522,7 @@ impl UpdatesChannelDifference {
                     flags,
                     final_,
                     timeout,
+                    topics,
                     dialog,
                     messages,
                     chats,
@@ -111526,7 +113531,7 @@ impl UpdatesChannelDifference {
             }
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
-                expected: 0x2064674e,
+                expected: 0xd29de13d,
             }),
         }
     }
@@ -111535,6 +113540,8 @@ impl UpdatesChannelDifference {
 #[derive(Debug, Clone, PartialEq)]
 pub enum UpdatesDifference {
     Difference {
+        flags: u32,
+        topics: Option<::std::vec::Vec<ForumTopic>>,
         new_messages: ::std::vec::Vec<Message>,
         new_encrypted_messages: ::std::vec::Vec<EncryptedMessage>,
         other_updates: ::std::vec::Vec<Update>,
@@ -111547,6 +113554,8 @@ pub enum UpdatesDifference {
         seq: i32,
     },
     DifferenceSlice {
+        flags: u32,
+        topics: Option<::std::vec::Vec<ForumTopic>>,
         new_messages: ::std::vec::Vec<Message>,
         new_encrypted_messages: ::std::vec::Vec<EncryptedMessage>,
         other_updates: ::std::vec::Vec<Update>,
@@ -111562,9 +113571,9 @@ impl UpdatesDifference {
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         match self {
-            UpdatesDifference::Difference { .. } => 0x00f49ca0,
+            UpdatesDifference::Difference { .. } => 0xb78fca40,
             UpdatesDifference::DifferenceEmpty { .. } => 0x5d75a138,
-            UpdatesDifference::DifferenceSlice { .. } => 0xa8fb1981,
+            UpdatesDifference::DifferenceSlice { .. } => 0x07c52f53,
             UpdatesDifference::DifferenceTooLong { .. } => 0x4afe8f6d,
         }
     }
@@ -111573,6 +113582,8 @@ impl UpdatesDifference {
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
         match self {
             UpdatesDifference::Difference {
+                flags,
+                topics,
                 new_messages,
                 new_encrypted_messages,
                 other_updates,
@@ -111580,7 +113591,18 @@ impl UpdatesDifference {
                 users,
                 state,
             } => {
-                __w.put_u32(0x00f49ca0);
+                __w.put_u32(0xb78fca40);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(new_messages.len());
                 for item in new_messages.iter() {
                     item.encode(__w);
@@ -111609,6 +113631,8 @@ impl UpdatesDifference {
                 __w.put_i32(*seq);
             }
             UpdatesDifference::DifferenceSlice {
+                flags,
+                topics,
                 new_messages,
                 new_encrypted_messages,
                 other_updates,
@@ -111616,7 +113640,18 @@ impl UpdatesDifference {
                 users,
                 intermediate_state,
             } => {
-                __w.put_u32(0xa8fb1981);
+                __w.put_u32(0x07c52f53);
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(new_messages.len());
                 for item in new_messages.iter() {
                     item.encode(__w);
@@ -111650,6 +113685,8 @@ impl UpdatesDifference {
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
         match self {
             UpdatesDifference::Difference {
+                flags,
+                topics,
                 new_messages,
                 new_encrypted_messages,
                 other_updates,
@@ -111657,6 +113694,17 @@ impl UpdatesDifference {
                 users,
                 state,
             } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(new_messages.len());
                 for item in new_messages.iter() {
                     item.encode(__w);
@@ -111684,6 +113732,8 @@ impl UpdatesDifference {
                 __w.put_i32(*seq);
             }
             UpdatesDifference::DifferenceSlice {
+                flags,
+                topics,
                 new_messages,
                 new_encrypted_messages,
                 other_updates,
@@ -111691,6 +113741,17 @@ impl UpdatesDifference {
                 users,
                 intermediate_state,
             } => {
+                let mut __flags_flags = *flags & !0x00000001u32;
+                if topics.is_some() {
+                    __flags_flags |= 1u32 << 0;
+                }
+                __w.put_u32(__flags_flags);
+                if let Some(value) = topics {
+                    __w.put_vector_header(value.len());
+                    for item in value.iter() {
+                        item.encode(__w);
+                    }
+                }
                 __w.put_vector_header(new_messages.len());
                 for item in new_messages.iter() {
                     item.encode(__w);
@@ -111728,7 +113789,26 @@ impl UpdatesDifference {
     /// Decodes a value whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x00f49ca0 => {
+            0xb78fca40 => {
+                let flags = __d.take_u32()?;
+                let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 0) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = ForumTopic::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
+                } else {
+                    None
+                };
                 let new_messages: ::std::vec::Vec<Message> = {
                     let n = __d.take_vector_header()?;
                     let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
@@ -111801,6 +113881,8 @@ impl UpdatesDifference {
                     ::std::boxed::Box::new(value)
                 };
                 Ok(UpdatesDifference::Difference {
+                    flags,
+                    topics,
                     new_messages,
                     new_encrypted_messages,
                     other_updates,
@@ -111814,7 +113896,26 @@ impl UpdatesDifference {
                 let seq: i32 = __d.take_i32()?;
                 Ok(UpdatesDifference::DifferenceEmpty { date, seq })
             }
-            0xa8fb1981 => {
+            0x07c52f53 => {
+                let flags = __d.take_u32()?;
+                let topics: Option<::std::vec::Vec<ForumTopic>> = if flags & (1u32 << 0) != 0 {
+                    Some({
+                        let n = __d.take_vector_header()?;
+                        let mut items =
+                            ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+                        for _ in 0..n {
+                            items.push({
+                                __d.enter()?;
+                                let value = ForumTopic::decode(__d)?;
+                                __d.leave();
+                                value
+                            });
+                        }
+                        items
+                    })
+                } else {
+                    None
+                };
                 let new_messages: ::std::vec::Vec<Message> = {
                     let n = __d.take_vector_header()?;
                     let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
@@ -111887,6 +113988,8 @@ impl UpdatesDifference {
                     ::std::boxed::Box::new(value)
                 };
                 Ok(UpdatesDifference::DifferenceSlice {
+                    flags,
+                    topics,
                     new_messages,
                     new_encrypted_messages,
                     other_updates,
@@ -111901,7 +114004,7 @@ impl UpdatesDifference {
             }
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
-                expected: 0x00f49ca0,
+                expected: 0xb78fca40,
             }),
         }
     }
@@ -143037,6 +145140,8 @@ pub struct MessagesGetForumTopics {
     pub flags: u32,
     pub peer: ::std::boxed::Box<InputPeer>,
     pub q: Option<::std::string::String>,
+    pub icon_emoji_id: Option<i64>,
+    pub closed: Option<bool>,
     pub offset_date: i32,
     pub offset_id: i32,
     pub offset_topic: i32,
@@ -143044,7 +145149,7 @@ pub struct MessagesGetForumTopics {
 }
 impl MessagesGetForumTopics {
     /// The wire constructor identifier.
-    pub const TYPE_ID: u32 = 0x3ba47bff;
+    pub const TYPE_ID: u32 = 0xc68c219a;
     /// Returns the wire constructor identifier of this value.
     pub fn type_id(&self) -> u32 {
         Self::TYPE_ID
@@ -143052,15 +145157,27 @@ impl MessagesGetForumTopics {
 
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
-        __w.put_u32(0x3ba47bff);
-        let mut __flags_flags = self.flags & !0x00000001u32;
+        __w.put_u32(0xc68c219a);
+        let mut __flags_flags = self.flags & !0x00000007u32;
         if self.q.is_some() {
             __flags_flags |= 1u32 << 0;
+        }
+        if self.icon_emoji_id.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        if self.closed.is_some() {
+            __flags_flags |= 1u32 << 2;
         }
         __w.put_u32(__flags_flags);
         self.peer.encode(__w);
         if let Some(value) = &self.q {
             __w.put_string(value.as_str());
+        }
+        if let Some(value) = &self.icon_emoji_id {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.closed {
+            __w.put_bool(*value);
         }
         __w.put_i32(self.offset_date);
         __w.put_i32(self.offset_id);
@@ -143070,14 +145187,26 @@ impl MessagesGetForumTopics {
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
-        let mut __flags_flags = self.flags & !0x00000001u32;
+        let mut __flags_flags = self.flags & !0x00000007u32;
         if self.q.is_some() {
             __flags_flags |= 1u32 << 0;
+        }
+        if self.icon_emoji_id.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        if self.closed.is_some() {
+            __flags_flags |= 1u32 << 2;
         }
         __w.put_u32(__flags_flags);
         self.peer.encode(__w);
         if let Some(value) = &self.q {
             __w.put_string(value.as_str());
+        }
+        if let Some(value) = &self.icon_emoji_id {
+            __w.put_i64(*value);
+        }
+        if let Some(value) = &self.closed {
+            __w.put_bool(*value);
         }
         __w.put_i32(self.offset_date);
         __w.put_i32(self.offset_id);
@@ -143087,10 +145216,10 @@ impl MessagesGetForumTopics {
 
     /// Decodes a value with an already-read identifier.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
-        if id != 0x3ba47bff {
+        if id != 0xc68c219a {
             return Err(::rtd_bin::Error::UnexpectedId {
                 id,
-                expected: 0x3ba47bff,
+                expected: 0xc68c219a,
             });
         }
         let flags = __d.take_u32()?;
@@ -143105,6 +145234,16 @@ impl MessagesGetForumTopics {
         } else {
             None
         };
+        let icon_emoji_id: Option<i64> = if flags & (1u32 << 1) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        let closed: Option<bool> = if flags & (1u32 << 2) != 0 {
+            Some(__d.take_bool()?)
+        } else {
+            None
+        };
         let offset_date: i32 = __d.take_i32()?;
         let offset_id: i32 = __d.take_i32()?;
         let offset_topic: i32 = __d.take_i32()?;
@@ -143113,6 +145252,8 @@ impl MessagesGetForumTopics {
             flags,
             peer,
             q,
+            icon_emoji_id,
+            closed,
             offset_date,
             offset_id,
             offset_topic,
@@ -145891,6 +148032,115 @@ impl MessagesGetTranscriptionLangs {
             None
         };
         Ok(MessagesGetTranscriptionLangs { flags, peer })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct MessagesInviteUsersToBot {
+    pub bot: ::std::boxed::Box<InputUser>,
+    pub users: ::std::vec::Vec<InputUser>,
+}
+impl MessagesInviteUsersToBot {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x1db7effb;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x1db7effb);
+        self.bot.encode(__w);
+        __w.put_vector_header(self.users.len());
+        for item in self.users.iter() {
+            item.encode(__w);
+        }
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        self.bot.encode(__w);
+        __w.put_vector_header(self.users.len());
+        for item in self.users.iter() {
+            item.encode(__w);
+        }
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x1db7effb {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x1db7effb,
+            });
+        }
+        let bot: ::std::boxed::Box<InputUser> = {
+            __d.enter()?;
+            let value = InputUser::decode(__d)?;
+            __d.leave();
+            ::std::boxed::Box::new(value)
+        };
+        let users: ::std::vec::Vec<InputUser> = {
+            let n = __d.take_vector_header()?;
+            let mut items = ::std::vec::Vec::with_capacity(::rtd_bin::preallocate_len(n));
+            for _ in 0..n {
+                items.push({
+                    __d.enter()?;
+                    let value = InputUser::decode(__d)?;
+                    __d.leave();
+                    value
+                });
+            }
+            items
+        };
+        Ok(MessagesInviteUsersToBot { bot, users })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct MessagesGetTranscriptionModels {
+    pub version: i32,
+}
+impl MessagesGetTranscriptionModels {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x081f6321;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x081f6321);
+        __w.put_i32(self.version);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_i32(self.version);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x081f6321 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x081f6321,
+            });
+        }
+        let version: i32 = __d.take_i32()?;
+        Ok(MessagesGetTranscriptionModels { version })
     }
 
     /// Decodes a value, reading and checking its identifier.
@@ -157294,6 +159544,8 @@ pub struct PaymentsGetResaleStarGifts {
     pub sort_by_num: bool,
     pub for_craft: bool,
     pub stars_only: bool,
+    pub ton_only: bool,
+    pub fragment_only: bool,
     pub attributes_hash: Option<i64>,
     pub gift_id: i64,
     pub attributes: Option<::std::vec::Vec<StarGiftAttributeId>>,
@@ -157311,7 +159563,7 @@ impl PaymentsGetResaleStarGifts {
     /// Encodes the value, including its constructor identifier.
     pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
         __w.put_u32(0x7a5fa236);
-        let mut __flags_flags = self.flags & !0x0000003fu32;
+        let mut __flags_flags = self.flags & !0x000000ffu32;
         if self.sort_by_price {
             __flags_flags |= 1u32 << 1;
         }
@@ -157323,6 +159575,12 @@ impl PaymentsGetResaleStarGifts {
         }
         if self.stars_only {
             __flags_flags |= 1u32 << 5;
+        }
+        if self.ton_only {
+            __flags_flags |= 1u32 << 6;
+        }
+        if self.fragment_only {
+            __flags_flags |= 1u32 << 7;
         }
         if self.attributes_hash.is_some() {
             __flags_flags |= 1u32 << 0;
@@ -157347,7 +159605,7 @@ impl PaymentsGetResaleStarGifts {
 
     /// Encodes the fields without the constructor identifier.
     pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
-        let mut __flags_flags = self.flags & !0x0000003fu32;
+        let mut __flags_flags = self.flags & !0x000000ffu32;
         if self.sort_by_price {
             __flags_flags |= 1u32 << 1;
         }
@@ -157359,6 +159617,12 @@ impl PaymentsGetResaleStarGifts {
         }
         if self.stars_only {
             __flags_flags |= 1u32 << 5;
+        }
+        if self.ton_only {
+            __flags_flags |= 1u32 << 6;
+        }
+        if self.fragment_only {
+            __flags_flags |= 1u32 << 7;
         }
         if self.attributes_hash.is_some() {
             __flags_flags |= 1u32 << 0;
@@ -157394,6 +159658,8 @@ impl PaymentsGetResaleStarGifts {
         let sort_by_num: bool = flags & (1u32 << 2) != 0;
         let for_craft: bool = flags & (1u32 << 4) != 0;
         let stars_only: bool = flags & (1u32 << 5) != 0;
+        let ton_only: bool = flags & (1u32 << 6) != 0;
+        let fragment_only: bool = flags & (1u32 << 7) != 0;
         let attributes_hash: Option<i64> = if flags & (1u32 << 0) != 0 {
             Some(__d.take_i64()?)
         } else {
@@ -157425,6 +159691,8 @@ impl PaymentsGetResaleStarGifts {
             sort_by_num,
             for_craft,
             stars_only,
+            ton_only,
+            fragment_only,
             attributes_hash,
             gift_id,
             attributes,
@@ -159331,6 +161599,473 @@ impl PaymentsDeleteStarGift {
             ::std::boxed::Box::new(value)
         };
         Ok(PaymentsDeleteStarGift { stargift })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsWithdrawStarsRevenueToWallet {
+    pub flags: u32,
+    pub ton: bool,
+    pub peer: ::std::boxed::Box<InputPeer>,
+    pub amount: Option<i64>,
+    pub tmp_password: ::std::vec::Vec<u8>,
+}
+impl PaymentsWithdrawStarsRevenueToWallet {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x5717e709;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x5717e709);
+        let mut __flags_flags = self.flags & !0x00000003u32;
+        if self.ton {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.amount.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        __w.put_u32(__flags_flags);
+        self.peer.encode(__w);
+        if let Some(value) = &self.amount {
+            __w.put_i64(*value);
+        }
+        __w.put_bytes(self.tmp_password.as_slice());
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x00000003u32;
+        if self.ton {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.amount.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        __w.put_u32(__flags_flags);
+        self.peer.encode(__w);
+        if let Some(value) = &self.amount {
+            __w.put_i64(*value);
+        }
+        __w.put_bytes(self.tmp_password.as_slice());
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x5717e709 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x5717e709,
+            });
+        }
+        let flags = __d.take_u32()?;
+        let ton: bool = flags & (1u32 << 0) != 0;
+        let peer: ::std::boxed::Box<InputPeer> = {
+            __d.enter()?;
+            let value = InputPeer::decode(__d)?;
+            __d.leave();
+            ::std::boxed::Box::new(value)
+        };
+        let amount: Option<i64> = if flags & (1u32 << 1) != 0 {
+            Some(__d.take_i64()?)
+        } else {
+            None
+        };
+        let tmp_password: ::std::vec::Vec<u8> = __d.take_bytes()?.to_vec();
+        Ok(PaymentsWithdrawStarsRevenueToWallet {
+            flags,
+            ton,
+            peer,
+            amount,
+            tmp_password,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsBuyStarGiftOnchain {
+    pub flags: u32,
+    pub show_name: bool,
+    pub slug: ::std::string::String,
+    pub expected_amount: i64,
+    pub peer: Option<::std::boxed::Box<InputPeer>>,
+    pub message: Option<::std::boxed::Box<TextWithEntities>>,
+}
+impl PaymentsBuyStarGiftOnchain {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x5c76a369;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x5c76a369);
+        let mut __flags_flags = self.flags & !0x00000007u32;
+        if self.show_name {
+            __flags_flags |= 1u32 << 2;
+        }
+        if self.peer.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.message.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        __w.put_u32(__flags_flags);
+        __w.put_string(self.slug.as_str());
+        __w.put_i64(self.expected_amount);
+        if let Some(value) = &self.peer {
+            value.encode(__w);
+        }
+        if let Some(value) = &self.message {
+            value.encode(__w);
+        }
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x00000007u32;
+        if self.show_name {
+            __flags_flags |= 1u32 << 2;
+        }
+        if self.peer.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        if self.message.is_some() {
+            __flags_flags |= 1u32 << 1;
+        }
+        __w.put_u32(__flags_flags);
+        __w.put_string(self.slug.as_str());
+        __w.put_i64(self.expected_amount);
+        if let Some(value) = &self.peer {
+            value.encode(__w);
+        }
+        if let Some(value) = &self.message {
+            value.encode(__w);
+        }
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x5c76a369 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x5c76a369,
+            });
+        }
+        let flags = __d.take_u32()?;
+        let show_name: bool = flags & (1u32 << 2) != 0;
+        let slug: ::std::string::String = __d.take_string()?.to_owned();
+        let expected_amount: i64 = __d.take_i64()?;
+        let peer: Option<::std::boxed::Box<InputPeer>> = if flags & (1u32 << 0) != 0 {
+            Some({
+                __d.enter()?;
+                let value = InputPeer::decode(__d)?;
+                __d.leave();
+                ::std::boxed::Box::new(value)
+            })
+        } else {
+            None
+        };
+        let message: Option<::std::boxed::Box<TextWithEntities>> = if flags & (1u32 << 1) != 0 {
+            Some({
+                __d.enter()?;
+                let value = TextWithEntities::decode(__d)?;
+                __d.leave();
+                ::std::boxed::Box::new(value)
+            })
+        } else {
+            None
+        };
+        Ok(PaymentsBuyStarGiftOnchain {
+            flags,
+            show_name,
+            slug,
+            expected_amount,
+            peer,
+            message,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsUpdateStarGiftOnchainPrice {
+    pub slug: ::std::string::String,
+    pub amount: i64,
+}
+impl PaymentsUpdateStarGiftOnchainPrice {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0xc240e3cf;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0xc240e3cf);
+        __w.put_string(self.slug.as_str());
+        __w.put_i64(self.amount);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_string(self.slug.as_str());
+        __w.put_i64(self.amount);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0xc240e3cf {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0xc240e3cf,
+            });
+        }
+        let slug: ::std::string::String = __d.take_string()?.to_owned();
+        let amount: i64 = __d.take_i64()?;
+        Ok(PaymentsUpdateStarGiftOnchainPrice { slug, amount })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsCancelStarGiftOnchainSale {
+    pub slug: ::std::string::String,
+}
+impl PaymentsCancelStarGiftOnchainSale {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0xa24f493a;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0xa24f493a);
+        __w.put_string(self.slug.as_str());
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_string(self.slug.as_str());
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0xa24f493a {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0xa24f493a,
+            });
+        }
+        let slug: ::std::string::String = __d.take_string()?.to_owned();
+        Ok(PaymentsCancelStarGiftOnchainSale { slug })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsSendStarGiftOnchainOffer {
+    pub slug: ::std::string::String,
+    pub amount: i64,
+    pub duration: i32,
+    pub random_id: i64,
+}
+impl PaymentsSendStarGiftOnchainOffer {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0xb57d903e;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0xb57d903e);
+        __w.put_string(self.slug.as_str());
+        __w.put_i64(self.amount);
+        __w.put_i32(self.duration);
+        __w.put_i64(self.random_id);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_string(self.slug.as_str());
+        __w.put_i64(self.amount);
+        __w.put_i32(self.duration);
+        __w.put_i64(self.random_id);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0xb57d903e {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0xb57d903e,
+            });
+        }
+        let slug: ::std::string::String = __d.take_string()?.to_owned();
+        let amount: i64 = __d.take_i64()?;
+        let duration: i32 = __d.take_i32()?;
+        let random_id: i64 = __d.take_i64()?;
+        Ok(PaymentsSendStarGiftOnchainOffer {
+            slug,
+            amount,
+            duration,
+            random_id,
+        })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsAcceptStarGiftOnchainOffer {
+    pub offer_msg_id: i32,
+}
+impl PaymentsAcceptStarGiftOnchainOffer {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0xfbba9ede;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0xfbba9ede);
+        __w.put_i32(self.offer_msg_id);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_i32(self.offer_msg_id);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0xfbba9ede {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0xfbba9ede,
+            });
+        }
+        let offer_msg_id: i32 = __d.take_i32()?;
+        Ok(PaymentsAcceptStarGiftOnchainOffer { offer_msg_id })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsDeclineStarGiftOnchainOffer {
+    pub offer_msg_id: i32,
+}
+impl PaymentsDeclineStarGiftOnchainOffer {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x5a1186a6;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x5a1186a6);
+        __w.put_i32(self.offer_msg_id);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_i32(self.offer_msg_id);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x5a1186a6 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x5a1186a6,
+            });
+        }
+        let offer_msg_id: i32 = __d.take_i32()?;
+        Ok(PaymentsDeclineStarGiftOnchainOffer { offer_msg_id })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaymentsCancelStarGiftOnchainOffer {
+    pub offer_msg_id: i32,
+}
+impl PaymentsCancelStarGiftOnchainOffer {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x1c12babc;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x1c12babc);
+        __w.put_i32(self.offer_msg_id);
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_i32(self.offer_msg_id);
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x1c12babc {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x1c12babc,
+            });
+        }
+        let offer_msg_id: i32 = __d.take_i32()?;
+        Ok(PaymentsCancelStarGiftOnchainOffer { offer_msg_id })
     }
 
     /// Decodes a value, reading and checking its identifier.
@@ -168567,6 +171302,81 @@ impl AicomposeGetToneExample {
     }
 }
 #[derive(Debug, Clone, PartialEq)]
+pub struct AicomposeSetChatStyle {
+    pub flags: u32,
+    pub peer: ::std::boxed::Box<InputPeer>,
+    pub style: Option<::std::boxed::Box<InputAiComposeStyle>>,
+}
+impl AicomposeSetChatStyle {
+    /// The wire constructor identifier.
+    pub const TYPE_ID: u32 = 0x5d9939c0;
+    /// Returns the wire constructor identifier of this value.
+    pub fn type_id(&self) -> u32 {
+        Self::TYPE_ID
+    }
+
+    /// Encodes the value, including its constructor identifier.
+    pub fn encode(&self, __w: &mut ::rtd_bin::Writer) {
+        __w.put_u32(0x5d9939c0);
+        let mut __flags_flags = self.flags & !0x00000001u32;
+        if self.style.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        __w.put_u32(__flags_flags);
+        self.peer.encode(__w);
+        if let Some(value) = &self.style {
+            value.encode(__w);
+        }
+    }
+
+    /// Encodes the fields without the constructor identifier.
+    pub fn encode_body(&self, __w: &mut ::rtd_bin::Writer) {
+        let mut __flags_flags = self.flags & !0x00000001u32;
+        if self.style.is_some() {
+            __flags_flags |= 1u32 << 0;
+        }
+        __w.put_u32(__flags_flags);
+        self.peer.encode(__w);
+        if let Some(value) = &self.style {
+            value.encode(__w);
+        }
+    }
+
+    /// Decodes a value with an already-read identifier.
+    pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
+        if id != 0x5d9939c0 {
+            return Err(::rtd_bin::Error::UnexpectedId {
+                id,
+                expected: 0x5d9939c0,
+            });
+        }
+        let flags = __d.take_u32()?;
+        let peer: ::std::boxed::Box<InputPeer> = {
+            __d.enter()?;
+            let value = InputPeer::decode(__d)?;
+            __d.leave();
+            ::std::boxed::Box::new(value)
+        };
+        let style: Option<::std::boxed::Box<InputAiComposeStyle>> = if flags & (1u32 << 0) != 0 {
+            Some({
+                __d.enter()?;
+                let value = InputAiComposeStyle::decode(__d)?;
+                __d.leave();
+                ::std::boxed::Box::new(value)
+            })
+        } else {
+            None
+        };
+        Ok(AicomposeSetChatStyle { flags, peer, style })
+    }
+
+    /// Decodes a value, reading and checking its identifier.
+    pub fn decode(__d: &mut Decoder<'_>) -> ::rtd_bin::Result<Self> {
+        let id = __d.take_u32()?;
+        Self::decode_with_id(__d, id)
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
 pub struct CommunitiesCreate {
     pub flags: u32,
     pub hidden: bool,
@@ -172104,6 +174914,7 @@ pub enum Object {
     InlineBotWebView(Box<InlineBotWebView>),
     InlineButtonType(Box<InlineButtonType>),
     InlineQueryPeerType(Box<InlineQueryPeerType>),
+    InputAiComposeStyle(Box<InputAiComposeStyle>),
     InputAiComposeTone(Box<InputAiComposeTone>),
     InputAppEvent(Box<InputAppEvent>),
     InputBotApp(Box<InputBotApp>),
@@ -172370,6 +175181,7 @@ pub enum Object {
     TopPeer(Box<TopPeer>),
     TopPeerCategory(Box<TopPeerCategory>),
     TopPeerCategoryPeers(Box<TopPeerCategoryPeers>),
+    TranscriptionModel(Box<TranscriptionModel>),
     True(Box<True>),
     Update(Box<Update>),
     Updates(Box<Updates>),
@@ -172383,6 +175195,7 @@ pub enum Object {
     VideoSize(Box<VideoSize>),
     WallPaper(Box<WallPaper>),
     WallPaperSettings(Box<WallPaperSettings>),
+    WalletOnchainGiftAction(Box<WalletOnchainGiftAction>),
     WalletOwnershipProof(Box<WalletOwnershipProof>),
     WalletState(Box<WalletState>),
     WalletTransaction(Box<WalletTransaction>),
@@ -172570,6 +175383,10 @@ pub enum Object {
     PaymentsStarGiftAuctionState(Box<PaymentsStarGiftAuctionState>),
     PaymentsStarGiftCollections(Box<PaymentsStarGiftCollections>),
     PaymentsStarGiftDepositPayload(Box<PaymentsStarGiftDepositPayload>),
+    PaymentsStarGiftOnchainOfferTx(Box<PaymentsStarGiftOnchainOfferTx>),
+    PaymentsStarGiftOnchainOfferTxInitState(Box<PaymentsStarGiftOnchainOfferTxInitState>),
+    PaymentsStarGiftOnchainOfferTxMessage(Box<PaymentsStarGiftOnchainOfferTxMessage>),
+    PaymentsStarGiftOnchainSalePayload(Box<PaymentsStarGiftOnchainSalePayload>),
     PaymentsStarGiftUpgradeAttributes(Box<PaymentsStarGiftUpgradeAttributes>),
     PaymentsStarGiftUpgradePreview(Box<PaymentsStarGiftUpgradePreview>),
     PaymentsStarGiftWithdrawalUrl(Box<PaymentsStarGiftWithdrawalUrl>),
@@ -172779,6 +175596,7 @@ impl Object {
             Object::InlineBotWebView(value) => value.type_id(),
             Object::InlineButtonType(value) => value.type_id(),
             Object::InlineQueryPeerType(value) => value.type_id(),
+            Object::InputAiComposeStyle(value) => value.type_id(),
             Object::InputAiComposeTone(value) => value.type_id(),
             Object::InputAppEvent(value) => value.type_id(),
             Object::InputBotApp(value) => value.type_id(),
@@ -173045,6 +175863,7 @@ impl Object {
             Object::TopPeer(value) => value.type_id(),
             Object::TopPeerCategory(value) => value.type_id(),
             Object::TopPeerCategoryPeers(value) => value.type_id(),
+            Object::TranscriptionModel(value) => value.type_id(),
             Object::True(value) => value.type_id(),
             Object::Update(value) => value.type_id(),
             Object::Updates(value) => value.type_id(),
@@ -173058,6 +175877,7 @@ impl Object {
             Object::VideoSize(value) => value.type_id(),
             Object::WallPaper(value) => value.type_id(),
             Object::WallPaperSettings(value) => value.type_id(),
+            Object::WalletOnchainGiftAction(value) => value.type_id(),
             Object::WalletOwnershipProof(value) => value.type_id(),
             Object::WalletState(value) => value.type_id(),
             Object::WalletTransaction(value) => value.type_id(),
@@ -173245,6 +176065,10 @@ impl Object {
             Object::PaymentsStarGiftAuctionState(value) => value.type_id(),
             Object::PaymentsStarGiftCollections(value) => value.type_id(),
             Object::PaymentsStarGiftDepositPayload(value) => value.type_id(),
+            Object::PaymentsStarGiftOnchainOfferTx(value) => value.type_id(),
+            Object::PaymentsStarGiftOnchainOfferTxInitState(value) => value.type_id(),
+            Object::PaymentsStarGiftOnchainOfferTxMessage(value) => value.type_id(),
+            Object::PaymentsStarGiftOnchainSalePayload(value) => value.type_id(),
             Object::PaymentsStarGiftUpgradeAttributes(value) => value.type_id(),
             Object::PaymentsStarGiftUpgradePreview(value) => value.type_id(),
             Object::PaymentsStarGiftWithdrawalUrl(value) => value.type_id(),
@@ -173455,6 +176279,7 @@ impl Object {
             Object::InlineBotWebView(value) => value.encode(__w),
             Object::InlineButtonType(value) => value.encode(__w),
             Object::InlineQueryPeerType(value) => value.encode(__w),
+            Object::InputAiComposeStyle(value) => value.encode(__w),
             Object::InputAiComposeTone(value) => value.encode(__w),
             Object::InputAppEvent(value) => value.encode(__w),
             Object::InputBotApp(value) => value.encode(__w),
@@ -173721,6 +176546,7 @@ impl Object {
             Object::TopPeer(value) => value.encode(__w),
             Object::TopPeerCategory(value) => value.encode(__w),
             Object::TopPeerCategoryPeers(value) => value.encode(__w),
+            Object::TranscriptionModel(value) => value.encode(__w),
             Object::True(value) => value.encode(__w),
             Object::Update(value) => value.encode(__w),
             Object::Updates(value) => value.encode(__w),
@@ -173734,6 +176560,7 @@ impl Object {
             Object::VideoSize(value) => value.encode(__w),
             Object::WallPaper(value) => value.encode(__w),
             Object::WallPaperSettings(value) => value.encode(__w),
+            Object::WalletOnchainGiftAction(value) => value.encode(__w),
             Object::WalletOwnershipProof(value) => value.encode(__w),
             Object::WalletState(value) => value.encode(__w),
             Object::WalletTransaction(value) => value.encode(__w),
@@ -173921,6 +176748,10 @@ impl Object {
             Object::PaymentsStarGiftAuctionState(value) => value.encode(__w),
             Object::PaymentsStarGiftCollections(value) => value.encode(__w),
             Object::PaymentsStarGiftDepositPayload(value) => value.encode(__w),
+            Object::PaymentsStarGiftOnchainOfferTx(value) => value.encode(__w),
+            Object::PaymentsStarGiftOnchainOfferTxInitState(value) => value.encode(__w),
+            Object::PaymentsStarGiftOnchainOfferTxMessage(value) => value.encode(__w),
+            Object::PaymentsStarGiftOnchainSalePayload(value) => value.encode(__w),
             Object::PaymentsStarGiftUpgradeAttributes(value) => value.encode(__w),
             Object::PaymentsStarGiftUpgradePreview(value) => value.encode(__w),
             Object::PaymentsStarGiftWithdrawalUrl(value) => value.encode(__w),
@@ -174131,6 +176962,7 @@ impl Object {
             Object::InlineBotWebView(value) => value.encode_body(__w),
             Object::InlineButtonType(value) => value.encode_body(__w),
             Object::InlineQueryPeerType(value) => value.encode_body(__w),
+            Object::InputAiComposeStyle(value) => value.encode_body(__w),
             Object::InputAiComposeTone(value) => value.encode_body(__w),
             Object::InputAppEvent(value) => value.encode_body(__w),
             Object::InputBotApp(value) => value.encode_body(__w),
@@ -174397,6 +177229,7 @@ impl Object {
             Object::TopPeer(value) => value.encode_body(__w),
             Object::TopPeerCategory(value) => value.encode_body(__w),
             Object::TopPeerCategoryPeers(value) => value.encode_body(__w),
+            Object::TranscriptionModel(value) => value.encode_body(__w),
             Object::True(value) => value.encode_body(__w),
             Object::Update(value) => value.encode_body(__w),
             Object::Updates(value) => value.encode_body(__w),
@@ -174410,6 +177243,7 @@ impl Object {
             Object::VideoSize(value) => value.encode_body(__w),
             Object::WallPaper(value) => value.encode_body(__w),
             Object::WallPaperSettings(value) => value.encode_body(__w),
+            Object::WalletOnchainGiftAction(value) => value.encode_body(__w),
             Object::WalletOwnershipProof(value) => value.encode_body(__w),
             Object::WalletState(value) => value.encode_body(__w),
             Object::WalletTransaction(value) => value.encode_body(__w),
@@ -174597,6 +177431,10 @@ impl Object {
             Object::PaymentsStarGiftAuctionState(value) => value.encode_body(__w),
             Object::PaymentsStarGiftCollections(value) => value.encode_body(__w),
             Object::PaymentsStarGiftDepositPayload(value) => value.encode_body(__w),
+            Object::PaymentsStarGiftOnchainOfferTx(value) => value.encode_body(__w),
+            Object::PaymentsStarGiftOnchainOfferTxInitState(value) => value.encode_body(__w),
+            Object::PaymentsStarGiftOnchainOfferTxMessage(value) => value.encode_body(__w),
+            Object::PaymentsStarGiftOnchainSalePayload(value) => value.encode_body(__w),
             Object::PaymentsStarGiftUpgradeAttributes(value) => value.encode_body(__w),
             Object::PaymentsStarGiftUpgradePreview(value) => value.encode_body(__w),
             Object::PaymentsStarGiftWithdrawalUrl(value) => value.encode_body(__w),
@@ -174700,8 +177538,8 @@ impl Object {
             0x00be3dfa => Ok(Object::SecureValueError(::std::boxed::Box::new(
                 SecureValueError::decode_with_id(__d, id)?,
             ))),
-            0x00f49ca0 => Ok(Object::UpdatesDifference(::std::boxed::Box::new(
-                UpdatesDifference::decode_with_id(__d, id)?,
+            0x00c16f15 => Ok(Object::TranscriptionModel(::std::boxed::Box::new(
+                TranscriptionModel::decode_with_id(__d, id)?,
             ))),
             0x00f8ed08 => Ok(Object::HelpPeerColors(::std::boxed::Box::new(
                 HelpPeerColors::decode_with_id(__d, id)?,
@@ -174844,6 +177682,9 @@ impl Object {
             0x07b68920 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
+            0x07c52f53 => Ok(Object::UpdatesDifference(::std::boxed::Box::new(
+                UpdatesDifference::decode_with_id(__d, id)?,
+            ))),
             0x07df587c => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
@@ -174856,6 +177697,11 @@ impl Object {
             0x08cbec07 => Ok(Object::MessageMedia(::std::boxed::Box::new(
                 MessageMedia::decode_with_id(__d, id)?,
             ))),
+            0x08d6e475 => Ok(Object::PaymentsStarGiftOnchainOfferTxInitState(
+                ::std::boxed::Box::new(PaymentsStarGiftOnchainOfferTxInitState::decode_with_id(
+                    __d, id,
+                )?),
+            )),
             0x0923d8d1 => Ok(Object::InputInvoice(::std::boxed::Box::new(
                 InputInvoice::decode_with_id(__d, id)?,
             ))),
@@ -174970,23 +177816,20 @@ impl Object {
             0x0e6b76ae => Ok(Object::ChannelAdminLogEventAction(::std::boxed::Box::new(
                 ChannelAdminLogEventAction::decode_with_id(__d, id)?,
             ))),
-            0x0e6e47c4 => Ok(Object::PageBlock(::std::boxed::Box::new(
-                PageBlock::decode_with_id(__d, id)?,
-            ))),
             0x0e8e37e5 => Ok(Object::SuggestedPost(::std::boxed::Box::new(
                 SuggestedPost::decode_with_id(__d, id)?,
             ))),
             0x0efa0194 => Ok(Object::JoinChatBotResult(::std::boxed::Box::new(
                 JoinChatBotResult::decode_with_id(__d, id)?,
             ))),
+            0x0f4e4e5a => Ok(Object::Update(::std::boxed::Box::new(
+                Update::decode_with_id(__d, id)?,
+            ))),
             0x104fc872 => Ok(Object::EphemeralWelcomeMessages(::std::boxed::Box::new(
                 EphemeralWelcomeMessages::decode_with_id(__d, id)?,
             ))),
             0x1081464c => Ok(Object::StorageFileType(::std::boxed::Box::new(
                 StorageFileType::decode_with_id(__d, id)?,
-            ))),
-            0x108d941f => Ok(Object::Update(::std::boxed::Box::new(
-                Update::decode_with_id(__d, id)?,
             ))),
             0x10ab6dc7 => Ok(Object::ChatlistsExportedInvites(::std::boxed::Box::new(
                 ChatlistsExportedInvites::decode_with_id(__d, id)?,
@@ -175087,8 +177930,8 @@ impl Object {
             0x1592b79d => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
-            0x15ba6c40 => Ok(Object::MessagesDialogs(::std::boxed::Box::new(
-                MessagesDialogs::decode_with_id(__d, id)?,
+            0x15b37781 => Ok(Object::UpdatesChannelDifference(::std::boxed::Box::new(
+                UpdatesChannelDifference::decode_with_id(__d, id)?,
             ))),
             0x15cefd00 => Ok(Object::MessageAction(::std::boxed::Box::new(
                 MessageAction::decode_with_id(__d, id)?,
@@ -175215,9 +178058,6 @@ impl Object {
             ))),
             0x1b03f006 => Ok(Object::ChannelParticipant(::std::boxed::Box::new(
                 ChannelParticipant::decode_with_id(__d, id)?,
-            ))),
-            0x1b0c841a => Ok(Object::DraftMessage(::std::boxed::Box::new(
-                DraftMessage::decode_with_id(__d, id)?,
             ))),
             0x1b0e4f07 => Ok(Object::StarsRating(::std::boxed::Box::new(
                 StarsRating::decode_with_id(__d, id)?,
@@ -175351,9 +178191,6 @@ impl Object {
             0x20529438 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
-            0x2064674e => Ok(Object::UpdatesChannelDifference(::std::boxed::Box::new(
-                UpdatesChannelDifference::decode_with_id(__d, id)?,
-            ))),
             0x206ad49e => Ok(Object::PaidReactionPrivacy(::std::boxed::Box::new(
                 PaidReactionPrivacy::decode_with_id(__d, id)?,
             ))),
@@ -175414,6 +178251,9 @@ impl Object {
             0x2271f2bf => Ok(Object::MediaArea(::std::boxed::Box::new(
                 MediaArea::decode_with_id(__d, id)?,
             ))),
+            0x22c44bc8 => Ok(Object::DraftMessage(::std::boxed::Box::new(
+                DraftMessage::decode_with_id(__d, id)?,
+            ))),
             0x23209745 => Ok(Object::ChannelAdminLogEventAction(::std::boxed::Box::new(
                 ChannelAdminLogEventAction::decode_with_id(__d, id)?,
             ))),
@@ -175438,6 +178278,9 @@ impl Object {
             0x243e1c66 => Ok(Object::SendMessageAction(::std::boxed::Box::new(
                 SendMessageAction::decode_with_id(__d, id)?,
             ))),
+            0x2441c84b => Ok(Object::PeerSettings(::std::boxed::Box::new(
+                PeerSettings::decode_with_id(__d, id)?,
+            ))),
             0x24596d41 => Ok(Object::InputQuickReplyShortcut(::std::boxed::Box::new(
                 InputQuickReplyShortcut::decode_with_id(__d, id)?,
             ))),
@@ -175455,6 +178298,9 @@ impl Object {
             ))),
             0x25f324f7 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
+            ))),
+            0x2613f896 => Ok(Object::PageBlock(::std::boxed::Box::new(
+                PageBlock::decode_with_id(__d, id)?,
             ))),
             0x26219a58 => Ok(Object::HelpPeerColorSet(::std::boxed::Box::new(
                 HelpPeerColorSet::decode_with_id(__d, id)?,
@@ -175567,6 +178413,9 @@ impl Object {
             0x2df5fc0a => Ok(Object::ChannelAdminLogEventAction(::std::boxed::Box::new(
                 ChannelAdminLogEventAction::decode_with_id(__d, id)?,
             ))),
+            0x2dfdd993 => Ok(Object::MessagesDialogs(::std::boxed::Box::new(
+                MessagesDialogs::decode_with_id(__d, id)?,
+            ))),
             0x2e59d922 => Ok(Object::ReportReason(::std::boxed::Box::new(
                 ReportReason::decode_with_id(__d, id)?,
             ))),
@@ -175678,9 +178527,6 @@ impl Object {
             0x3354678f => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
-            0x3371c354 => Ok(Object::MessagesPeerDialogs(::std::boxed::Box::new(
-                MessagesPeerDialogs::decode_with_id(__d, id)?,
-            ))),
             0x3380c786 => Ok(Object::InputBotInlineMessage(::std::boxed::Box::new(
                 InputBotInlineMessage::decode_with_id(__d, id)?,
             ))),
@@ -175717,6 +178563,9 @@ impl Object {
             0x34e793f1 => Ok(Object::InputInvoice(::std::boxed::Box::new(
                 InputInvoice::decode_with_id(__d, id)?,
             ))),
+            0x34f87469 => Ok(Object::MessageAction(::std::boxed::Box::new(
+                MessageAction::decode_with_id(__d, id)?,
+            ))),
             0x3504914f => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
@@ -175749,9 +178598,6 @@ impl Object {
             ))),
             0x3660c311 => Ok(Object::PhoneCall(::std::boxed::Box::new(
                 PhoneCall::decode_with_id(__d, id)?,
-            ))),
-            0x367617d3 => Ok(Object::MessagesForumTopics(::std::boxed::Box::new(
-                MessagesForumTopics::decode_with_id(__d, id)?,
             ))),
             0x36c6019a => Ok(Object::Peer(::std::boxed::Box::new(Peer::decode_with_id(
                 __d, id,
@@ -175873,6 +178719,11 @@ impl Object {
             0x3cd2a36a => Ok(Object::RichText(::std::boxed::Box::new(
                 RichText::decode_with_id(__d, id)?,
             ))),
+            0x3d1356f0 => Ok(Object::PaymentsStarGiftOnchainSalePayload(
+                ::std::boxed::Box::new(PaymentsStarGiftOnchainSalePayload::decode_with_id(
+                    __d, id,
+                )?),
+            )),
             0x3d662b7b => Ok(Object::PrivacyKey(::std::boxed::Box::new(
                 PrivacyKey::decode_with_id(__d, id)?,
             ))),
@@ -176037,6 +178888,9 @@ impl Object {
             0x43c57c48 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
                 DocumentAttribute::decode_with_id(__d, id)?,
             ))),
+            0x444a6568 => Ok(Object::MessageAction(::std::boxed::Box::new(
+                MessageAction::decode_with_id(__d, id)?,
+            ))),
             0x445663a7 => Ok(Object::MessagesChatInviteJoinResult(
                 ::std::boxed::Box::new(MessagesChatInviteJoinResult::decode_with_id(__d, id)?),
             )),
@@ -176099,6 +178953,9 @@ impl Object {
             ))),
             0x47dd8079 => Ok(Object::MessageAction(::std::boxed::Box::new(
                 MessageAction::decode_with_id(__d, id)?,
+            ))),
+            0x480a59bd => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
             ))),
             0x481eadfa => Ok(Object::EmojiList(::std::boxed::Box::new(
                 EmojiList::decode_with_id(__d, id)?,
@@ -176165,6 +179022,9 @@ impl Object {
             ))),
             0x4a992157 => Ok(Object::InputStickeredMedia(::std::boxed::Box::new(
                 InputStickeredMedia::decode_with_id(__d, id)?,
+            ))),
+            0x4af4aff8 => Ok(Object::WalletTransactionPeer(::std::boxed::Box::new(
+                WalletTransactionPeer::decode_with_id(__d, id)?,
             ))),
             0x4afe8f6d => Ok(Object::UpdatesDifference(::std::boxed::Box::new(
                 UpdatesDifference::decode_with_id(__d, id)?,
@@ -176580,9 +179440,6 @@ impl Object {
             0x60bccb0d => Ok(Object::WalletOwnershipProof(::std::boxed::Box::new(
                 WalletOwnershipProof::decode_with_id(__d, id)?,
             ))),
-            0x60fe3294 => Ok(Object::DraftMessage(::std::boxed::Box::new(
-                DraftMessage::decode_with_id(__d, id)?,
-            ))),
             0x61695cb0 => Ok(Object::ChatInvite(::std::boxed::Box::new(
                 ChatInvite::decode_with_id(__d, id)?,
             ))),
@@ -176684,6 +179541,9 @@ impl Object {
             )?))),
             0x65a0fa4d => Ok(Object::PageBlock(::std::boxed::Box::new(
                 PageBlock::decode_with_id(__d, id)?,
+            ))),
+            0x65c8b78d => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
             ))),
             0x65efe954 => Ok(Object::Chat(::std::boxed::Box::new(Chat::decode_with_id(
                 __d, id,
@@ -176871,6 +179731,9 @@ impl Object {
             0x7063c3db => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
+            0x706702fb => Ok(Object::ChatFull(::std::boxed::Box::new(
+                ChatFull::decode_with_id(__d, id)?,
+            ))),
             0x7084a7be => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
@@ -176900,9 +179763,6 @@ impl Object {
             ))),
             0x71bd134c => Ok(Object::Dialog(::std::boxed::Box::new(
                 Dialog::decode_with_id(__d, id)?,
-            ))),
-            0x71e094f3 => Ok(Object::MessagesDialogs(::std::boxed::Box::new(
-                MessagesDialogs::decode_with_id(__d, id)?,
             ))),
             0x71e4ea58 => Ok(Object::ReactionsNotifySettings(::std::boxed::Box::new(
                 ReactionsNotifySettings::decode_with_id(__d, id)?,
@@ -177251,6 +180111,11 @@ impl Object {
             0x82d1f706 => Ok(Object::UserProfilePhoto(::std::boxed::Box::new(
                 UserProfilePhoto::decode_with_id(__d, id)?,
             ))),
+            0x82f9c2b7 => Ok(Object::PaymentsStarGiftOnchainSalePayload(
+                ::std::boxed::Box::new(PaymentsStarGiftOnchainSalePayload::decode_with_id(
+                    __d, id,
+                )?),
+            )),
             0x830b9ae4 => Ok(Object::NotificationSound(::std::boxed::Box::new(
                 NotificationSound::decode_with_id(__d, id)?,
             ))),
@@ -177304,9 +180169,6 @@ impl Object {
             0x85e42301 => Ok(Object::PhoneCallDiscardReason(::std::boxed::Box::new(
                 PhoneCallDiscardReason::decode_with_id(__d, id)?,
             ))),
-            0x85f0a9cd => Ok(Object::StarGift(::std::boxed::Box::new(
-                StarGift::decode_with_id(__d, id)?,
-            ))),
             0x85fea03f => Ok(Object::StickersSuggestedShortName(::std::boxed::Box::new(
                 StickersSuggestedShortName::decode_with_id(__d, id)?,
             ))),
@@ -177337,6 +180199,9 @@ impl Object {
             0x871fb939 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
+            0x87214192 => Ok(Object::StarGift(::std::boxed::Box::new(
+                StarGift::decode_with_id(__d, id)?,
+            ))),
             0x8763d3e1 => Ok(Object::ChatParticipants(::std::boxed::Box::new(
                 ChatParticipants::decode_with_id(__d, id)?,
             ))),
@@ -177358,6 +180223,11 @@ impl Object {
             0x889b59ef => Ok(Object::MessagesSavedReactionTags(::std::boxed::Box::new(
                 MessagesSavedReactionTags::decode_with_id(__d, id)?,
             ))),
+            0x889c8615 => Ok(Object::PaymentsStarGiftOnchainOfferTxMessage(
+                ::std::boxed::Box::new(PaymentsStarGiftOnchainOfferTxMessage::decode_with_id(
+                    __d, id,
+                )?),
+            )),
             0x88bf9319 => Ok(Object::InputBotInlineResult(::std::boxed::Box::new(
                 InputBotInlineResult::decode_with_id(__d, id)?,
             ))),
@@ -177550,9 +180420,6 @@ impl Object {
             0x9325705a => Ok(Object::StoryAlbum(::std::boxed::Box::new(
                 StoryAlbum::decode_with_id(__d, id)?,
             ))),
-            0x9329ea33 => Ok(Object::MessageAction(::std::boxed::Box::new(
-                MessageAction::decode_with_id(__d, id)?,
-            ))),
             0x933ca597 => Ok(Object::WebDomainException(::std::boxed::Box::new(
                 WebDomainException::decode_with_id(__d, id)?,
             ))),
@@ -177727,6 +180594,9 @@ impl Object {
             0x99ea331d => Ok(Object::StarGiftUpgradePrice(::std::boxed::Box::new(
                 StarGiftUpgradePrice::decode_with_id(__d, id)?,
             ))),
+            0x9a082f8e => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
+            ))),
             0x9a0b48b8 => Ok(Object::InputInvoice(::std::boxed::Box::new(
                 InputInvoice::decode_with_id(__d, id)?,
             ))),
@@ -177783,6 +180653,9 @@ impl Object {
             ))),
             0x9c4e7e8b => Ok(Object::MessageEntity(::std::boxed::Box::new(
                 MessageEntity::decode_with_id(__d, id)?,
+            ))),
+            0x9cb1d4fa => Ok(Object::DraftMessage(::std::boxed::Box::new(
+                DraftMessage::decode_with_id(__d, id)?,
             ))),
             0x9cb9b2ec => Ok(Object::WalletState(::std::boxed::Box::new(
                 WalletState::decode_with_id(__d, id)?,
@@ -177973,9 +180846,6 @@ impl Object {
             0xa4a79376 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
-            0xa4bcc6fe => Ok(Object::UpdatesChannelDifference(::std::boxed::Box::new(
-                UpdatesChannelDifference::decode_with_id(__d, id)?,
-            ))),
             0xa4dd4c08 => Ok(Object::InputPrivacyKey(::std::boxed::Box::new(
                 InputPrivacyKey::decode_with_id(__d, id)?,
             ))),
@@ -178015,6 +180885,9 @@ impl Object {
             0xa6f8f452 => Ok(Object::WebAuthorization(::std::boxed::Box::new(
                 WebAuthorization::decode_with_id(__d, id)?,
             ))),
+            0xa749f3e5 => Ok(Object::MessagesPeerDialogs(::std::boxed::Box::new(
+                MessagesPeerDialogs::decode_with_id(__d, id)?,
+            ))),
             0xa7848924 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
             ))),
@@ -178023,6 +180896,9 @@ impl Object {
             ))),
             0xa80f51e4 => Ok(Object::MessageAction(::std::boxed::Box::new(
                 MessageAction::decode_with_id(__d, id)?,
+            ))),
+            0xa82101f0 => Ok(Object::InputAiComposeStyle(::std::boxed::Box::new(
+                InputAiComposeStyle::decode_with_id(__d, id)?,
             ))),
             0xa8406ca9 => Ok(Object::TopPeerCategory(::std::boxed::Box::new(
                 TopPeerCategory::decode_with_id(__d, id)?,
@@ -178051,9 +180927,6 @@ impl Object {
             0xa8d864a7 => Ok(Object::InputBotInlineResult(::std::boxed::Box::new(
                 InputBotInlineResult::decode_with_id(__d, id)?,
             ))),
-            0xa8fb1981 => Ok(Object::UpdatesDifference(::std::boxed::Box::new(
-                UpdatesDifference::decode_with_id(__d, id)?,
-            ))),
             0xa920bd7a => Ok(Object::InputBotApp(::std::boxed::Box::new(
                 InputBotApp::decode_with_id(__d, id)?,
             ))),
@@ -178068,6 +180941,9 @@ impl Object {
             ))),
             0xa99fca4f => Ok(Object::UploadCdnFile(::std::boxed::Box::new(
                 UploadCdnFile::decode_with_id(__d, id)?,
+            ))),
+            0xa9ce6e95 => Ok(Object::MessagesForumTopics(::std::boxed::Box::new(
+                MessagesForumTopics::decode_with_id(__d, id)?,
             ))),
             0xa9d6db1f => Ok(Object::UrlAuthResult(::std::boxed::Box::new(
                 UrlAuthResult::decode_with_id(__d, id)?,
@@ -178379,6 +181255,9 @@ impl Object {
             ))),
             0xb75f99a9 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
+            ))),
+            0xb78fca40 => Ok(Object::UpdatesDifference(::std::boxed::Box::new(
+                UpdatesDifference::decode_with_id(__d, id)?,
             ))),
             0xb7b31ea8 => Ok(Object::BaseTheme(::std::boxed::Box::new(
                 BaseTheme::decode_with_id(__d, id)?,
@@ -178740,6 +181619,9 @@ impl Object {
             0xc556a45d => Ok(Object::RichText(::std::boxed::Box::new(
                 RichText::decode_with_id(__d, id)?,
             ))),
+            0xc5a854ec => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
+            ))),
             0xc5b56859 => Ok(Object::InputInvoice(::std::boxed::Box::new(
                 InputInvoice::decode_with_id(__d, id)?,
             ))),
@@ -178842,9 +181724,6 @@ impl Object {
             0xcba9a52f => Ok(Object::TodoItem(::std::boxed::Box::new(
                 TodoItem::decode_with_id(__d, id)?,
             ))),
-            0xcbb7a507 => Ok(Object::ChatFull(::std::boxed::Box::new(
-                ChatFull::decode_with_id(__d, id)?,
-            ))),
             0xcbc7ee28 => Ok(Object::InputFileLocation(::std::boxed::Box::new(
                 InputFileLocation::decode_with_id(__d, id)?,
             ))),
@@ -178929,6 +181808,9 @@ impl Object {
             0xd1451883 => Ok(Object::PaymentsValidatedRequestedInfo(
                 ::std::boxed::Box::new(PaymentsValidatedRequestedInfo::decode_with_id(__d, id)?),
             )),
+            0xd1747044 => Ok(Object::MessagesDialogs(::std::boxed::Box::new(
+                MessagesDialogs::decode_with_id(__d, id)?,
+            ))),
             0xd19ae46d => Ok(Object::PrivacyKey(::std::boxed::Box::new(
                 PrivacyKey::decode_with_id(__d, id)?,
             ))),
@@ -178949,6 +181831,9 @@ impl Object {
             ))),
             0xd29a27f4 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
+            ))),
+            0xd29de13d => Ok(Object::UpdatesChannelDifference(::std::boxed::Box::new(
+                UpdatesChannelDifference::decode_with_id(__d, id)?,
             ))),
             0xd31bc45d => Ok(Object::StarGiftActiveAuctionState(::std::boxed::Box::new(
                 StarGiftActiveAuctionState::decode_with_id(__d, id)?,
@@ -179063,6 +181948,9 @@ impl Object {
             ))),
             0xda2ad647 => Ok(Object::MessagesEmojiGameOutcome(::std::boxed::Box::new(
                 MessagesEmojiGameOutcome::decode_with_id(__d, id)?,
+            ))),
+            0xda858ed0 => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
             ))),
             0xdabab2ef => Ok(Object::InputInvoice(::std::boxed::Box::new(
                 InputInvoice::decode_with_id(__d, id)?,
@@ -179287,6 +182175,12 @@ impl Object {
             ))),
             0xe4e88011 => Ok(Object::PageBlock(::std::boxed::Box::new(
                 PageBlock::decode_with_id(__d, id)?,
+            ))),
+            0xe509b17b => Ok(Object::MessageAction(::std::boxed::Box::new(
+                MessageAction::decode_with_id(__d, id)?,
+            ))),
+            0xe50fd20e => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
             ))),
             0xe511996d => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
@@ -179657,9 +182551,6 @@ impl Object {
             0xf4729499 => Ok(Object::WalletTransactionPeer(::std::boxed::Box::new(
                 WalletTransactionPeer::decode_with_id(__d, id)?,
             ))),
-            0xf47741f7 => Ok(Object::PeerSettings(::std::boxed::Box::new(
-                PeerSettings::decode_with_id(__d, id)?,
-            ))),
             0xf47751b6 => Ok(Object::PhoneGroupParticipants(::std::boxed::Box::new(
                 PhoneGroupParticipants::decode_with_id(__d, id)?,
             ))),
@@ -179668,6 +182559,9 @@ impl Object {
             ))),
             0xf4997e42 => Ok(Object::InputInvoice(::std::boxed::Box::new(
                 InputInvoice::decode_with_id(__d, id)?,
+            ))),
+            0xf4d60e48 => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
             ))),
             0xf5235d55 => Ok(Object::InputFileLocation(::std::boxed::Box::new(
                 InputFileLocation::decode_with_id(__d, id)?,
@@ -179746,6 +182640,9 @@ impl Object {
             ))),
             0xf92424d2 => Ok(Object::ChannelAdminLogEventAction(::std::boxed::Box::new(
                 ChannelAdminLogEventAction::decode_with_id(__d, id)?,
+            ))),
+            0xf932b52d => Ok(Object::WalletOnchainGiftAction(::std::boxed::Box::new(
+                WalletOnchainGiftAction::decode_with_id(__d, id)?,
             ))),
             0xf9470ab2 => Ok(Object::Update(::std::boxed::Box::new(
                 Update::decode_with_id(__d, id)?,
@@ -179885,6 +182782,9 @@ impl Object {
             0xfe41b34f => Ok(Object::GlobalPrivacySettings(::std::boxed::Box::new(
                 GlobalPrivacySettings::decode_with_id(__d, id)?,
             ))),
+            0xfe5681cf => Ok(Object::PaymentsStarGiftOnchainOfferTx(
+                ::std::boxed::Box::new(PaymentsStarGiftOnchainOfferTx::decode_with_id(__d, id)?),
+            )),
             0xfe78eecc => Ok(Object::WalletUserAddress(::std::boxed::Box::new(
                 WalletUserAddress::decode_with_id(__d, id)?,
             ))),
@@ -180420,6 +183320,8 @@ pub enum Method {
     MessagesGetWidgetPublicData(Box<MessagesGetWidgetPublicData>),
     MessagesTranscribeAudioFile(Box<MessagesTranscribeAudioFile>),
     MessagesGetTranscriptionLangs(Box<MessagesGetTranscriptionLangs>),
+    MessagesInviteUsersToBot(Box<MessagesInviteUsersToBot>),
+    MessagesGetTranscriptionModels(Box<MessagesGetTranscriptionModels>),
     UpdatesGetState(Box<UpdatesGetState>),
     UpdatesGetDifference(Box<UpdatesGetDifference>),
     UpdatesGetChannelDifference(Box<UpdatesGetChannelDifference>),
@@ -180635,6 +183537,14 @@ pub enum Method {
     PaymentsDepositStarGift(Box<PaymentsDepositStarGift>),
     PaymentsDisplayStarGift(Box<PaymentsDisplayStarGift>),
     PaymentsDeleteStarGift(Box<PaymentsDeleteStarGift>),
+    PaymentsWithdrawStarsRevenueToWallet(Box<PaymentsWithdrawStarsRevenueToWallet>),
+    PaymentsBuyStarGiftOnchain(Box<PaymentsBuyStarGiftOnchain>),
+    PaymentsUpdateStarGiftOnchainPrice(Box<PaymentsUpdateStarGiftOnchainPrice>),
+    PaymentsCancelStarGiftOnchainSale(Box<PaymentsCancelStarGiftOnchainSale>),
+    PaymentsSendStarGiftOnchainOffer(Box<PaymentsSendStarGiftOnchainOffer>),
+    PaymentsAcceptStarGiftOnchainOffer(Box<PaymentsAcceptStarGiftOnchainOffer>),
+    PaymentsDeclineStarGiftOnchainOffer(Box<PaymentsDeclineStarGiftOnchainOffer>),
+    PaymentsCancelStarGiftOnchainOffer(Box<PaymentsCancelStarGiftOnchainOffer>),
     StickersCreateStickerSet(Box<StickersCreateStickerSet>),
     StickersRemoveStickerFromSet(Box<StickersRemoveStickerFromSet>),
     StickersChangeStickerPosition(Box<StickersChangeStickerPosition>),
@@ -180767,6 +183677,7 @@ pub enum Method {
     AicomposeGetTone(Box<AicomposeGetTone>),
     AicomposeGetTones(Box<AicomposeGetTones>),
     AicomposeGetToneExample(Box<AicomposeGetToneExample>),
+    AicomposeSetChatStyle(Box<AicomposeSetChatStyle>),
     CommunitiesCreate(Box<CommunitiesCreate>),
     CommunitiesTogglePeerLink(Box<CommunitiesTogglePeerLink>),
     CommunitiesGetJoinedCommunities(Box<CommunitiesGetJoinedCommunities>),
@@ -181295,6 +184206,8 @@ impl Method {
             Method::MessagesGetWidgetPublicData(value) => value.type_id(),
             Method::MessagesTranscribeAudioFile(value) => value.type_id(),
             Method::MessagesGetTranscriptionLangs(value) => value.type_id(),
+            Method::MessagesInviteUsersToBot(value) => value.type_id(),
+            Method::MessagesGetTranscriptionModels(value) => value.type_id(),
             Method::UpdatesGetState(value) => value.type_id(),
             Method::UpdatesGetDifference(value) => value.type_id(),
             Method::UpdatesGetChannelDifference(value) => value.type_id(),
@@ -181510,6 +184423,14 @@ impl Method {
             Method::PaymentsDepositStarGift(value) => value.type_id(),
             Method::PaymentsDisplayStarGift(value) => value.type_id(),
             Method::PaymentsDeleteStarGift(value) => value.type_id(),
+            Method::PaymentsWithdrawStarsRevenueToWallet(value) => value.type_id(),
+            Method::PaymentsBuyStarGiftOnchain(value) => value.type_id(),
+            Method::PaymentsUpdateStarGiftOnchainPrice(value) => value.type_id(),
+            Method::PaymentsCancelStarGiftOnchainSale(value) => value.type_id(),
+            Method::PaymentsSendStarGiftOnchainOffer(value) => value.type_id(),
+            Method::PaymentsAcceptStarGiftOnchainOffer(value) => value.type_id(),
+            Method::PaymentsDeclineStarGiftOnchainOffer(value) => value.type_id(),
+            Method::PaymentsCancelStarGiftOnchainOffer(value) => value.type_id(),
             Method::StickersCreateStickerSet(value) => value.type_id(),
             Method::StickersRemoveStickerFromSet(value) => value.type_id(),
             Method::StickersChangeStickerPosition(value) => value.type_id(),
@@ -181642,6 +184563,7 @@ impl Method {
             Method::AicomposeGetTone(value) => value.type_id(),
             Method::AicomposeGetTones(value) => value.type_id(),
             Method::AicomposeGetToneExample(value) => value.type_id(),
+            Method::AicomposeSetChatStyle(value) => value.type_id(),
             Method::CommunitiesCreate(value) => value.type_id(),
             Method::CommunitiesTogglePeerLink(value) => value.type_id(),
             Method::CommunitiesGetJoinedCommunities(value) => value.type_id(),
@@ -182171,6 +185093,8 @@ impl Method {
             Method::MessagesGetWidgetPublicData(value) => value.encode(__w),
             Method::MessagesTranscribeAudioFile(value) => value.encode(__w),
             Method::MessagesGetTranscriptionLangs(value) => value.encode(__w),
+            Method::MessagesInviteUsersToBot(value) => value.encode(__w),
+            Method::MessagesGetTranscriptionModels(value) => value.encode(__w),
             Method::UpdatesGetState(value) => value.encode(__w),
             Method::UpdatesGetDifference(value) => value.encode(__w),
             Method::UpdatesGetChannelDifference(value) => value.encode(__w),
@@ -182386,6 +185310,14 @@ impl Method {
             Method::PaymentsDepositStarGift(value) => value.encode(__w),
             Method::PaymentsDisplayStarGift(value) => value.encode(__w),
             Method::PaymentsDeleteStarGift(value) => value.encode(__w),
+            Method::PaymentsWithdrawStarsRevenueToWallet(value) => value.encode(__w),
+            Method::PaymentsBuyStarGiftOnchain(value) => value.encode(__w),
+            Method::PaymentsUpdateStarGiftOnchainPrice(value) => value.encode(__w),
+            Method::PaymentsCancelStarGiftOnchainSale(value) => value.encode(__w),
+            Method::PaymentsSendStarGiftOnchainOffer(value) => value.encode(__w),
+            Method::PaymentsAcceptStarGiftOnchainOffer(value) => value.encode(__w),
+            Method::PaymentsDeclineStarGiftOnchainOffer(value) => value.encode(__w),
+            Method::PaymentsCancelStarGiftOnchainOffer(value) => value.encode(__w),
             Method::StickersCreateStickerSet(value) => value.encode(__w),
             Method::StickersRemoveStickerFromSet(value) => value.encode(__w),
             Method::StickersChangeStickerPosition(value) => value.encode(__w),
@@ -182518,6 +185450,7 @@ impl Method {
             Method::AicomposeGetTone(value) => value.encode(__w),
             Method::AicomposeGetTones(value) => value.encode(__w),
             Method::AicomposeGetToneExample(value) => value.encode(__w),
+            Method::AicomposeSetChatStyle(value) => value.encode(__w),
             Method::CommunitiesCreate(value) => value.encode(__w),
             Method::CommunitiesTogglePeerLink(value) => value.encode(__w),
             Method::CommunitiesGetJoinedCommunities(value) => value.encode(__w),
@@ -183047,6 +185980,8 @@ impl Method {
             Method::MessagesGetWidgetPublicData(value) => value.encode_body(__w),
             Method::MessagesTranscribeAudioFile(value) => value.encode_body(__w),
             Method::MessagesGetTranscriptionLangs(value) => value.encode_body(__w),
+            Method::MessagesInviteUsersToBot(value) => value.encode_body(__w),
+            Method::MessagesGetTranscriptionModels(value) => value.encode_body(__w),
             Method::UpdatesGetState(value) => value.encode_body(__w),
             Method::UpdatesGetDifference(value) => value.encode_body(__w),
             Method::UpdatesGetChannelDifference(value) => value.encode_body(__w),
@@ -183262,6 +186197,14 @@ impl Method {
             Method::PaymentsDepositStarGift(value) => value.encode_body(__w),
             Method::PaymentsDisplayStarGift(value) => value.encode_body(__w),
             Method::PaymentsDeleteStarGift(value) => value.encode_body(__w),
+            Method::PaymentsWithdrawStarsRevenueToWallet(value) => value.encode_body(__w),
+            Method::PaymentsBuyStarGiftOnchain(value) => value.encode_body(__w),
+            Method::PaymentsUpdateStarGiftOnchainPrice(value) => value.encode_body(__w),
+            Method::PaymentsCancelStarGiftOnchainSale(value) => value.encode_body(__w),
+            Method::PaymentsSendStarGiftOnchainOffer(value) => value.encode_body(__w),
+            Method::PaymentsAcceptStarGiftOnchainOffer(value) => value.encode_body(__w),
+            Method::PaymentsDeclineStarGiftOnchainOffer(value) => value.encode_body(__w),
+            Method::PaymentsCancelStarGiftOnchainOffer(value) => value.encode_body(__w),
             Method::StickersCreateStickerSet(value) => value.encode_body(__w),
             Method::StickersRemoveStickerFromSet(value) => value.encode_body(__w),
             Method::StickersChangeStickerPosition(value) => value.encode_body(__w),
@@ -183394,6 +186337,7 @@ impl Method {
             Method::AicomposeGetTone(value) => value.encode_body(__w),
             Method::AicomposeGetTones(value) => value.encode_body(__w),
             Method::AicomposeGetToneExample(value) => value.encode_body(__w),
+            Method::AicomposeSetChatStyle(value) => value.encode_body(__w),
             Method::CommunitiesCreate(value) => value.encode_body(__w),
             Method::CommunitiesTogglePeerLink(value) => value.encode_body(__w),
             Method::CommunitiesGetJoinedCommunities(value) => value.encode_body(__w),
@@ -184798,7 +187742,7 @@ impl Method {
                     __d, id,
                 )?),
             )),
-            0x3ba47bff => Ok(Method::MessagesGetForumTopics(::std::boxed::Box::new(
+            0xc68c219a => Ok(Method::MessagesGetForumTopics(::std::boxed::Box::new(
                 MessagesGetForumTopics::decode_with_id(__d, id)?,
             ))),
             0xaf0a4a08 => Ok(Method::MessagesGetForumTopicsByID(::std::boxed::Box::new(
@@ -184920,6 +187864,12 @@ impl Method {
             ))),
             0xba6cd9aa => Ok(Method::MessagesGetTranscriptionLangs(
                 ::std::boxed::Box::new(MessagesGetTranscriptionLangs::decode_with_id(__d, id)?),
+            )),
+            0x1db7effb => Ok(Method::MessagesInviteUsersToBot(::std::boxed::Box::new(
+                MessagesInviteUsersToBot::decode_with_id(__d, id)?,
+            ))),
+            0x081f6321 => Ok(Method::MessagesGetTranscriptionModels(
+                ::std::boxed::Box::new(MessagesGetTranscriptionModels::decode_with_id(__d, id)?),
             )),
             0xedd4882a => Ok(Method::UpdatesGetState(::std::boxed::Box::new(
                 UpdatesGetState::decode_with_id(__d, id)?,
@@ -185594,6 +188544,40 @@ impl Method {
             0x3cdaf8aa => Ok(Method::PaymentsDeleteStarGift(::std::boxed::Box::new(
                 PaymentsDeleteStarGift::decode_with_id(__d, id)?,
             ))),
+            0x5717e709 => Ok(Method::PaymentsWithdrawStarsRevenueToWallet(
+                ::std::boxed::Box::new(PaymentsWithdrawStarsRevenueToWallet::decode_with_id(
+                    __d, id,
+                )?),
+            )),
+            0x5c76a369 => Ok(Method::PaymentsBuyStarGiftOnchain(::std::boxed::Box::new(
+                PaymentsBuyStarGiftOnchain::decode_with_id(__d, id)?,
+            ))),
+            0xc240e3cf => Ok(Method::PaymentsUpdateStarGiftOnchainPrice(
+                ::std::boxed::Box::new(PaymentsUpdateStarGiftOnchainPrice::decode_with_id(
+                    __d, id,
+                )?),
+            )),
+            0xa24f493a => Ok(Method::PaymentsCancelStarGiftOnchainSale(
+                ::std::boxed::Box::new(PaymentsCancelStarGiftOnchainSale::decode_with_id(__d, id)?),
+            )),
+            0xb57d903e => Ok(Method::PaymentsSendStarGiftOnchainOffer(
+                ::std::boxed::Box::new(PaymentsSendStarGiftOnchainOffer::decode_with_id(__d, id)?),
+            )),
+            0xfbba9ede => Ok(Method::PaymentsAcceptStarGiftOnchainOffer(
+                ::std::boxed::Box::new(PaymentsAcceptStarGiftOnchainOffer::decode_with_id(
+                    __d, id,
+                )?),
+            )),
+            0x5a1186a6 => Ok(Method::PaymentsDeclineStarGiftOnchainOffer(
+                ::std::boxed::Box::new(PaymentsDeclineStarGiftOnchainOffer::decode_with_id(
+                    __d, id,
+                )?),
+            )),
+            0x1c12babc => Ok(Method::PaymentsCancelStarGiftOnchainOffer(
+                ::std::boxed::Box::new(PaymentsCancelStarGiftOnchainOffer::decode_with_id(
+                    __d, id,
+                )?),
+            )),
             0x9021ab67 => Ok(Method::StickersCreateStickerSet(::std::boxed::Box::new(
                 StickersCreateStickerSet::decode_with_id(__d, id)?,
             ))),
@@ -186001,6 +188985,9 @@ impl Method {
             ))),
             0xd1b4ab14 => Ok(Method::AicomposeGetToneExample(::std::boxed::Box::new(
                 AicomposeGetToneExample::decode_with_id(__d, id)?,
+            ))),
+            0x5d9939c0 => Ok(Method::AicomposeSetChatStyle(::std::boxed::Box::new(
+                AicomposeSetChatStyle::decode_with_id(__d, id)?,
             ))),
             0xa63859ec => Ok(Method::CommunitiesCreate(::std::boxed::Box::new(
                 CommunitiesCreate::decode_with_id(__d, id)?,
@@ -187007,6 +189994,11 @@ impl TypeId for AicomposeGetTones {
 impl TypeId for AicomposeSaveTone {
     fn type_id(&self) -> u32 {
         AicomposeSaveTone::type_id(self)
+    }
+}
+impl TypeId for AicomposeSetChatStyle {
+    fn type_id(&self) -> u32 {
+        AicomposeSetChatStyle::type_id(self)
     }
 }
 impl TypeId for AicomposeTones {
@@ -189029,6 +192021,11 @@ impl TypeId for InlineQueryPeerType {
         InlineQueryPeerType::type_id(self)
     }
 }
+impl TypeId for InputAiComposeStyle {
+    fn type_id(&self) -> u32 {
+        InputAiComposeStyle::type_id(self)
+    }
+}
 impl TypeId for InputAiComposeTone {
     fn type_id(&self) -> u32 {
         InputAiComposeTone::type_id(self)
@@ -190529,6 +193526,11 @@ impl TypeId for MessagesGetTranscriptionLangs {
         MessagesGetTranscriptionLangs::type_id(self)
     }
 }
+impl TypeId for MessagesGetTranscriptionModels {
+    fn type_id(&self) -> u32 {
+        MessagesGetTranscriptionModels::type_id(self)
+    }
+}
 impl TypeId for MessagesGetUnreadMentions {
     fn type_id(&self) -> u32 {
         MessagesGetUnreadMentions::type_id(self)
@@ -190607,6 +193609,11 @@ impl TypeId for MessagesInitHistoryImport {
 impl TypeId for MessagesInstallStickerSet {
     fn type_id(&self) -> u32 {
         MessagesInstallStickerSet::type_id(self)
+    }
+}
+impl TypeId for MessagesInviteUsersToBot {
+    fn type_id(&self) -> u32 {
+        MessagesInviteUsersToBot::type_id(self)
     }
 }
 impl TypeId for MessagesInvitedUsers {
@@ -191454,6 +194461,11 @@ impl TypeId for PaymentSavedCredentials {
         PaymentSavedCredentials::type_id(self)
     }
 }
+impl TypeId for PaymentsAcceptStarGiftOnchainOffer {
+    fn type_id(&self) -> u32 {
+        PaymentsAcceptStarGiftOnchainOffer::type_id(self)
+    }
+}
 impl TypeId for PaymentsApplyGiftCode {
     fn type_id(&self) -> u32 {
         PaymentsApplyGiftCode::type_id(self)
@@ -191479,9 +194491,24 @@ impl TypeId for PaymentsBotCancelStarsSubscription {
         PaymentsBotCancelStarsSubscription::type_id(self)
     }
 }
+impl TypeId for PaymentsBuyStarGiftOnchain {
+    fn type_id(&self) -> u32 {
+        PaymentsBuyStarGiftOnchain::type_id(self)
+    }
+}
 impl TypeId for PaymentsCanPurchaseStore {
     fn type_id(&self) -> u32 {
         PaymentsCanPurchaseStore::type_id(self)
+    }
+}
+impl TypeId for PaymentsCancelStarGiftOnchainOffer {
+    fn type_id(&self) -> u32 {
+        PaymentsCancelStarGiftOnchainOffer::type_id(self)
+    }
+}
+impl TypeId for PaymentsCancelStarGiftOnchainSale {
+    fn type_id(&self) -> u32 {
+        PaymentsCancelStarGiftOnchainSale::type_id(self)
     }
 }
 impl TypeId for PaymentsChangeStarsSubscription {
@@ -191547,6 +194574,11 @@ impl TypeId for PaymentsCreateStarGiftCollection {
 impl TypeId for PaymentsCurrencyRates {
     fn type_id(&self) -> u32 {
         PaymentsCurrencyRates::type_id(self)
+    }
+}
+impl TypeId for PaymentsDeclineStarGiftOnchainOffer {
+    fn type_id(&self) -> u32 {
+        PaymentsDeclineStarGiftOnchainOffer::type_id(self)
     }
 }
 impl TypeId for PaymentsDeleteStarGift {
@@ -191859,6 +194891,11 @@ impl TypeId for PaymentsSendStarGiftOffer {
         PaymentsSendStarGiftOffer::type_id(self)
     }
 }
+impl TypeId for PaymentsSendStarGiftOnchainOffer {
+    fn type_id(&self) -> u32 {
+        PaymentsSendStarGiftOnchainOffer::type_id(self)
+    }
+}
 impl TypeId for PaymentsSendStarsForm {
     fn type_id(&self) -> u32 {
         PaymentsSendStarsForm::type_id(self)
@@ -191887,6 +194924,26 @@ impl TypeId for PaymentsStarGiftCollections {
 impl TypeId for PaymentsStarGiftDepositPayload {
     fn type_id(&self) -> u32 {
         PaymentsStarGiftDepositPayload::type_id(self)
+    }
+}
+impl TypeId for PaymentsStarGiftOnchainOfferTx {
+    fn type_id(&self) -> u32 {
+        PaymentsStarGiftOnchainOfferTx::type_id(self)
+    }
+}
+impl TypeId for PaymentsStarGiftOnchainOfferTxInitState {
+    fn type_id(&self) -> u32 {
+        PaymentsStarGiftOnchainOfferTxInitState::type_id(self)
+    }
+}
+impl TypeId for PaymentsStarGiftOnchainOfferTxMessage {
+    fn type_id(&self) -> u32 {
+        PaymentsStarGiftOnchainOfferTxMessage::type_id(self)
+    }
+}
+impl TypeId for PaymentsStarGiftOnchainSalePayload {
+    fn type_id(&self) -> u32 {
+        PaymentsStarGiftOnchainSalePayload::type_id(self)
     }
 }
 impl TypeId for PaymentsStarGiftUpgradeAttributes {
@@ -191964,6 +195021,11 @@ impl TypeId for PaymentsUpdateStarGiftCollection {
         PaymentsUpdateStarGiftCollection::type_id(self)
     }
 }
+impl TypeId for PaymentsUpdateStarGiftOnchainPrice {
+    fn type_id(&self) -> u32 {
+        PaymentsUpdateStarGiftOnchainPrice::type_id(self)
+    }
+}
 impl TypeId for PaymentsUpdateStarGiftPrice {
     fn type_id(&self) -> u32 {
         PaymentsUpdateStarGiftPrice::type_id(self)
@@ -191987,6 +195049,11 @@ impl TypeId for PaymentsValidatedRequestedInfo {
 impl TypeId for PaymentsWithdrawStarGift {
     fn type_id(&self) -> u32 {
         PaymentsWithdrawStarGift::type_id(self)
+    }
+}
+impl TypeId for PaymentsWithdrawStarsRevenueToWallet {
+    fn type_id(&self) -> u32 {
+        PaymentsWithdrawStarsRevenueToWallet::type_id(self)
     }
 }
 impl TypeId for Peer {
@@ -193414,6 +196481,11 @@ impl TypeId for TopPeerCategoryPeers {
         TopPeerCategoryPeers::type_id(self)
     }
 }
+impl TypeId for TranscriptionModel {
+    fn type_id(&self) -> u32 {
+        TranscriptionModel::type_id(self)
+    }
+}
 impl TypeId for True {
     fn type_id(&self) -> u32 {
         True::type_id(self)
@@ -193722,6 +196794,11 @@ impl TypeId for WalletNftItem {
 impl TypeId for WalletNftItems {
     fn type_id(&self) -> u32 {
         WalletNftItems::type_id(self)
+    }
+}
+impl TypeId for WalletOnchainGiftAction {
+    fn type_id(&self) -> u32 {
+        WalletOnchainGiftAction::type_id(self)
     }
 }
 impl TypeId for WalletOwnershipProof {
@@ -194062,6 +197139,7 @@ pub mod ids {
     pub const AICOMPOSE_GET_TONES: u32 = 0xabd59201;
     pub const AICOMPOSE_GET_TONE_EXAMPLE: u32 = 0xd1b4ab14;
     pub const AICOMPOSE_SAVE_TONE: u32 = 0x1782cbb1;
+    pub const AICOMPOSE_SET_CHAT_STYLE: u32 = 0x5d9939c0;
     pub const AICOMPOSE_TONES: u32 = 0x6c9d0efe;
     pub const AICOMPOSE_TONES_NOT_MODIFIED: u32 = 0xc1f46103;
     pub const AICOMPOSE_UPDATE_TONE: u32 = 0x903bcf59;
@@ -194450,7 +197528,7 @@ pub mod ids {
     pub const COMMUNITIES_TOGGLE_PEER_LINK_REQUEST_APPROVAL: u32 = 0x8c8219a8;
     pub const COMMUNITY: u32 = 0x65efe954;
     pub const COMMUNITY_FORBIDDEN: u32 = 0xfd3cdab8;
-    pub const COMMUNITY_FULL: u32 = 0xcbb7a507;
+    pub const COMMUNITY_FULL: u32 = 0x706702fb;
     pub const COMMUNITY_PEER: u32 = 0x76141ebd;
     pub const COMMUNITY_PEER_REQUEST: u32 = 0x7beafa85;
     pub const CONFIG: u32 = 0xcc1a241e;
@@ -194528,8 +197606,8 @@ pub mod ids {
     pub const DOCUMENT_ATTRIBUTE_VIDEO: u32 = 0x43c57c48;
     pub const DOCUMENT_EMPTY: u32 = 0x36f8c871;
     pub const DOUBLE: u32 = 0x2210c154;
-    pub const DRAFT_MESSAGE: u32 = 0x60fe3294;
-    pub const DRAFT_MESSAGE_EMPTY: u32 = 0x1b0c841a;
+    pub const DRAFT_MESSAGE: u32 = 0x9cb1d4fa;
+    pub const DRAFT_MESSAGE_EMPTY: u32 = 0x22c44bc8;
     pub const EMAIL_VERIFICATION_APPLE: u32 = 0x96d074fd;
     pub const EMAIL_VERIFICATION_CODE: u32 = 0x922e55a9;
     pub const EMAIL_VERIFICATION_GOOGLE: u32 = 0xdb909ec2;
@@ -194676,6 +197754,7 @@ pub mod ids {
     pub const INLINE_QUERY_PEER_TYPE_MEGAGROUP: u32 = 0x5ec4be43;
     pub const INLINE_QUERY_PEER_TYPE_PM: u32 = 0x833c0fac;
     pub const INLINE_QUERY_PEER_TYPE_SAME_BOT_PM: u32 = 0x3081ed9d;
+    pub const INPUT_AI_COMPOSE_STYLE: u32 = 0xa82101f0;
     pub const INPUT_AI_COMPOSE_TONE_DEFAULT: u32 = 0x1fe9a9bf;
     pub const INPUT_AI_COMPOSE_TONE_ID: u32 = 0x0773c080;
     pub const INPUT_AI_COMPOSE_TONE_SINGLE_USE: u32 = 0x0e0c35af;
@@ -195064,9 +198143,9 @@ pub mod ids {
     pub const MESSAGES_DELETE_TOPIC_HISTORY: u32 = 0xd2816f10;
     pub const MESSAGES_DH_CONFIG: u32 = 0x2c221edd;
     pub const MESSAGES_DH_CONFIG_NOT_MODIFIED: u32 = 0xc0e24635;
-    pub const MESSAGES_DIALOGS: u32 = 0x15ba6c40;
+    pub const MESSAGES_DIALOGS: u32 = 0x2dfdd993;
     pub const MESSAGES_DIALOGS_NOT_MODIFIED: u32 = 0xf0e3e596;
-    pub const MESSAGES_DIALOGS_SLICE: u32 = 0x71e094f3;
+    pub const MESSAGES_DIALOGS_SLICE: u32 = 0xd1747044;
     pub const MESSAGES_DIALOG_FILTERS: u32 = 0x2ad93719;
     pub const MESSAGES_DISCARD_ENCRYPTION: u32 = 0xf393aea0;
     pub const MESSAGES_DISCUSSION_MESSAGE: u32 = 0xa6341782;
@@ -195100,7 +198179,7 @@ pub mod ids {
     pub const MESSAGES_FAVE_STICKER: u32 = 0xb9ffc55b;
     pub const MESSAGES_FEATURED_STICKERS: u32 = 0xbe382906;
     pub const MESSAGES_FEATURED_STICKERS_NOT_MODIFIED: u32 = 0xc6dc0c66;
-    pub const MESSAGES_FORUM_TOPICS: u32 = 0x367617d3;
+    pub const MESSAGES_FORUM_TOPICS: u32 = 0xa9ce6e95;
     pub const MESSAGES_FORWARD_MESSAGES: u32 = 0x13704a7c;
     pub const MESSAGES_FOUND_STICKERS: u32 = 0x82c9e290;
     pub const MESSAGES_FOUND_STICKERS_NOT_MODIFIED: u32 = 0x6010c534;
@@ -195147,7 +198226,7 @@ pub mod ids {
     pub const MESSAGES_GET_FAVED_STICKERS: u32 = 0x04f1aaa9;
     pub const MESSAGES_GET_FEATURED_EMOJI_STICKERS: u32 = 0x0ecf6736;
     pub const MESSAGES_GET_FEATURED_STICKERS: u32 = 0x64780b14;
-    pub const MESSAGES_GET_FORUM_TOPICS: u32 = 0x3ba47bff;
+    pub const MESSAGES_GET_FORUM_TOPICS: u32 = 0xc68c219a;
     pub const MESSAGES_GET_FORUM_TOPICS_BY_ID: u32 = 0xaf0a4a08;
     pub const MESSAGES_GET_FULL_CHAT: u32 = 0xaeb00b34;
     pub const MESSAGES_GET_FUTURE_CHAT_CREATOR_AFTER_LEAVE: u32 = 0x3b7d0ea6;
@@ -195200,6 +198279,7 @@ pub mod ids {
     pub const MESSAGES_GET_SUGGESTED_DIALOG_FILTERS: u32 = 0xa29cd42c;
     pub const MESSAGES_GET_TOP_REACTIONS: u32 = 0xbb8125ba;
     pub const MESSAGES_GET_TRANSCRIPTION_LANGS: u32 = 0xba6cd9aa;
+    pub const MESSAGES_GET_TRANSCRIPTION_MODELS: u32 = 0x081f6321;
     pub const MESSAGES_GET_UNREAD_MENTIONS: u32 = 0xf107e790;
     pub const MESSAGES_GET_UNREAD_POLL_VOTES: u32 = 0x43286cf2;
     pub const MESSAGES_GET_UNREAD_REACTIONS: u32 = 0xbd7f90ac;
@@ -195217,6 +198297,7 @@ pub mod ids {
     pub const MESSAGES_INIT_HISTORY_IMPORT: u32 = 0x34090c3b;
     pub const MESSAGES_INSTALL_STICKER_SET: u32 = 0xc78fe460;
     pub const MESSAGES_INVITED_USERS: u32 = 0x7f5defa6;
+    pub const MESSAGES_INVITE_USERS_TO_BOT: u32 = 0x1db7effb;
     pub const MESSAGES_MARK_DIALOG_UNREAD: u32 = 0x8c5006f8;
     pub const MESSAGES_MESSAGES: u32 = 0x1d73e7ea;
     pub const MESSAGES_MESSAGES_NOT_MODIFIED: u32 = 0x74535f21;
@@ -195226,7 +198307,7 @@ pub mod ids {
     pub const MESSAGES_MESSAGE_VIEWS: u32 = 0xb6c4f543;
     pub const MESSAGES_MIGRATE_CHAT: u32 = 0xa2875319;
     pub const MESSAGES_MY_STICKERS: u32 = 0xfaff629d;
-    pub const MESSAGES_PEER_DIALOGS: u32 = 0x3371c354;
+    pub const MESSAGES_PEER_DIALOGS: u32 = 0xa749f3e5;
     pub const MESSAGES_PEER_SETTINGS: u32 = 0x6880b94d;
     pub const MESSAGES_PREPARED_INLINE_MESSAGE: u32 = 0xff57708d;
     pub const MESSAGES_PROLONG_WEB_VIEW: u32 = 0xb0d81a83;
@@ -195371,6 +198452,7 @@ pub mod ids {
     pub const MESSAGES_WIDGET_PUBLIC_DATA_NOT_MODIFIED: u32 = 0xb9196e57;
     pub const MESSAGE_ACTION_BOOST_APPLY: u32 = 0xcc02aa6d;
     pub const MESSAGE_ACTION_BOT_ALLOWED: u32 = 0xc516d679;
+    pub const MESSAGE_ACTION_BOT_INVITE: u32 = 0xe509b17b;
     pub const MESSAGE_ACTION_CHANGE_COMMUNITY: u32 = 0x5d20bae8;
     pub const MESSAGE_ACTION_CHANGE_CREATOR: u32 = 0xe188503b;
     pub const MESSAGE_ACTION_CHANNEL_CREATE: u32 = 0x95d2ac92;
@@ -195397,7 +198479,7 @@ pub mod ids {
     pub const MESSAGE_ACTION_GIFT_TON: u32 = 0xa8a3c699;
     pub const MESSAGE_ACTION_GIVEAWAY_LAUNCH: u32 = 0xa80f51e4;
     pub const MESSAGE_ACTION_GIVEAWAY_RESULTS: u32 = 0x87e2f155;
-    pub const MESSAGE_ACTION_GRAM_TRANSFER: u32 = 0x9329ea33;
+    pub const MESSAGE_ACTION_GRAM_TRANSFER: u32 = 0x34f87469;
     pub const MESSAGE_ACTION_GROUP_CALL: u32 = 0x7a0d7f42;
     pub const MESSAGE_ACTION_GROUP_CALL_SCHEDULED: u32 = 0xb3a07661;
     pub const MESSAGE_ACTION_HISTORY_CLEAR: u32 = 0x9fbab604;
@@ -195426,6 +198508,7 @@ pub mod ids {
     pub const MESSAGE_ACTION_SET_CHAT_WALL_PAPER: u32 = 0x5060a3f4;
     pub const MESSAGE_ACTION_SET_MESSAGES_TTL: u32 = 0x3c134d7b;
     pub const MESSAGE_ACTION_STAR_GIFT: u32 = 0xea2c31d3;
+    pub const MESSAGE_ACTION_STAR_GIFT_ONCHAIN_OFFER: u32 = 0x444a6568;
     pub const MESSAGE_ACTION_STAR_GIFT_PURCHASE_OFFER: u32 = 0x774278d4;
     pub const MESSAGE_ACTION_STAR_GIFT_PURCHASE_OFFER_DECLINED: u32 = 0x73ada76b;
     pub const MESSAGE_ACTION_STAR_GIFT_UNIQUE: u32 = 0x7e1c1187;
@@ -195530,7 +198613,7 @@ pub mod ids {
     pub const PAGE_BLOCK_AUDIO: u32 = 0x804361ea;
     pub const PAGE_BLOCK_AUTHOR_DATE: u32 = 0xbaafe5e0;
     pub const PAGE_BLOCK_BLOCKQUOTE: u32 = 0x66d1670b;
-    pub const PAGE_BLOCK_BLOCKQUOTE_BLOCKS: u32 = 0x0e6e47c4;
+    pub const PAGE_BLOCK_BLOCKQUOTE_BLOCKS: u32 = 0x2613f896;
     pub const PAGE_BLOCK_BUTTON_ROW: u32 = 0x6d640318;
     pub const PAGE_BLOCK_CHANNEL: u32 = 0xef1751b5;
     pub const PAGE_BLOCK_COLLAGE: u32 = 0x65a0fa4d;
@@ -195582,11 +198665,15 @@ pub mod ids {
     pub const PASSWORD_KDF_ALGO_SHA256_SHA256_PBKDF2_HMACSHA512ITER100000_SHA256_MOD_POW: u32 =
         0x3a912d4a;
     pub const PASSWORD_KDF_ALGO_UNKNOWN: u32 = 0xd45ab096;
+    pub const PAYMENTS_ACCEPT_STAR_GIFT_ONCHAIN_OFFER: u32 = 0xfbba9ede;
     pub const PAYMENTS_APPLY_GIFT_CODE: u32 = 0xf6e26854;
     pub const PAYMENTS_ASSIGN_APP_STORE_TRANSACTION: u32 = 0x80ed747d;
     pub const PAYMENTS_ASSIGN_PLAY_MARKET_TRANSACTION: u32 = 0xdffd50d3;
     pub const PAYMENTS_BANK_CARD_DATA: u32 = 0x3e24e573;
     pub const PAYMENTS_BOT_CANCEL_STARS_SUBSCRIPTION: u32 = 0x6dfa0622;
+    pub const PAYMENTS_BUY_STAR_GIFT_ONCHAIN: u32 = 0x5c76a369;
+    pub const PAYMENTS_CANCEL_STAR_GIFT_ONCHAIN_OFFER: u32 = 0x1c12babc;
+    pub const PAYMENTS_CANCEL_STAR_GIFT_ONCHAIN_SALE: u32 = 0xa24f493a;
     pub const PAYMENTS_CAN_PURCHASE_STORE: u32 = 0x4fdc5ea7;
     pub const PAYMENTS_CHANGE_STARS_SUBSCRIPTION: u32 = 0xc7770878;
     pub const PAYMENTS_CHECKED_GIFT_CODE: u32 = 0xeb983f8f;
@@ -195602,6 +198689,7 @@ pub mod ids {
     pub const PAYMENTS_CREATE_ONRAMP_SESSION: u32 = 0xa2197cf6;
     pub const PAYMENTS_CREATE_STAR_GIFT_COLLECTION: u32 = 0x1f4a0e87;
     pub const PAYMENTS_CURRENCY_RATES: u32 = 0xbbcce4c2;
+    pub const PAYMENTS_DECLINE_STAR_GIFT_ONCHAIN_OFFER: u32 = 0x5a1186a6;
     pub const PAYMENTS_DELETE_STAR_GIFT: u32 = 0x3cdaf8aa;
     pub const PAYMENTS_DELETE_STAR_GIFT_COLLECTION: u32 = 0xad5648e8;
     pub const PAYMENTS_DEPOSIT_STAR_GIFT: u32 = 0xc0a2ea9f;
@@ -195670,6 +198758,7 @@ pub mod ids {
     pub const PAYMENTS_SEND_PAYMENT_FORM: u32 = 0x2d03522f;
     pub const PAYMENTS_SEND_STARS_FORM: u32 = 0x7998c914;
     pub const PAYMENTS_SEND_STAR_GIFT_OFFER: u32 = 0x8fb86b41;
+    pub const PAYMENTS_SEND_STAR_GIFT_ONCHAIN_OFFER: u32 = 0xb57d903e;
     pub const PAYMENTS_STARS_REVENUE_ADS_ACCOUNT_URL: u32 = 0x394e7f21;
     pub const PAYMENTS_STARS_REVENUE_STATS: u32 = 0x6c207376;
     pub const PAYMENTS_STARS_REVENUE_WITHDRAWAL_URL: u32 = 0x1dab80b7;
@@ -195683,6 +198772,11 @@ pub mod ids {
     pub const PAYMENTS_STAR_GIFT_COLLECTIONS: u32 = 0x8a2932f3;
     pub const PAYMENTS_STAR_GIFT_COLLECTIONS_NOT_MODIFIED: u32 = 0xa0ba4f17;
     pub const PAYMENTS_STAR_GIFT_DEPOSIT_PAYLOAD: u32 = 0x725bb4eb;
+    pub const PAYMENTS_STAR_GIFT_ONCHAIN_FIXED_SALE_PAYLOAD: u32 = 0x82f9c2b7;
+    pub const PAYMENTS_STAR_GIFT_ONCHAIN_OFFER_TX: u32 = 0xfe5681cf;
+    pub const PAYMENTS_STAR_GIFT_ONCHAIN_OFFER_TX_INIT_STATE: u32 = 0x08d6e475;
+    pub const PAYMENTS_STAR_GIFT_ONCHAIN_OFFER_TX_MESSAGE: u32 = 0x889c8615;
+    pub const PAYMENTS_STAR_GIFT_ONCHAIN_SALE_PAYLOAD: u32 = 0x3d1356f0;
     pub const PAYMENTS_STAR_GIFT_UPGRADE_ATTRIBUTES: u32 = 0x46c6e36f;
     pub const PAYMENTS_STAR_GIFT_UPGRADE_PREVIEW: u32 = 0x3de1dfed;
     pub const PAYMENTS_STAR_GIFT_WITHDRAWAL_URL: u32 = 0x84aa3a9c;
@@ -195693,10 +198787,12 @@ pub mod ids {
     pub const PAYMENTS_UNIQUE_STAR_GIFT: u32 = 0x416c56e8;
     pub const PAYMENTS_UNIQUE_STAR_GIFT_VALUE_INFO: u32 = 0x512fe446;
     pub const PAYMENTS_UPDATE_STAR_GIFT_COLLECTION: u32 = 0x4fddbee7;
+    pub const PAYMENTS_UPDATE_STAR_GIFT_ONCHAIN_PRICE: u32 = 0xc240e3cf;
     pub const PAYMENTS_UPDATE_STAR_GIFT_PRICE: u32 = 0xedbe6ccb;
     pub const PAYMENTS_UPGRADE_STAR_GIFT: u32 = 0xaed6e4f5;
     pub const PAYMENTS_VALIDATED_REQUESTED_INFO: u32 = 0xd1451883;
     pub const PAYMENTS_VALIDATE_REQUESTED_INFO: u32 = 0xb6c8f12b;
+    pub const PAYMENTS_WITHDRAW_STARS_REVENUE_TO_WALLET: u32 = 0x5717e709;
     pub const PAYMENTS_WITHDRAW_STAR_GIFT: u32 = 0xec2030ae;
     pub const PAYMENT_CHARGE: u32 = 0xea02c27e;
     pub const PAYMENT_FORM_METHOD: u32 = 0x88f8f21b;
@@ -195710,7 +198806,7 @@ pub mod ids {
     pub const PEER_LOCATED: u32 = 0xca461b5d;
     pub const PEER_NOTIFY_SETTINGS: u32 = 0x99622c0c;
     pub const PEER_SELF_LOCATED: u32 = 0xf8ec284b;
-    pub const PEER_SETTINGS: u32 = 0xf47741f7;
+    pub const PEER_SETTINGS: u32 = 0x2441c84b;
     pub const PEER_STORIES: u32 = 0x9a35e999;
     pub const PEER_USER: u32 = 0x59511722;
     pub const PENDING_SUGGESTION: u32 = 0xe7e82e12;
@@ -196016,7 +199112,7 @@ pub mod ids {
     pub const STAR_GIFT_AUCTION_USER_STATE: u32 = 0x2eeed1c4;
     pub const STAR_GIFT_BACKGROUND: u32 = 0xaff56398;
     pub const STAR_GIFT_COLLECTION: u32 = 0x9d6b13b0;
-    pub const STAR_GIFT_UNIQUE: u32 = 0x85f0a9cd;
+    pub const STAR_GIFT_UNIQUE: u32 = 0x87214192;
     pub const STAR_GIFT_UPGRADE_PRICE: u32 = 0x99ea331d;
     pub const STAR_REF_PROGRAM: u32 = 0xdd0c66f2;
     pub const STATS_ABS_VALUE_AND_PREV: u32 = 0xcb43acde;
@@ -196192,15 +199288,16 @@ pub mod ids {
     pub const TOP_PEER_CATEGORY_GROUPS: u32 = 0xbd17a14a;
     pub const TOP_PEER_CATEGORY_PEERS: u32 = 0xfb834291;
     pub const TOP_PEER_CATEGORY_PHONE_CALLS: u32 = 0x1e76a78c;
+    pub const TRANSCRIPTION_MODEL: u32 = 0x00c16f15;
     pub const TRUE: u32 = 0x3fedd339;
     pub const UPDATES: u32 = 0x74ae4240;
-    pub const UPDATES_CHANNEL_DIFFERENCE: u32 = 0x2064674e;
+    pub const UPDATES_CHANNEL_DIFFERENCE: u32 = 0xd29de13d;
     pub const UPDATES_CHANNEL_DIFFERENCE_EMPTY: u32 = 0x3e11affb;
-    pub const UPDATES_CHANNEL_DIFFERENCE_TOO_LONG: u32 = 0xa4bcc6fe;
+    pub const UPDATES_CHANNEL_DIFFERENCE_TOO_LONG: u32 = 0x15b37781;
     pub const UPDATES_COMBINED: u32 = 0x725b04c3;
-    pub const UPDATES_DIFFERENCE: u32 = 0x00f49ca0;
+    pub const UPDATES_DIFFERENCE: u32 = 0xb78fca40;
     pub const UPDATES_DIFFERENCE_EMPTY: u32 = 0x5d75a138;
-    pub const UPDATES_DIFFERENCE_SLICE: u32 = 0xa8fb1981;
+    pub const UPDATES_DIFFERENCE_SLICE: u32 = 0x07c52f53;
     pub const UPDATES_DIFFERENCE_TOO_LONG: u32 = 0x4afe8f6d;
     pub const UPDATES_GET_CHANNEL_DIFFERENCE: u32 = 0x03173d78;
     pub const UPDATES_GET_DIFFERENCE: u32 = 0x19c2f763;
@@ -196240,7 +199337,7 @@ pub mod ids {
     pub const UPDATE_CHANNEL_MESSAGE_VIEWS: u32 = 0xf226ac08;
     pub const UPDATE_CHANNEL_PARTICIPANT: u32 = 0x985d3abb;
     pub const UPDATE_CHANNEL_READ_MESSAGES_CONTENTS: u32 = 0x25f324f7;
-    pub const UPDATE_CHANNEL_TOO_LONG: u32 = 0x108d941f;
+    pub const UPDATE_CHANNEL_TOO_LONG: u32 = 0x0f4e4e5a;
     pub const UPDATE_CHANNEL_USER_TYPING: u32 = 0x8c88c923;
     pub const UPDATE_CHANNEL_VIEW_FORUM_AS_MESSAGES: u32 = 0x07b68920;
     pub const UPDATE_CHANNEL_WEB_PAGE: u32 = 0x2f2ba99f;
@@ -196453,6 +199550,14 @@ pub mod ids {
     pub const WALLET_NFT_ATTRIBUTE: u32 = 0x4c1ef10e;
     pub const WALLET_NFT_ITEM: u32 = 0x173dfaf3;
     pub const WALLET_NFT_ITEMS: u32 = 0x794d486f;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_BUY: u32 = 0xf932b52d;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_CHANGE_PRICE: u32 = 0x480a59bd;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_DELIST: u32 = 0x9a082f8e;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_OFFER_ACCEPT: u32 = 0xf4d60e48;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_OFFER_CANCEL: u32 = 0x65c8b78d;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_OFFER_CREATE: u32 = 0xe50fd20e;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_OFFER_DECLINE: u32 = 0xc5a854ec;
+    pub const WALLET_ONCHAIN_GIFT_ACTION_OFFER_EXPIRE: u32 = 0xda858ed0;
     pub const WALLET_OWNERSHIP_PROOF: u32 = 0x60bccb0d;
     pub const WALLET_PROOF_CHALLENGE: u32 = 0x99e41707;
     pub const WALLET_REPLACE_WALLET: u32 = 0xd8c72eec;
@@ -196477,6 +199582,7 @@ pub mod ids {
     pub const WALLET_TRANSACTIONS: u32 = 0x4322d5a5;
     pub const WALLET_TRANSACTION_PEER_ADDRESS: u32 = 0x062cc1bc;
     pub const WALLET_TRANSACTION_PEER_CHANNEL: u32 = 0x54e70c31;
+    pub const WALLET_TRANSACTION_PEER_ONCHAIN_GIFT: u32 = 0x4af4aff8;
     pub const WALLET_TRANSACTION_PEER_ONRAMP: u32 = 0xe595186e;
     pub const WALLET_TRANSACTION_PEER_TELEGRAM_GIFT: u32 = 0xf4729499;
     pub const WALLET_TRANSACTION_PEER_UNSUPPORTED: u32 = 0x728bed5a;
@@ -196518,7 +199624,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x008c703f, "userStatusOffline"),
         (0x009fd736, "auth.sentCodeTypeFirebaseSms"),
         (0x00be3dfa, "secureValueErrorFrontSide"),
-        (0x00f49ca0, "updates.difference"),
+        (0x00c16f15, "transcriptionModel"),
         (0x00f8ed08, "help.peerColors"),
         (0x01190cf1, "inputQuickReplyShortcutId"),
         (0x0194cb3b, "inputBusinessGreetingMessage"),
@@ -196586,13 +199692,16 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x07761198, "updateChatParticipants"),
         (0x07967d36, "account.getWallPapers"),
         (0x07b68920, "updateChannelViewForumAsMessages"),
+        (0x07c52f53, "updates.differenceSlice"),
         (0x07df587c, "updateBotEditBusinessMessage"),
         (0x081202c9, "messages.setChatTheme"),
         (0x081ccf4f, "textImage"),
+        (0x081f6321, "messages.getTranscriptionModels"),
         (0x08736a09, "channels.getFullChannel"),
         (0x087fc5e7, "bots.invokeWebViewCustomMethod"),
         (0x08a4d87a, "help.promoData"),
         (0x08cbec07, "messageMediaDice"),
+        (0x08d6e475, "payments.starGiftOnchainOfferTxInitState"),
         (0x08fc711d, "account.getAccountTTL"),
         (0x0923d8d1, "inputInvoiceStarGiftDropOriginalDetails"),
         (0x093bcf34, "emojiGroupPremium"),
@@ -196648,13 +199757,13 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x0e3b2d0c, "inlineQueryPeerTypeBotPM"),
         (0x0e5af939, "messageReplyStoryHeader"),
         (0x0e6b76ae, "channelAdminLogEventActionChangeLocation"),
-        (0x0e6e47c4, "pageBlockBlockquoteBlocks"),
         (0x0e7841f0, "messages.reorderPinnedForumTopics"),
         (0x0e8e37e5, "suggestedPost"),
         (0x0ecc2618, "channels.toggleJoinRequest"),
         (0x0ecf6736, "messages.getFeaturedEmojiStickers"),
         (0x0edc39d0, "smsjobs.isEligibleToJoin"),
         (0x0efa0194, "joinChatBotResultDeclined"),
+        (0x0f4e4e5a, "updateChannelTooLong"),
         (0x0f578105, "account.getRecentEmojiStatuses"),
         (0x0f635e1b, "messages.getInlineGameHighScores"),
         (0x0f91b065, "payments.exportInvoice"),
@@ -196662,7 +199771,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x104fc872, "ephemeral.welcomeMessages"),
         (0x107e31a0, "messages.searchSentMedia"),
         (0x1081464c, "storage.fileWebp"),
-        (0x108d941f, "updateChannelTooLong"),
         (0x10a698e8, "smsjobs.getStatus"),
         (0x10ab6dc7, "chatlists.exportedInvites"),
         (0x10cf3123, "bots.setBotInfo"),
@@ -196713,7 +199821,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x15590068, "documentAttributeFilename"),
         (0x1592b79d, "updateWebViewResultSent"),
         (0x15ad9f64, "messages.setInlineGameScore"),
-        (0x15ba6c40, "messages.dialogs"),
+        (0x15b37781, "updates.channelDifferenceTooLong"),
         (0x15cefd00, "messageActionChatAddUser"),
         (0x160544ca, "inputStorePaymentPremiumGiveaway"),
         (0x16115a96, "pageBlockRelatedArticles"),
@@ -196775,7 +199883,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x1ad4a04a, "messages.updateDialogFilter"),
         (0x1ae373ac, "contacts.resetTopPeerRating"),
         (0x1b03f006, "channelParticipantLeft"),
-        (0x1b0c841a, "draftMessageEmpty"),
         (0x1b0e4f07, "starsRating"),
         (0x1b2286b8, "reactionEmoji"),
         (0x1b287353, "messageActionSecureValuesSentMe"),
@@ -196787,6 +199894,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x1bd54456, "channelParticipant"),
         (0x1bf335b9, "updateStoryID"),
         (0x1bf89d74, "messages.sendMultiMedia"),
+        (0x1c12babc, "payments.cancelStarGiftOnchainOffer"),
         (0x1c199183, "account.wallPapersNotModified"),
         (0x1c3db333, "account.uploadTheme"),
         (0x1c50d144, "phone.leaveGroupCallPresentation"),
@@ -196807,6 +199915,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x1d998733, "contactBirthday"),
         (0x1da448e2, "inputUserFromMessage"),
         (0x1dab80b7, "payments.starsRevenueWithdrawalUrl"),
+        (0x1db7effb, "messages.inviteUsersToBot"),
         (0x1dbfeca0, "phone.deleteGroupCallParticipantMessages"),
         (0x1dd840f5, "messages.getEmojiStickerGroups"),
         (0x1df92984, "invokeWithGooglePlayIntegrity"),
@@ -196839,7 +199948,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x2025e697, "wallet.getProofChallenge"),
         (0x204bd158, "phone.exportedGroupCallInvite"),
         (0x20529438, "updateUser"),
-        (0x2064674e, "updates.channelDifference"),
         (0x206ad49e, "paidReactionPrivacyDefault"),
         (0x206ae6d1, "inputStarsTransaction"),
         (0x2085c238, "inputSavedStarGiftSlug"),
@@ -196867,6 +199975,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x226e6308, "notifyForumTopic"),
         (0x2271f2bf, "inputMediaAreaChannelPost"),
         (0x227d824b, "payments.getSavedInfo"),
+        (0x22c44bc8, "draftMessageEmpty"),
         (0x22ddd30c, "messages.getReplies"),
         (0x23209745, "channelAdminLogEventActionStartGroupCall"),
         (0x2331b22d, "photoEmpty"),
@@ -196877,6 +199986,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x23e91ba3, "botPreviewMedia"),
         (0x2433dc92, "payments.getStarsRevenueWithdrawalUrl"),
         (0x243e1c66, "sendMessageUploadRoundAction"),
+        (0x2441c84b, "peerSettings"),
         (0x2442485e, "account.setAccountTTL"),
         (0x24596d41, "inputQuickReplyShortcut"),
         (0x2478d1cc, "payments.getPaymentReceipt"),
@@ -196889,6 +199999,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x25ae8f4a, "payments.refundStarsCharge"),
         (0x25b3eac7, "stories.getAlbums"),
         (0x25f324f7, "updateChannelReadMessagesContents"),
+        (0x2613f896, "pageBlockBlockquoteBlocks"),
         (0x26219a58, "help.peerColorSet"),
         (0x2633421b, "chatFull"),
         (0x2661bf09, "updatePhoneCallSignalingData"),
@@ -196952,6 +200063,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x2dd14edc, "stickerSet"),
         (0x2de11aae, "emojiStatusEmpty"),
         (0x2df5fc0a, "channelAdminLogEventActionDefaultBannedRights"),
+        (0x2dfdd993, "messages.dialogs"),
         (0x2e2e8734, "contacts.block"),
         (0x2e59d922, "inputReportReasonPornography"),
         (0x2e6eab1a, "starsSubscription"),
@@ -197003,7 +200115,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x32da9e9c, "inputStickerSetItem"),
         (0x3334b0f0, "inputSecureFileUploaded"),
         (0x3354678f, "updatePtsChanged"),
-        (0x3371c354, "messages.peerDialogs"),
         (0x3380c786, "inputBotInlineMessageMediaAuto"),
         (0x338bcf1c, "wallet.tonConnectRegisterKey"),
         (0x339bef6c, "requestPeerTypeBroadcast"),
@@ -197019,6 +200130,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x34a2f297, "users.savedMusic"),
         (0x34c3bb53, "channelParticipantAdmin"),
         (0x34e793f1, "inputInvoiceChatInviteSubscription"),
+        (0x34f87469, "messageActionGramTransfer"),
         (0x34fdc5c3, "messages.getBotApp"),
         (0x3501c08a, "bots.addUsername"),
         (0x3504914f, "updateDialogFilters"),
@@ -197043,7 +200155,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x36585ea4, "messages.botCallbackAnswer"),
         (0x3660c311, "phoneCallAccepted"),
         (0x367544db, "channels.deleteParticipantHistory"),
-        (0x367617d3, "messages.forumTopics"),
         (0x36a73f77, "messages.readMessageContents"),
         (0x36c6019a, "peerChat"),
         (0x36e5bf4d, "messages.readMentions"),
@@ -197087,7 +200198,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x3b1adf37, "messages.reorderPinnedDialogs"),
         (0x3b6d152e, "users.userFull"),
         (0x3b7d0ea6, "messages.getFutureChatCreatorAfterLeave"),
-        (0x3ba47bff, "messages.getForumTopics"),
         (0x3bb3b94a, "inputPhoto"),
         (0x3bb842ac, "outboxReadDate"),
         (0x3bcab5b4, "inlineButtonTypeWebView"),
@@ -197107,6 +200217,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x3cd2a36a, "textTonAddress"),
         (0x3cd930b7, "channels.setEmojiStickers"),
         (0x3cdaf8aa, "payments.deleteStarGift"),
+        (0x3d1356f0, "payments.starGiftOnchainSalePayload"),
         (0x3d662b7b, "privacyKeyPhoneCall"),
         (0x3d6ce850, "messages.getSponsoredMessages"),
         (0x3d8de0f9, "bots.resetBotCommands"),
@@ -197191,6 +200302,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x43c57c48, "documentAttributeVideo"),
         (0x43fe19f3, "messages.checkHistoryImport"),
         (0x4423e6c5, "messages.getHistory"),
+        (0x444a6568, "messageActionStarGiftOnchainOffer"),
         (0x445663a7, "messages.chatInviteJoinResultOk"),
         (0x446972fd, "messages.getDiscussionMessage"),
         (0x44747e9a, "auth.authorizationSignUpRequired"),
@@ -197223,6 +200335,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x4792929b, "messageActionScreenshotTaken"),
         (0x47a971e0, "statsURL"),
         (0x47dd8079, "messageActionWebViewDataSentMe"),
+        (0x480a59bd, "walletOnchainGiftActionChangePrice"),
         (0x481eadfa, "emojiListNotModified"),
         (0x48222faf, "inputGeoPoint"),
         (0x4880ed9a, "updateManagedBot"),
@@ -197251,6 +200364,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x4a992157, "inputStickeredMediaPhoto"),
         (0x4aa5f0fe, "payments.displayStarGift"),
         (0x4aa83913, "aicompose.createTone"),
+        (0x4af4aff8, "walletTransactionPeerOnchainGift"),
         (0x4afe8f6d, "updates.differenceTooLong"),
         (0x4b00e066, "account.updateBusinessWorkHours"),
         (0x4b09ebbc, "storage.fileMov"),
@@ -197379,6 +200493,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x56e59f9c, "auth.checkPaidAuth"),
         (0x56e9f0e4, "inputMessagesFilterPhotoVideo"),
         (0x570d6f6f, "messages.getWebPagePreview"),
+        (0x5717e709, "payments.withdrawStarsRevenueToWallet"),
         (0x5719bacc, "inputPrivacyKeyProfilePhoto"),
         (0x571d2742, "updateReadFeaturedStickers"),
         (0x5725e40a, "cdnConfig"),
@@ -197414,6 +200529,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x59ead627, "phone.setCallRating"),
         (0x59ffdb31, "ephemeral.welcomeMessagesNotModified"),
         (0x5a0a066d, "businessIntro"),
+        (0x5a1186a6, "payments.declineStarGiftOnchainOffer"),
         (0x5a17b5e5, "inputEncryptedFile"),
         (0x5a4fcce5, "inputPrivacyValueAllowBots"),
         (0x5a50fca4, "channelAdminLogEventActionExportedInviteDelete"),
@@ -197429,6 +200545,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x5c003cef, "messages.editQuickReplyShortcut"),
         (0x5c467992, "inputNotifyForumTopic"),
         (0x5c550579, "messages.getBotWidgetQueryAnswer"),
+        (0x5c76a369, "payments.buyStarGiftOnchain"),
         (0x5c9d3702, "chatInvite"),
         (0x5c9ff4d6, "payments.getStarGiftAuctionState"),
         (0x5cc761bd, "emojiKeywordsDifference"),
@@ -197438,6 +200555,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x5d20bae8, "messageActionChangeCommunity"),
         (0x5d75a138, "updates.differenceEmpty"),
         (0x5d8d353b, "channelAdminLogEventActionPinTopic"),
+        (0x5d9939c0, "aicompose.setChatStyle"),
         (0x5da674b7, "botAppNotModified"),
         (0x5dab1af4, "exportedMessageLink"),
         (0x5dc60f03, "messages.checkHistoryImportPeer"),
@@ -197479,7 +200597,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x60eaefa1, "payments.toggleChatStarGiftNotifications"),
         (0x60ed4229, "account.toggleWebBrowserSettingsException"),
         (0x60f67660, "premium.getBoostsList"),
-        (0x60fe3294, "draftMessage"),
         (0x6126a43c, "messages.searchGlobal"),
         (0x61695cb0, "chatInvitePeek"),
         (0x616f7fe8, "inputStorePaymentGiftPremium"),
@@ -197527,6 +200644,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x6592a1a7, "chatForbidden"),
         (0x65a0fa4d, "pageBlockCollage"),
         (0x65ad71dc, "account.getMultiWallPapers"),
+        (0x65c8b78d, "walletOnchainGiftActionOfferCancel"),
         (0x65efe954, "community"),
         (0x65f00ce3, "inputInvoiceStars"),
         (0x661d4037, "chatReactionsSome"),
@@ -197624,6 +200742,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x702a40e0, "messages.getRecentLocations"),
         (0x70322949, "messageMediaContact"),
         (0x7063c3db, "updatePendingJoinRequests"),
+        (0x706702fb, "communityFull"),
         (0x7084a7be, "updateContactsReset"),
         (0x709b2405, "channelAdminLogEventActionEditMessage"),
         (0x70abc3fd, "pageBlockTitle"),
@@ -197636,7 +200755,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x7184603b, "emojiStatusCollectible"),
         (0x719c5c5e, "chatlists.deleteExportedInvite"),
         (0x71bd134c, "dialogFolder"),
-        (0x71e094f3, "messages.dialogsSlice"),
         (0x71e4ea58, "reactionsNotifySettings"),
         (0x71f276c4, "disallowedGiftsSettings"),
         (0x7206e458, "account.getThemes"),
@@ -197807,6 +200925,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x82c9e290, "messages.foundStickers"),
         (0x82d1f706, "userProfilePhoto"),
         (0x82f1e39f, "contacts.getSaved"),
+        (0x82f9c2b7, "payments.starGiftOnchainFixedSalePayload"),
         (0x830b9ae4, "notificationSoundLocal"),
         (0x8317c0c3, "updateBotWebhookJSON"),
         (0x831a83a2, "account.uploadRingtone"),
@@ -197838,7 +200957,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x85c0f124, "wallet.tonConnectPending"),
         (0x85dd99d1, "replyKeyboardMarkup"),
         (0x85e42301, "phoneCallDiscardReasonMissed"),
-        (0x85f0a9cd, "starGiftUnique"),
         (0x85fea03f, "stickers.suggestedShortName"),
         (0x861cc8a0, "inputStickerSetShortName"),
         (0x86471d92, "securePasswordKdfAlgoSHA512"),
@@ -197853,6 +200971,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x86fccf85, "updateMoveStickerSetToTop"),
         (0x8704f2bf, "ephemeral.reportMessage"),
         (0x871fb939, "updateGeoLiveViewed"),
+        (0x87214192, "starGiftUnique"),
         (0x8763d3e1, "chatParticipantsForbidden"),
         (0x87704394, "stickers.deleteStickerSet"),
         (0x879537f1, "contacts.resetSaved"),
@@ -197864,6 +200983,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x883a4108, "inputMediaPoll"),
         (0x8851e68e, "account.createBusinessChatLink"),
         (0x889b59ef, "messages.savedReactionTagsNotModified"),
+        (0x889c8615, "payments.starGiftOnchainOfferTxMessage"),
         (0x88bf9319, "inputBotInlineResult"),
         (0x88d37c56, "messages.recentStickers"),
         (0x88f27fbc, "sendMessageRecordRoundAction"),
@@ -197971,7 +201091,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x93037e20, "stats.publicForwards"),
         (0x9308ce1b, "account.resetPassword"),
         (0x9325705a, "storyAlbum"),
-        (0x9329ea33, "messageActionGramTransfer"),
         (0x933ca597, "webDomainException"),
         (0x9342ca07, "messages.getBotCallbackAnswer"),
         (0x9375341e, "updateSavedGifs"),
@@ -198046,6 +201165,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x99e3806a, "secureValueTypePassportRegistration"),
         (0x99e41707, "wallet.proofChallenge"),
         (0x99ea331d, "starGiftUpgradePrice"),
+        (0x9a082f8e, "walletOnchainGiftActionDelist"),
         (0x9a0b48b8, "inputInvoiceStarGiftPrepaidUpgrade"),
         (0x9a23af21, "account.resolvedBusinessChatLinks"),
         (0x9a35e999, "peerStories"),
@@ -198076,6 +201196,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0x9c60eb28, "bots.getBotMenuButton"),
         (0x9c7f2f10, "messages.getSearchResultsPositions"),
         (0x9c9abcb1, "payments.getStarGiftUpgradePreview"),
+        (0x9cb1d4fa, "draftMessage"),
         (0x9cb9b2ec, "walletStateEmpty"),
         (0x9cc123c7, "phoneConnection"),
         (0x9cd4eaf9, "account.getPasswordSettings"),
@@ -198141,6 +201262,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xa229dd06, "updateConfig"),
         (0xa22cbd96, "chatInviteExported"),
         (0xa24de717, "messages.checkedHistoryImportPeer"),
+        (0xa24f493a, "payments.cancelStarGiftOnchainSale"),
         (0xa26156c0, "textCustomEmoji"),
         (0xa26a7fa5, "account.updateBusinessAwayMessage"),
         (0xa2875319, "messages.migrateChat"),
@@ -198168,7 +201290,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xa477288f, "updateGroupCallChainBlocks"),
         (0xa486b761, "privacyKeyAbout"),
         (0xa4a79376, "updateReadMonoForumOutbox"),
-        (0xa4bcc6fe, "updates.channelDifferenceTooLong"),
         (0xa4dd4c08, "inputPrivacyKeyForwards"),
         (0xa5273abf, "phone.editGroupCallParticipant"),
         (0xa5491dea, "auth.sentCodeTypeSetUpEmailRequired"),
@@ -198200,12 +201321,14 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xa6edbffd, "inputBotInlineMessageMediaContact"),
         (0xa6f8f452, "webAuthorization"),
         (0xa731e257, "messages.toggleDialogPin"),
+        (0xa749f3e5, "messages.peerDialogs"),
         (0xa74ece2d, "smsjobs.join"),
         (0xa76a5392, "stickers.setStickerSetThumb"),
         (0xa7848924, "updateUserName"),
         (0xa7ffb56e, "wallet.tonConnectGetSessions"),
         (0xa8008cd8, "encryptedFile"),
         (0xa80f51e4, "messageActionGiveawayLaunch"),
+        (0xa82101f0, "inputAiComposeStyle"),
         (0xa8406ca9, "topPeerCategoryForwardUsers"),
         (0xa8509bda, "int"),
         (0xa850a693, "channels.reportAntiSpamFalsePositive"),
@@ -198218,13 +201341,13 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xa8a3c699, "messageActionGiftTon"),
         (0xa8ae1cac, "updateWalletGaslessInfo"),
         (0xa8d864a7, "inputBotInlineResultPhoto"),
-        (0xa8fb1981, "updates.differenceSlice"),
         (0xa920bd7a, "inputBotAppID"),
         (0xa927fec5, "messages.inactiveChats"),
         (0xa929597a, "account.getAuthorizationForm"),
         (0xa937c7be, "inputSendMessageRichMessageDraftAction"),
         (0xa9478a1a, "channelParticipantSelf"),
         (0xa99fca4f, "upload.cdnFile"),
+        (0xa9ce6e95, "messages.forumTopics"),
         (0xa9d6db1f, "urlAuthResultDefault"),
         (0xaa073beb, "messageMediaGiveaway"),
         (0xaa0cd9e4, "sendMessageUploadDocumentAction"),
@@ -198358,6 +201481,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xb550d328, "contacts.unblock"),
         (0xb57295d5, "inlineBotWebView"),
         (0xb574b16b, "account.setContentSettings"),
+        (0xb57d903e, "payments.sendStarGiftOnchainOffer"),
         (0xb59cf977, "phone.checkGroupCall"),
         (0xb5a1ce5a, "messageActionChatEditTitle"),
         (0xb5aefd7d, "updateBotShippingQuery"),
@@ -198379,6 +201503,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xb7263f6d, "account.savedRingtone"),
         (0xb74ba9d2, "contacts.contactsNotModified"),
         (0xb75f99a9, "updateReadChannelOutbox"),
+        (0xb78fca40, "updates.difference"),
         (0xb7b31ea8, "baseThemeNight"),
         (0xb7d998f0, "payments.getConnectedStarRefBot"),
         (0xb7e085fe, "auth.exportLoginToken"),
@@ -198522,6 +201647,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xc21f497e, "encryptedFileEmpty"),
         (0xc23727c9, "account.passwordInputSettings"),
         (0xc239d686, "inputWebFileLocation"),
+        (0xc240e3cf, "payments.updateStarGiftOnchainPrice"),
         (0xc2510192, "bots.getPopularAppBots"),
         (0xc27dfa68, "stats.getPollStats"),
         (0xc2c00779, "wallet.tonConnectSubmitConnectResult"),
@@ -198560,11 +201686,13 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xc556a45d, "textAutoEmail"),
         (0xc558d8ab, "phone.getGroupParticipants"),
         (0xc563c1e4, "messages.updateDialogFiltersOrder"),
+        (0xc5a854ec, "walletOnchainGiftActionOfferDecline"),
         (0xc5b56859, "inputInvoiceMessage"),
         (0xc5ba3d86, "account.reportPeer"),
         (0xc624b16e, "messageActionPaymentSent"),
         (0xc661ad08, "help.getPassportConfig"),
         (0xc6701900, "phone.sendConferenceCallBroadcast"),
+        (0xc68c219a, "messages.getForumTopics"),
         (0xc68d6695, "messages.quickReplies"),
         (0xc69708d3, "sponsoredPeer"),
         (0xc6c1e5a7, "messageEntityDiffReplace"),
@@ -198611,7 +201739,6 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xcb9deff6, "auth.reportMissingCode"),
         (0xcb9f372d, "invokeAfterMsg"),
         (0xcba9a52f, "todoItem"),
-        (0xcbb7a507, "communityFull"),
         (0xcbc6d107, "messages.addChatUser"),
         (0xcbc7ee28, "inputSecureFileLocation"),
         (0xcbce2fe0, "statsPercentValue"),
@@ -198659,6 +201786,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xd0e482b2, "phone.groupCallStreamChannels"),
         (0xd1219bdd, "inputPrivacyKeyAddedByPhone"),
         (0xd1451883, "payments.validatedRequestedInfo"),
+        (0xd1747044, "messages.dialogsSlice"),
         (0xd179d494, "wallet.getBackupHolderDcs"),
         (0xd1810907, "stories.searchPosts"),
         (0xd18b4d16, "auth.checkPassword"),
@@ -198673,6 +201801,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xd27ff082, "inputCheckPasswordSRP"),
         (0xd2816f10, "messages.deleteTopicHistory"),
         (0xd29a27f4, "updateChannelMessageForwards"),
+        (0xd29de13d, "updates.channelDifference"),
         (0xd2aaf7ec, "messages.updatePinnedMessage"),
         (0xd30d78d4, "messages.sendReaction"),
         (0xd31bc45d, "starGiftActiveAuctionState"),
@@ -198744,6 +201873,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xd9e5d9e2, "wallet.sendTransfer"),
         (0xda2ad647, "messages.emojiGameOutcome"),
         (0xda80f42f, "help.getPeerColors"),
+        (0xda858ed0, "walletOnchainGiftActionOfferExpire"),
         (0xda9b0d0d, "invokeWithLayer"),
         (0xdabab2ef, "inputInvoicePremiumGiftStars"),
         (0xdabbf83a, "payments.paymentReceiptStars"),
@@ -198856,6 +201986,8 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xe4cb9580, "channels.toggleJoinToSend"),
         (0xe4e88011, "pageBlockList"),
         (0xe4fca4a3, "payments.editConnectedStarRefBot"),
+        (0xe509b17b, "messageActionBotInvite"),
+        (0xe50fd20e, "walletOnchainGiftActionOfferCreate"),
         (0xe511996d, "updateFavedStickers"),
         (0xe519abab, "businessGreetingMessage"),
         (0xe537ced6, "secureValueErrorSelfie"),
@@ -199033,11 +202165,11 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xf4599ef2, "messages.getShareThemeBackdrops"),
         (0xf46fe924, "inputWebFileAudioAlbumThumbLocation"),
         (0xf4729499, "walletTransactionPeerTelegramGift"),
-        (0xf47741f7, "peerSettings"),
         (0xf47751b6, "phone.groupParticipants"),
         (0xf4946757, "bots.setCustomVerification"),
         (0xf496b0c6, "channels.sendAsPeers"),
         (0xf4997e42, "inputInvoiceBusinessBotTransferStars"),
+        (0xf4d60e48, "walletOnchainGiftActionOfferAccept"),
         (0xf50dbaa1, "help.dismissSuggestion"),
         (0xf516760b, "messages.getScheduledHistory"),
         (0xf5235d55, "inputEncryptedFileLocation"),
@@ -199083,6 +202215,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xf8e0aa1c, "account.passkeys"),
         (0xf8ec284b, "peerSelfLocated"),
         (0xf92424d2, "channelAdminLogEventActionParticipantMute"),
+        (0xf932b52d, "walletOnchainGiftActionBuy"),
         (0xf9470ab2, "updateQuickReplies"),
         (0xf9677aad, "starsTransactionPeerAPI"),
         (0xf96e55de, "messages.uninstallStickerSet"),
@@ -199114,6 +202247,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xfb834291, "topPeerCategoryPeers"),
         (0xfb8fe43c, "payments.savedInfo"),
         (0xfb9c547a, "updateEmojiGameInfo"),
+        (0xfbba9ede, "payments.acceptStarGiftOnchainOffer"),
         (0xfbd2c296, "inputFolderPeer"),
         (0xfbd3de6b, "account.updateEmojiStatus"),
         (0xfbd81688, "baseThemeDay"),
@@ -199145,6 +202279,7 @@ pub fn types_map() -> &'static [(u32, &'static str)] {
         (0xfe2eda76, "account.toggleNoPaidMessagesException"),
         (0xfe333952, "starGiftAuctionStateNotModified"),
         (0xfe41b34f, "globalPrivacySettings"),
+        (0xfe5681cf, "payments.starGiftOnchainOfferTx"),
         (0xfe78eecc, "walletUserAddress"),
         (0xfe8b792b, "inputBotInlineMessageWidgetId"),
         (
