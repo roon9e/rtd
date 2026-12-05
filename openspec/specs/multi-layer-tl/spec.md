@@ -144,15 +144,24 @@ encoding it for an exact profile before 233, instead of dropping the media.
 - **WHEN** a canonical message media widget is encoded for profile 233
 - **THEN** the widget is emitted unchanged
 
-### Requirement: Canonical layer 234
+### Requirement: Canonical layer 236
 
-The system SHALL use canonical layer 234, with exact profiles 225 through 234 generated, and
+The system SHALL use canonical layer 236, with exact profiles 225 through 236 generated, and
 SHALL admit a request only against an exact supported profile.
 
-#### Scenario: Canonical is 234
+#### Scenario: Canonical is 236
 - **WHEN** the generator runs
-- **THEN** it reports canonical 234 with layers 225–234 enabled and accepts the reviewed policy
+- **THEN** it reports canonical 236 with layers 225–236 enabled and accepts the reviewed policy
 
 #### Scenario: New optional fields are canonical-only
-- **WHEN** a canonical constructor carrying a Layer 234 optional field or list is encoded for 225–233
+- **WHEN** a canonical constructor carrying a Layer 235/236 optional field or list is encoded for
+  the historical profiles
 - **THEN** the field or list is dropped
+
+#### Scenario: Layer 235 updates drop for historical profiles
+- **WHEN** a Layer 235 update constructor is encoded for 225–234
+- **THEN** the update fails closed rather than being projected
+
+#### Scenario: joinChannel for_news drops for historical profiles
+- **WHEN** a canonical `channels.joinChannel` carrying `for_news` is encoded for 225–234
+- **THEN** the flag is dropped and the historical wire ID is emitted

@@ -1124,6 +1124,8 @@ pub fn report<T: Transport>(
 /// Returns a transport, crypto, decode or RPC error.
 pub fn join_channel<T: Transport>(client: &mut Client<T>, channel: InputChannel) -> Result<Object> {
     let query = Method::ChannelsJoinChannel(Box::new(ChannelsJoinChannel {
+        flags: 0,
+        for_news: false,
         channel: Box::new(channel),
     }));
     client.invoke(query)

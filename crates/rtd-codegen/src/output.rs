@@ -14,13 +14,14 @@ pub(crate) struct Budget {
 impl Budget {
     /// The budget for the generated multi-layer sidecar.
     ///
-    /// `td` mirrors 16 MiB / 400k lines for its nine-profile sidecar; rtd's
-    /// representation is line-heavier, so the line ceiling is raised to fit the
-    /// ninth exact profile. Bytes stay within 16 MiB.
+    /// `td` mirrors 16 MiB / 400k lines for its sidecar; rtd's representation is
+    /// line-heavier, so the line ceiling is raised to fit the twelve exact
+    /// profiles (225–236). Bytes stay within 16 MiB; the byte ceiling is not
+    /// raised.
     pub(crate) const fn layer_sidecar() -> Self {
         Budget {
             max_bytes: 16 * 1024 * 1024,
-            max_lines: 500_000,
+            max_lines: 550_000,
         }
     }
 

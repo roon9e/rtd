@@ -16,7 +16,7 @@ use rtd_tg::{
 use rtd_tlprofile::{
     Admission, AdmitError, Dispatcher, FrozenObject, Limits, Profile, ProjectionError, RouteMode,
     WrapperKind, admit, admit_default, admit_unprofiled, admit_with_limits, decode_object,
-    lookup_route, resolve_profile, semantic, semantic_for_wire_id, wire_id,
+    encode_method_profile, lookup_route, resolve_profile, semantic, semantic_for_wire_id, wire_id,
 };
 
 const BIND_ID: u32 = 0xcdd4_2a05;
@@ -107,6 +107,51 @@ fn rewrite_type_round_trips_on_the_profile() {
 
     let decoded = decode_object(Profile::new(225), &bytes, Limits::default()).expect("decode");
     assert_eq!(decoded, value);
+}
+
+/// `channels.joinChannel` gained `for_news:flags.0?true` in Layer 235, so it is
+/// a policy route: the canonical value drops the flag for 225–234, whose
+/// historical wire keeps the bare `channel` body (no flags word). Admission maps
+/// the historical id/body back to the canonical method with `for_news` clear.
+#[test]
+fn join_channel_policy_drops_for_news_for_historical_profiles() {
+    let channel = || {
+        Box::new(InputChannel::InputChannel {
+            channel_id: 7,
+            access_hash: 11,
+        })
+    };
+    let rich = Method::ChannelsJoinChannel(Box::new(ChannelsJoinChannel {
+        flags: 1,
+        for_news: true,
+        channel: channel(),
+    }));
+    let plain = Method::ChannelsJoinChannel(Box::new(ChannelsJoinChannel {
+        flags: 0,
+        for_news: false,
+        channel: channel(),
+    }));
+
+    let canonical_semantic =
+        semantic_for_wire_id(Profile::new(236), 0x416c_b50c).expect("canonical semantic");
+
+    for layer in 225..=234 {
+        let profile = Profile::new(layer);
+        let mut writer = Writer::new();
+        encode_method_profile(profile, &rich, &mut writer).expect("encode for the profile");
+        let body = writer.into_vec();
+        let wire = u32::from_le_bytes(body[..4].try_into().unwrap());
+        assert_ne!(wire, 0x416c_b50c, "layer {layer} kept the canonical id");
+
+        let admission = admit(profile, &body).expect("policy admits");
+        assert_eq!(admission.effective_profile, Some(profile));
+        assert_eq!(admission.wire_id, wire);
+        assert_eq!(admission.semantic, canonical_semantic);
+        assert_eq!(
+            admission.request, plain,
+            "layer {layer} kept for_news on the wire"
+        );
+    }
 }
 
 /// A policy route drops fields the older layer lacks. Layer 225
@@ -223,32 +268,6 @@ fn policy_reject_if_present_fails_closed_on_the_profile() {
             }
         );
     }
-}
-
-#[test]
-fn retag_method_admits_on_the_profile() {
-    // `channels.joinChannel` has a different wire id in layer 225 but an
-    // identical body, so a layer-225 request is the profile id followed by the
-    // canonical body. Admission must map it back to the canonical method.
-    let method = Method::ChannelsJoinChannel(Box::new(ChannelsJoinChannel {
-        channel: Box::new(InputChannel::InputChannel {
-            channel_id: 7,
-            access_hash: 11,
-        }),
-    }));
-    let mut writer = Writer::new();
-    writer.put_u32(0x24b5_24c5);
-    method.encode_body(&mut writer);
-    let body = writer.into_vec();
-
-    let admission = admit(Profile::new(225), &body).expect("retag admits");
-    assert_eq!(admission.effective_profile, Some(Profile::new(225)));
-    assert_eq!(admission.wire_id, 0x24b5_24c5);
-    assert_eq!(admission.request, method);
-    assert_eq!(
-        admission.semantic,
-        semantic_for_wire_id(Profile::new(232), 0x7f6a_1e22).unwrap()
-    );
 }
 
 /// A field-shaped adapter hook converts one field between its canonical and
