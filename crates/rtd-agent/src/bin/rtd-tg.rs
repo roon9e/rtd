@@ -130,6 +130,21 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("transfer-gift") => transfer_gift(&args[1..]),
         Some("display-gift") => display_gift(&args[1..]),
         Some("delete-gift") => delete_gift(&args[1..]),
+        Some("invoke") => invoke(&args[1..]),
+        Some("transcribe") => transcribe(&args[1..]),
+        Some("poll-results") => poll_results(&args[1..]),
+        Some("unread-reactions") => unread_reactions(&args[1..]),
+        Some("read-reactions") => read_reactions(&args[1..]),
+        Some("reactions") => reactions(&args[1..]),
+        Some("stars") => stars(&args[1..]),
+        Some("stars-tx") => stars_tx(&args[1..]),
+        Some("revenue") => revenue(&args[1..]),
+        Some("story-views") => story_views(&args[1..]),
+        Some("boost-status") => boost_status(&args[1..]),
+        Some("boosts") => boosts(&args[1..]),
+        Some("my-boosts") => my_boosts(),
+        Some("boost") => boost(&args[1..]),
+        Some("bot-commands") => bot_commands(),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -1267,6 +1282,165 @@ fn delete_gift(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `invoke '<{"@type":...,"body":...}>'`.
+fn invoke(args: &[String]) -> Result<(), Error> {
+    let text = first_positional(args).ok_or("usage: rtd-tg invoke '<method-json>'")?;
+    let value = rtd_client::json::parse(text)?;
+    let method = rtd_client::json::decode_method(&value)?;
+    let mut account = connect()?;
+    print_object(&ops::invoke_any(&mut account, method)?);
+    Ok(())
+}
+
+/// `transcribe <peer> <msg-id>`.
+fn transcribe(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
+    let msg_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::transcribe_audio(&mut account, peer, msg_id)?);
+    Ok(())
+}
+
+/// `poll-results <peer> <msg-id> [--hash H]`.
+fn poll_results(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg poll-results <peer> <msg-id>")?;
+    let msg_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg poll-results <peer> <msg-id>")?
+        .parse::<i32>()?;
+    let poll_hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_poll_results(
+        &mut account,
+        peer,
+        msg_id,
+        poll_hash,
+    )?);
+    Ok(())
+}
+
+/// `unread-reactions <peer> [--limit N]`.
+fn unread_reactions(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg unread-reactions <peer>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_unread_reactions(&mut account, peer, limit)?);
+    Ok(())
+}
+
+/// `read-reactions <peer>`.
+fn read_reactions(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg read-reactions <peer>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::read_reactions(&mut account, peer)?);
+    Ok(())
+}
+
+/// `reactions <peer> <msg-id> [--limit N]`.
+fn reactions(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg reactions <peer> <msg-id>")?;
+    let id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg reactions <peer> <msg-id>")?
+        .parse::<i32>()?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_message_reactions_list(
+        &mut account,
+        peer,
+        id,
+        limit,
+    )?);
+    Ok(())
+}
+
+/// `stars [peer]`.
+fn stars(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_stars_status(&mut account, peer)?);
+    Ok(())
+}
+
+/// `stars-tx [peer] [--limit N]`.
+fn stars_tx(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_stars_transactions(&mut account, peer, limit)?);
+    Ok(())
+}
+
+/// `revenue [peer]`.
+fn revenue(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_stars_revenue_stats(&mut account, peer)?);
+    Ok(())
+}
+
+/// `story-views [peer] <story-id>...`.
+fn story_views(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let ids = id_list(args, 1)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_stories_views(&mut account, peer, ids)?);
+    Ok(())
+}
+
+/// `boost-status <channel>`.
+fn boost_status(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg boost-status <channel>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_boosts_status(&mut account, peer)?);
+    Ok(())
+}
+
+/// `boosts <channel> [--limit N]`.
+fn boosts(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg boosts <channel>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_boosts_list(&mut account, peer, limit)?);
+    Ok(())
+}
+
+/// `my-boosts`.
+fn my_boosts() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_my_boosts(&mut account)?);
+    Ok(())
+}
+
+/// `boost <channel>`.
+fn boost(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg boost <channel>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::apply_boost(&mut account, peer, None)?);
+    Ok(())
+}
+
+/// `bot-commands`.
+fn bot_commands() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_bot_commands(&mut account)?);
+    Ok(())
+}
+
 /// Prints an object as JSON (pretty-printed when `--human` is set).
 fn print_object(object: &rtd_tg::Object) {
     let json = rtd_client::json::format(object);
@@ -1453,6 +1627,17 @@ fn print_help() {
     println!("  transfer-gift <slug> <to>       Transfer a gift");
     println!("  display-gift <slug> [--peer P]  Display a unique gift");
     println!("  delete-gift <slug>              Delete a gift");
+    println!();
+    println!("More:");
+    println!("  invoke '<json>'                 Invoke any TL method (@type + base64 body)");
+    println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
+    println!("  poll-results <peer> <msg-id> [--hash H]");
+    println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");
+    println!("  reactions <peer> <msg-id> [--limit N]");
+    println!("  stars [peer] / stars-tx [peer] / revenue [peer]");
+    println!("  story-views [peer] <id>...");
+    println!("  boost-status <channel> / boosts <channel> / my-boosts / boost <channel>");
+    println!("  bot-commands");
     println!();
     println!("  config / version / help");
 }

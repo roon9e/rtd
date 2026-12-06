@@ -494,6 +494,144 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             let gift = saved_gift(args)?;
             call0(ops::delete_star_gift(invoker, gift))
         }
+        "messages.getPollResults" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_poll_results(
+                invoker,
+                peer,
+                i32_arg(args, "msg_id", 0),
+                i64_arg(args, "poll_hash", 0),
+            ))
+        }
+        "messages.transcribeAudio" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::transcribe_audio(
+                invoker,
+                peer,
+                i32_arg(args, "msg_id", 0),
+            ))
+        }
+        "messages.getUnreadReactions" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_unread_reactions(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.readReactions" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::read_reactions(invoker, peer))
+        }
+        "messages.getMessageReactionsList" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_message_reactions_list(
+                invoker,
+                peer,
+                i32_arg(args, "id", 0),
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.sendPaidReaction" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_paid_reaction(
+                invoker,
+                peer,
+                i32_arg(args, "msg_id", 0),
+                i32_arg(args, "count", 1),
+                i64_arg(args, "random_id", 0),
+            ))
+        }
+        "messages.setGameScore" => {
+            let peer = peer(args, "peer", invoker)?;
+            let user = user(args, "user", invoker)?;
+            call0(ops::set_game_score(
+                invoker,
+                peer,
+                i32_arg(args, "id", 0),
+                user,
+                i32_arg(args, "score", 0),
+                bool_arg(args, "edit"),
+            ))
+        }
+        "messages.getGameHighScores" => {
+            let peer = peer(args, "peer", invoker)?;
+            let user = user(args, "user", invoker)?;
+            call0(ops::get_game_high_scores(
+                invoker,
+                peer,
+                i32_arg(args, "id", 0),
+                user,
+            ))
+        }
+        "bots.getBotCommands" => call0(ops::get_bot_commands(invoker)),
+        "bots.resetBotCommands" => call0(ops::reset_bot_commands(invoker)),
+        "bots.getBotMenuButton" => {
+            let user = user(args, "user", invoker)?;
+            call0(ops::get_bot_menu_button(invoker, user))
+        }
+        "payments.getStarsStatus" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_stars_status(invoker, peer))
+        }
+        "payments.getStarsTransactions" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_stars_transactions(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "payments.getStarsRevenueStats" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_stars_revenue_stats(invoker, peer))
+        }
+        "stories.incrementStoryViews" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::increment_story_views(
+                invoker,
+                peer,
+                vec_i32(args, "ids")?,
+            ))
+        }
+        "stories.getStoriesViews" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_stories_views(invoker, peer, vec_i32(args, "ids")?))
+        }
+        "premium.getBoostsStatus" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_boosts_status(invoker, peer))
+        }
+        "premium.getBoostsList" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_boosts_list(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "premium.getMyBoosts" => call0(ops::get_my_boosts(invoker)),
+        "premium.applyBoost" => {
+            let peer = peer(args, "peer", invoker)?;
+            let slots = if args.get("slots").is_some() {
+                Some(vec_i32(args, "slots")?)
+            } else {
+                None
+            };
+            call0(ops::apply_boost(invoker, peer, slots))
+        }
+        "premium.getUserBoosts" => {
+            let peer = peer(args, "peer", invoker)?;
+            let user = user(args, "user", invoker)?;
+            call0(ops::get_user_boosts(invoker, peer, user))
+        }
+        "tl.invoke" => {
+            let text = str_arg(args, "method")?;
+            let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;
+            let method =
+                rtd_client::json::decode_method(&value).map_err(|error| error.to_string())?;
+            call0(ops::invoke_any(invoker, method))
+        }
         other => Err(format!("tool {other:?} is not dispatched")),
     }
 }

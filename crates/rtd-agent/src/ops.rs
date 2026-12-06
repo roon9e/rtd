@@ -29,6 +29,15 @@ use rtd_tg::{
     MessagesUpdatePinnedForumTopic,
 };
 use rtd_tg::{
+    BotCommand, BotCommandScope, BotMenuButton, BotsGetBotCommands, BotsGetBotMenuButton,
+    BotsResetBotCommands, BotsSetBotCommands, BotsSetBotMenuButton, InputCheckPasswordSRP,
+    MessagesGetGameHighScores, MessagesGetMessageReactionsList, MessagesGetPollResults,
+    MessagesGetUnreadReactions, MessagesReadReactions, MessagesSendPaidReaction, MessagesSendVote,
+    MessagesSetGameScore, MessagesTranscribeAudio, PaymentsGetStarsRevenueStats,
+    PaymentsGetStarsRevenueWithdrawalUrl, PaymentsGetStarsStatus, PaymentsGetStarsTransactions,
+    StoriesGetStoriesViews, StoriesIncrementStoryViews,
+};
+use rtd_tg::{
     ChannelParticipantsFilter, ChannelsCreateChannel, ChannelsDeleteChannel, ChannelsEditAdmin,
     ChannelsEditBanned, ChannelsEditTitle, ChannelsGetAdminLog, ChannelsGetParticipants,
     ChannelsJoinChannel, ChannelsLeaveChannel, ChannelsToggleForum, ChannelsToggleSlowMode,
@@ -54,6 +63,10 @@ use rtd_tg::{
 use rtd_tg::{
     PaymentsGetSavedStarGifts, PaymentsGetStarGiftCollections, PaymentsGetStarGifts,
     PaymentsGetStarsGiftOptions, PaymentsGetUniqueStarGift,
+};
+use rtd_tg::{
+    PremiumApplyBoost, PremiumGetBoostsList, PremiumGetBoostsStatus, PremiumGetMyBoosts,
+    PremiumGetUserBoosts,
 };
 use rtd_tg::{
     StoriesGetPeerStories, StoriesGetStoriesArchive, StoriesReadStories, StoriesSendReaction,
@@ -1451,6 +1464,471 @@ pub fn send_encrypted_service(
     )))
 }
 
+/// Votes in a poll (`messages.sendVote`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_vote(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    msg_id: i32,
+    options: Vec<Vec<u8>>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendVote(Box::new(MessagesSendVote {
+        peer: Box::new(peer),
+        msg_id,
+        options,
+    })))
+}
+
+/// Reads a poll's results (`messages.getPollResults`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_poll_results(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    msg_id: i32,
+    poll_hash: i64,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetPollResults(Box::new(
+        MessagesGetPollResults {
+            peer: Box::new(peer),
+            msg_id,
+            poll_hash,
+        },
+    )))
+}
+
+/// Transcribes a voice message (`messages.transcribeAudio`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn transcribe_audio(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    msg_id: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesTranscribeAudio(Box::new(
+        MessagesTranscribeAudio {
+            peer: Box::new(peer),
+            msg_id,
+        },
+    )))
+}
+
+/// Lists unread reactions in a peer (`messages.getUnreadReactions`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_unread_reactions(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetUnreadReactions(Box::new(
+        MessagesGetUnreadReactions {
+            flags: 0,
+            peer: Box::new(peer),
+            top_msg_id: None,
+            saved_peer_id: None,
+            offset_id: 0,
+            add_offset: 0,
+            limit,
+            max_id: 0,
+            min_id: 0,
+        },
+    )))
+}
+
+/// Marks reactions read (`messages.readReactions`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn read_reactions(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::MessagesReadReactions(Box::new(
+        MessagesReadReactions {
+            flags: 0,
+            peer: Box::new(peer),
+            top_msg_id: None,
+            saved_peer_id: None,
+        },
+    )))
+}
+
+/// Lists a message's reactions (`messages.getMessageReactionsList`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_message_reactions_list(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetMessageReactionsList(Box::new(
+        MessagesGetMessageReactionsList {
+            flags: 0,
+            peer: Box::new(peer),
+            id,
+            reaction: None,
+            offset: None,
+            limit,
+        },
+    )))
+}
+
+/// Sends a paid (star) reaction (`messages.sendPaidReaction`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_paid_reaction(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    msg_id: i32,
+    count: i32,
+    random_id: i64,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendPaidReaction(Box::new(
+        MessagesSendPaidReaction {
+            flags: 0,
+            peer: Box::new(peer),
+            msg_id,
+            count,
+            random_id,
+            private: None,
+        },
+    )))
+}
+
+/// Sets a game score (`messages.setGameScore`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn set_game_score(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+    user_id: InputUser,
+    score: i32,
+    edit_message: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSetGameScore(Box::new(
+        MessagesSetGameScore {
+            flags: 0,
+            edit_message,
+            force: false,
+            peer: Box::new(peer),
+            id,
+            user_id: Box::new(user_id),
+            score,
+        },
+    )))
+}
+
+/// Reads a game's high scores (`messages.getGameHighScores`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_game_high_scores(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+    user_id: InputUser,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetGameHighScores(Box::new(
+        MessagesGetGameHighScores {
+            peer: Box::new(peer),
+            id,
+            user_id: Box::new(user_id),
+        },
+    )))
+}
+
+/// Sets the bot's commands (`bots.setBotCommands`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn set_bot_commands(invoker: &mut impl Invoker, commands: Vec<BotCommand>) -> Result<Object> {
+    invoker.invoke(Method::BotsSetBotCommands(Box::new(BotsSetBotCommands {
+        scope: Box::new(default_command_scope()),
+        lang_code: String::new(),
+        commands,
+    })))
+}
+
+/// Lists the bot's commands (`bots.getBotCommands`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_bot_commands(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::BotsGetBotCommands(Box::new(BotsGetBotCommands {
+        scope: Box::new(default_command_scope()),
+        lang_code: String::new(),
+    })))
+}
+
+/// Resets the bot's commands (`bots.resetBotCommands`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn reset_bot_commands(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::BotsResetBotCommands(Box::new(
+        BotsResetBotCommands {
+            scope: Box::new(default_command_scope()),
+            lang_code: String::new(),
+        },
+    )))
+}
+
+/// Sets a bot's menu button (`bots.setBotMenuButton`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn set_bot_menu_button(
+    invoker: &mut impl Invoker,
+    user_id: InputUser,
+    button: BotMenuButton,
+) -> Result<Object> {
+    invoker.invoke(Method::BotsSetBotMenuButton(Box::new(
+        BotsSetBotMenuButton {
+            user_id: Box::new(user_id),
+            button: Box::new(button),
+        },
+    )))
+}
+
+/// Reads a bot's menu button (`bots.getBotMenuButton`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_bot_menu_button(invoker: &mut impl Invoker, user_id: InputUser) -> Result<Object> {
+    invoker.invoke(Method::BotsGetBotMenuButton(Box::new(
+        BotsGetBotMenuButton {
+            user_id: Box::new(user_id),
+        },
+    )))
+}
+
+/// Reads a peer's star balance (`payments.getStarsStatus`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stars_status(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarsStatus(Box::new(
+        PaymentsGetStarsStatus {
+            flags: 0,
+            ton: false,
+            peer: Box::new(peer),
+        },
+    )))
+}
+
+/// Reads a peer's star transactions (`payments.getStarsTransactions`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stars_transactions(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarsTransactions(Box::new(
+        PaymentsGetStarsTransactions {
+            flags: 0,
+            inbound: false,
+            outbound: false,
+            ascending: false,
+            ton: false,
+            subscription_id: None,
+            peer: Box::new(peer),
+            offset: String::new(),
+            limit,
+        },
+    )))
+}
+
+/// Reads a peer's star revenue stats (`payments.getStarsRevenueStats`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stars_revenue_stats(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarsRevenueStats(Box::new(
+        PaymentsGetStarsRevenueStats {
+            flags: 0,
+            dark: false,
+            ton: false,
+            peer: Box::new(peer),
+        },
+    )))
+}
+
+/// Reads a star revenue withdrawal URL (`payments.getStarsRevenueWithdrawalUrl`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stars_revenue_withdrawal_url(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    amount: Option<i64>,
+    password: InputCheckPasswordSRP,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarsRevenueWithdrawalUrl(Box::new(
+        PaymentsGetStarsRevenueWithdrawalUrl {
+            flags: 0,
+            ton: false,
+            peer: Box::new(peer),
+            amount,
+            password: Box::new(password),
+        },
+    )))
+}
+
+/// Increments a peer's story views (`stories.incrementStoryViews`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn increment_story_views(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    ids: Vec<i32>,
+) -> Result<Object> {
+    invoker.invoke(Method::StoriesIncrementStoryViews(Box::new(
+        StoriesIncrementStoryViews {
+            peer: Box::new(peer),
+            id: ids,
+        },
+    )))
+}
+
+/// Reads a peer's story views (`stories.getStoriesViews`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stories_views(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    ids: Vec<i32>,
+) -> Result<Object> {
+    invoker.invoke(Method::StoriesGetStoriesViews(Box::new(
+        StoriesGetStoriesViews {
+            peer: Box::new(peer),
+            id: ids,
+        },
+    )))
+}
+
+/// Invokes an arbitrary canonical-layer method (`tl.invoke`).
+///
+/// This is the escape hatch for methods without a dedicated operation; the
+/// caller supplies the decoded [`Method`].
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn invoke_any(invoker: &mut impl Invoker, method: Method) -> Result<Object> {
+    invoker.invoke(method)
+}
+
+/// Reads a channel's boost status (`premium.getBoostsStatus`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_boosts_status(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::PremiumGetBoostsStatus(Box::new(
+        PremiumGetBoostsStatus {
+            peer: Box::new(peer),
+        },
+    )))
+}
+
+/// Lists a channel's boosts (`premium.getBoostsList`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_boosts_list(invoker: &mut impl Invoker, peer: InputPeer, limit: i32) -> Result<Object> {
+    invoker.invoke(Method::PremiumGetBoostsList(Box::new(
+        PremiumGetBoostsList {
+            flags: 0,
+            gifts: false,
+            peer: Box::new(peer),
+            offset: String::new(),
+            limit,
+        },
+    )))
+}
+
+/// Lists the account's own boosts (`premium.getMyBoosts`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_my_boosts(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::PremiumGetMyBoosts(Box::new(PremiumGetMyBoosts)))
+}
+
+/// Applies boosts to a channel (`premium.applyBoost`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn apply_boost(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    slots: Option<Vec<i32>>,
+) -> Result<Object> {
+    invoker.invoke(Method::PremiumApplyBoost(Box::new(PremiumApplyBoost {
+        flags: 0,
+        slots,
+        peer: Box::new(peer),
+    })))
+}
+
+/// Reads a user's boosts for a channel (`premium.getUserBoosts`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_user_boosts(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    user_id: InputUser,
+) -> Result<Object> {
+    invoker.invoke(Method::PremiumGetUserBoosts(Box::new(
+        PremiumGetUserBoosts {
+            peer: Box::new(peer),
+            user_id: Box::new(user_id),
+        },
+    )))
+}
+
+/// Returns the default bot command scope.
+fn default_command_scope() -> BotCommandScope {
+    BotCommandScope::BotCommandScopeDefault
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1914,6 +2392,136 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "messages.sendEncryptedService",
             description: "Send a secret-chat service message",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendVote",
+            description: "Vote in a poll",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getPollResults",
+            description: "Read poll results",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.transcribeAudio",
+            description: "Transcribe a voice message",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getUnreadReactions",
+            description: "List unread reactions",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.readReactions",
+            description: "Mark reactions read",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getMessageReactionsList",
+            description: "List a message's reactions",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.sendPaidReaction",
+            description: "Send a paid reaction",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.setGameScore",
+            description: "Set a game score",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getGameHighScores",
+            description: "Read game high scores",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "bots.setBotCommands",
+            description: "Set the bot commands",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "bots.getBotCommands",
+            description: "Read the bot commands",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "bots.resetBotCommands",
+            description: "Reset the bot commands",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "bots.setBotMenuButton",
+            description: "Set the bot menu button",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "bots.getBotMenuButton",
+            description: "Read the bot menu button",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getStarsStatus",
+            description: "Read a peer's star balance",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getStarsTransactions",
+            description: "Read star transactions",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getStarsRevenueStats",
+            description: "Read star revenue stats",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getStarsRevenueWithdrawalUrl",
+            description: "Read a star revenue withdrawal URL",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "stories.incrementStoryViews",
+            description: "Increment story views",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "stories.getStoriesViews",
+            description: "Read story views",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "premium.getBoostsStatus",
+            description: "Read a channel's boost status",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "premium.getBoostsList",
+            description: "List a channel's boosts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "premium.getMyBoosts",
+            description: "List the account's boosts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "premium.applyBoost",
+            description: "Boost a channel",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "premium.getUserBoosts",
+            description: "Read a user's boosts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "tl.invoke",
+            description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
         },
     ]

@@ -139,6 +139,18 @@
 - [x] 17.4 Implement gift mutations: `saveStarGift`, `convertStarGift`, `upgradeStarGift`, `transferStarGift`, `displayStarGift`, `deleteStarGift`; verify each builds the expected `Method` (craft and on-chain offers deferred)
 - [x] 17.5 Add gifts as CLI commands and MCP tools; verify `gifts`/`saved-gifts` build the expected `Method`
 
+## 18. API coverage expansion (M17)
+
+- [x] Add the generic `tl.invoke` escape hatch — any canonical method via its `{"@type","body"}` JSON — as an op, CLI command and MCP tool
+- [x] Polls: `messages.sendVote`/`getPollResults`; reactions: `getUnreadReactions`/`readReactions`/`getMessageReactionsList`/`sendPaidReaction`
+- [x] Voice: `messages.transcribeAudio` (transcription); voice/media sends via the media helpers
+- [x] Games: `messages.setGameScore`/`getGameHighScores`
+- [x] Bots: `bots.setBotCommands`/`getBotCommands`/`resetBotCommands` and `setBotMenuButton`/`getBotMenuButton`
+- [x] Stars/revenue: `payments.getStarsStatus`/`getStarsTransactions`/`getStarsRevenueStats`/`getStarsRevenueWithdrawalUrl`
+- [x] Story views: `stories.incrementStoryViews`/`getStoriesViews`
+- [x] Boosts: `premium.getBoostsStatus`/`getBoostsList`/`getMyBoosts`/`applyBoost`/`getUserBoosts`
+- [ ] Continue covering the remaining method families (payment forms, premium subscriptions, business setters, admin-log pagination, ...) — the generic `tl.invoke` reaches every method meanwhile
+
 ## Workflow follow-up
 
 - Sync the delta specs into `openspec/specs/` (new `agent-cli`, `agent-mcp`; updated `secret-chats`) and archive the change after review.
