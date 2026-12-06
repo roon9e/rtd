@@ -52,7 +52,14 @@ impl Client {
             self.attempted = true;
             let config = Config::from_env();
             let credentials = Credentials::from_env();
-            match Runtime::connect(credentials, config.session_path, DEFAULT_DC) {
+            let proxy = match rtd_agent::proxy::from_env() {
+                Ok(proxy) => proxy,
+                Err(error) => {
+                    eprintln!("rtd-tgmcp: bad proxy configuration: {error}");
+                    None
+                }
+            };
+            match Runtime::connect_with(credentials, config.session_path, DEFAULT_DC, proxy) {
                 Ok(runtime) => {
                     self.handle = Some(runtime.handle());
                     self._runtime = Some(runtime);

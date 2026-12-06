@@ -158,26 +158,39 @@ impl Runtime {
         session_path: impl Into<PathBuf>,
         home_dc: i32,
     ) -> Result<Self> {
+        Self::connect_with(credentials, session_path, home_dc, None)
+    }
+
+    /// Connects an [`Account`] through an optional proxy and spawns the runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns the connection error.
+    pub fn connect_with(
+        credentials: Credentials,
+        session_path: impl Into<PathBuf>,
+        home_dc: i32,
+        proxy: Option<crate::proxy::Proxy>,
+    ) -> Result<Self> {
         let path = session_path.into();
         let (updates, _) = broadcast::channel(256);
         let (tx, rx) = channel();
         let (ready_tx, ready_rx) = channel();
         let handler = updates.clone();
-        let join =
-            thread::spawn(
-                move || match crate::account::connect_mux(&credentials, path, home_dc) {
-                    Ok(mux) => {
-                        mux.set_update_handler(move |update| {
-                            let _ = handler.send(update);
-                        });
-                        let _ = ready_tx.send(Ok(()));
-                        serve(mux, &rx);
-                    }
-                    Err(error) => {
-                        let _ = ready_tx.send(Err(error));
-                    }
-                },
-            );
+        let join = thread::spawn(move || {
+            match crate::account::connect_mux_with(&credentials, path, home_dc, proxy) {
+                Ok(mux) => {
+                    mux.set_update_handler(move |update| {
+                        let _ = handler.send(update);
+                    });
+                    let _ = ready_tx.send(Ok(()));
+                    serve(mux, &rx);
+                }
+                Err(error) => {
+                    let _ = ready_tx.send(Err(error));
+                }
+            }
+        });
         let refresh_tx = tx.clone();
         thread::spawn(move || {
             loop {

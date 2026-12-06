@@ -126,8 +126,8 @@ pub use tdesktop::{Account as TdesktopAccount, TdesktopError, read as read_tdesk
 pub use thumbnail::{ThumbnailError, expand as expand_thumbnail};
 pub use transport::{
     ConnectionClose, DuplexReader, DuplexStream, DuplexWriter, Framed, ReadTransport, ReadWrite,
-    Reader, SplitConnection, TcpTransport, Transport, WriteTransport, connect_tcp,
-    connect_tcp_split, dial_tcp,
+    Reader, SplitConnection, TcpTransport, Transport, WriteTransport, connect_socket, connect_tcp,
+    connect_tcp_split, dial_tcp, split_socket,
 };
 pub use unpack::{messages, messages_from_updates, update_message};
 pub use updates::{

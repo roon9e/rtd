@@ -18,6 +18,7 @@ pub mod dispatch;
 pub mod mcp;
 pub mod media;
 pub mod ops;
+pub mod proxy;
 pub mod runtime;
 
 /// The crate-wide boxed error type.

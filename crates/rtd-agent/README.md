@@ -21,7 +21,7 @@ cargo build -p rtd-agent
 
 `rtd-tg help` lists everything. Command groups:
 
-- **Auth** — `login sendcode|code|bot`, `me`, `logout`, `sessions [revoke]`, `privacy get`.
+- **Auth** — `login sendcode|code|bot`, `login qr`, `me`, `logout`, `sessions [revoke]`, `privacy get`.
 - **Read** — `resolve`, `dialogs`, `history`, `topics`, `search`, `search-global`, `mentions`.
 - **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
   `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`, `send-scheduled`/
@@ -71,9 +71,14 @@ echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | rtd-tgmcp
 | Variable | Effect | Default |
 |---|---|---|
 | `RTD_AGENT_SESSION` | Session file path | `rtd-agent.session` |
+| `SOCKS5_PROXY` / `RTD_AGENT_PROXY` | Route connections through a SOCKS5 proxy (`host:port`, `socks5://`, or `socks5h://`) | none |
 | `RTD_AGENT_API_ID` / `RTD_AGENT_API_HASH` | Application credentials | public TDesktop app |
 | `TG_API_ID` / `TG_API_HASH` | Fallback credentials | |
 | `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` | Fallback credentials | |
+
+> The bundled public TDesktop `api_id` is frequently rejected with
+> `API_ID_PUBLISHED_FLOOD` on login. Set your own `RTD_AGENT_API_ID`/`RTD_AGENT_API_HASH`
+> (from <https://my.telegram.org>) for real logins.
 
 ## Status
 

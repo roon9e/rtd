@@ -168,6 +168,31 @@
 - [x] 21.2 Implement reads `channels.getFullChannel`, `messages.getFullChat`, `messages.getMessageEditData`, `photos.getUserPhotos`; verify `get_full_channel_builds_the_method`
 - [x] 21.3 Implement multi-dialog and sticker reads `messages.getPeerDialogs`, `messages.getStickerSet`, `messages.getAllStickers`, `messages.searchStickerSets`; verify `get_peer_dialogs_wraps_peers` and `get_sticker_set_carries_the_hash`
 
+## 22. Agent connectivity: proxy, QR, MCP (M21)
+
+- [x] 22.1 Add SOCKS5/`socks5h` egress to the agent (`crates/rtd-agent/src/proxy.rs`; `SOCKS5_PROXY`/`RTD_AGENT_PROXY`), threading an optional proxy through `Account::connect_with`/`connect_mux_with` and `Runtime::connect_with`; add additive `rtd_client::transport::connect_socket`/`split_socket` so the agent can frame a self-dialed stream; verify `proxy::tests`
+- [x] 22.2 Wire QR login: `Account::export_login_token`/`qr_login_status` (import with datacenter-migration follow) and `rtd-tg login qr` (renders the `tg://login?token=` URL as a Unicode QR and polls); verify against the live server through the proxy
+- [x] 22.3 Register `rtd-tgmcp` with OpenCode as a local MCP server (`wsl.exe -d Ubuntu -- bash -lc …`, `protocol: legacy`, proxy + session env); verify `opencode mcp list` shows it connected and its tools are discoverable by the agent
+- [ ] 22.4 Add agent discovery so a caller need not know Telegram method/field names: `tl.methods` (searchable catalog), `tl.describe <type>` (fields + enums), and a types/methods MCP resource; verify a search for a common intent returns usable candidates
+
+## 23. Plan to close the remaining coverage
+
+Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
+
+- [ ] 23.1 **Vector results**: make the runtime/`Invoker` path able to return a bare-`Vector` result (`users.getUsers`, `messages.getStickers`, `contacts.getContactIDs`, …) so typed ops and `tl.call` work for them
+- [ ] 23.2 **2FA management**: `account.getPasswordSettings` and `account.updatePasswordSettings` (enable/change/remove) with client-side SRP new-verifier (`rtd_crypto::srp`); expose `password set/remove`
+- [ ] 23.3 **Session import**: wire `tdata`/Telethon session import from `rtd_client::{tdesktop,storage}` as `login import`
+- [ ] 23.4 **Profile/chat media**: `photos.uploadProfilePhoto`/`updateProfilePhoto`/`deletePhotos` and `channels.editPhoto`/`messages.editChatPhoto` using the uploader
+- [ ] 23.5 **URL upload & streaming**: fetch a URL and upload; streaming download to a path (downloader)
+- [ ] 23.6 **Web apps**: `messages.requestWebView`/`requestSimpleWebView`/`requestAppWebView`/`prolongWebView`
+- [ ] 23.7 **Business setters**: `account.updateBusinessWorkHours`/`updateBusinessGreetingMessage`/`updateBusinessAwayMessage`/`updateBusinessIntro`/`updateBusinessLocation`
+- [ ] 23.8 **Games & bot web apps**: game send, `messages.setInlineBotResults`, web-app authorization forms
+- [ ] 23.9 **Secret chats**: file encryption (per-file key) and sequence numbers; expose all secret-chat ops in the agent layer
+- [ ] 23.10 **Admin/participants pagination**: admin-log and participant filters/paging; invite-link/joiner paging
+- [ ] 23.11 **Digests**: unread-summary aggregation (dialogs + mentions + reactions) and scheduled jobs on the subscription channel
+- [ ] 23.12 **Remaining families**: payment forms, premium subscriptions, and any residual canonical methods not yet typed — confirm each is reachable by `tl.call` and add typed shortcuts for the common ones
+- [ ] 23.13 **Accessibility check**: with 22.4 in place, confirm an agent can complete a common task (resolve → send → read) using only the discovery tools and `tl.call`, without any Telegram-API prior knowledge
+
 ## Workflow follow-up
 
 - Sync the delta specs into `openspec/specs/` (new `agent-cli`, `agent-mcp`; updated `secret-chats`) and archive the change after review.

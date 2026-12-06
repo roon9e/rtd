@@ -15,8 +15,8 @@ use rtd_client::dcs::{Resolver as _, StaticResolver, migrate_target};
 use rtd_client::storage::{FileStorage, Storage};
 use rtd_client::uploader::Uploader;
 use rtd_client::{
-    Client, ClientSession, InitParams, MuxClient, SplitConnection, TcpTransport, connect_tcp,
-    connect_tcp_split,
+    Client, ClientSession, InitParams, MuxClient, SplitConnection, TcpTransport, connect_socket,
+    connect_tcp, connect_tcp_split, split_socket,
 };
 use rtd_crypto::parse_rsa_public_keys;
 use rtd_crypto::rsa::RsaPublicKey;
@@ -24,12 +24,13 @@ use rtd_crypto::{Key, random_bytes};
 use rtd_exchange::ClientConfig;
 use rtd_proto::CodecKind;
 use rtd_tg::{
-    AuthAuthorization, AuthSentCode, CodeSettings, InputFile, InputFileLocation, Method, Object,
-    Updates, UploadFile, UploadGetFile, User,
+    AuthAuthorization, AuthImportLoginToken, AuthLoginToken, AuthSentCode, CodeSettings, InputFile,
+    InputFileLocation, Method, Object, Updates, UploadFile, UploadGetFile, User,
 };
 use rtd_util::{Clock, SystemClock};
 
 use crate::ops::Invoker;
+use crate::proxy::Proxy;
 use crate::{Error, Result};
 
 /// The default authorization datacenter.
@@ -93,6 +94,7 @@ pub struct Account {
     session_path: PathBuf,
     keys: Vec<RsaPublicKey>,
     clock: Arc<dyn Clock + Send + Sync>,
+    proxy: Option<Proxy>,
     home_dc: i32,
     home: Client<TcpTransport>,
     others: BTreeMap<i32, Client<TcpTransport>>,
@@ -110,13 +112,34 @@ impl Account {
         session_path: impl Into<PathBuf>,
         home_dc: i32,
     ) -> Result<Self> {
+        Self::connect_with(credentials, session_path, home_dc, None)
+    }
+
+    /// Opens an account, optionally routing every connection through `proxy`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the keys cannot be parsed, the transport fails, the
+    /// key exchange fails, or the session file is unreadable.
+    pub fn connect_with(
+        credentials: Credentials,
+        session_path: impl Into<PathBuf>,
+        home_dc: i32,
+        proxy: Option<Proxy>,
+    ) -> Result<Self> {
         let session_path = session_path.into();
         let storage: Box<dyn Storage> = Box::new(FileStorage::new(&session_path));
         let keys = parse_rsa_public_keys(PROD_PUBLIC_KEYS)
             .map_err(|error| format!("parse production public keys: {error}"))?;
         let clock: Arc<dyn Clock + Send + Sync> = Arc::new(SystemClock);
         let existing = with_storage_lock(|| storage.load())?;
-        let mut home = open_client(home_dc, &keys, existing.as_ref(), clock.clone())?;
+        let mut home = open_client(
+            home_dc,
+            &keys,
+            existing.as_ref(),
+            clock.clone(),
+            proxy.as_ref(),
+        )?;
         home.initialize(init_params(credentials.api_id))?;
         let account = Self {
             credentials,
@@ -124,6 +147,7 @@ impl Account {
             session_path,
             keys,
             clock,
+            proxy,
             home_dc,
             home,
             others: BTreeMap::new(),
@@ -369,6 +393,66 @@ impl Account {
         Ok(authorization)
     }
 
+    /// Exports a QR login token (`auth.exportLoginToken`).
+    ///
+    /// The returned [`rtd_client::LoginToken`] carries the `tg://login?token=`
+    /// URL to render as a QR code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport or RPC error.
+    pub fn export_login_token(&mut self) -> Result<rtd_client::LoginToken> {
+        let id = self.credentials.api_id;
+        let hash = self.credentials.api_hash.clone();
+        self.home
+            .export_login_token(id, &hash, Vec::new())
+            .map_err(Into::into)
+    }
+
+    /// Polls a scanned QR login token (`auth.importLoginToken`).
+    ///
+    /// Returns the authorization once the token has been scanned and confirmed,
+    /// or `None` while it is still pending. A `loginTokenMigrateTo` answer
+    /// switches the home datacenter and retries on the indicated one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport or RPC error; the RPC `SESSION_PASSWORD_NEEDED` when
+    /// the account has a 2FA password.
+    pub fn qr_login_status(&mut self, token: Vec<u8>) -> Result<Option<AuthAuthorization>> {
+        self.import_login_token(token, 0)
+    }
+
+    /// Imports one login token, following at most a few datacenter migrations.
+    fn import_login_token(
+        &mut self,
+        token: Vec<u8>,
+        depth: u8,
+    ) -> Result<Option<AuthAuthorization>> {
+        if depth > 3 {
+            return Err("too many login-token datacenter migrations".into());
+        }
+        let method = Method::AuthImportLoginToken(Box::new(AuthImportLoginToken { token }));
+        match self.home.invoke(method)? {
+            Object::AuthLoginToken(result) => match *result {
+                AuthLoginToken::LoginTokenSuccess { authorization } => {
+                    self.persist()?;
+                    Ok(Some(*authorization))
+                }
+                AuthLoginToken::LoginToken { .. } => Ok(None),
+                AuthLoginToken::LoginTokenMigrateTo { dc_id, token } => {
+                    self.switch_home(dc_id)?;
+                    self.import_login_token(token, depth + 1)
+                }
+            },
+            other => Err(format!(
+                "auth.importLoginToken returned unexpected constructor {:#010x}",
+                other.type_id()
+            )
+            .into()),
+        }
+    }
+
     /// Invokes one canonical-layer method, following `*_MIGRATE_*` errors.
     ///
     /// # Errors
@@ -500,7 +584,13 @@ impl Account {
     /// Opens a fresh connection to `dc` and imports this session's authorization.
     fn connect_other(&mut self, dc: i32) -> rtd_client::Result<Client<TcpTransport>> {
         let exported = self.home.export_authorization(dc)?;
-        let mut fresh = open_client(dc, &self.keys, None, self.clock.clone())?;
+        let mut fresh = open_client(
+            dc,
+            &self.keys,
+            None,
+            self.clock.clone(),
+            self.proxy.as_ref(),
+        )?;
         fresh.initialize(init_params(self.credentials.api_id))?;
         fresh.import_authorization(exported.id, exported.bytes)?;
         Ok(fresh)
@@ -508,8 +598,14 @@ impl Account {
 
     /// Switches the home datacenter while unauthorized (login-time migration).
     fn switch_home(&mut self, dc: i32) -> Result<()> {
-        let mut fresh = open_client(dc, &self.keys, None, self.clock.clone())
-            .map_err(|error| -> Error { Box::new(error) })?;
+        let mut fresh = open_client(
+            dc,
+            &self.keys,
+            None,
+            self.clock.clone(),
+            self.proxy.as_ref(),
+        )
+        .map_err(|error| -> Error { Box::new(error) })?;
         fresh
             .initialize(init_params(self.credentials.api_id))
             .map_err(|error| -> Error { Box::new(error) })?;
@@ -534,7 +630,22 @@ pub fn connect_mux(
     session_path: impl Into<PathBuf>,
     home_dc: i32,
 ) -> Result<MuxClient> {
-    let account = Account::connect(credentials.clone(), session_path, home_dc)?;
+    connect_mux_with(credentials, session_path, home_dc, None)
+}
+
+/// Connects a multiplexed client over a split transport, optionally through
+/// `proxy`, resuming `session_path`.
+///
+/// # Errors
+///
+/// Returns a connection, exchange or initialization error.
+pub fn connect_mux_with(
+    credentials: &Credentials,
+    session_path: impl Into<PathBuf>,
+    home_dc: i32,
+    proxy: Option<Proxy>,
+) -> Result<MuxClient> {
+    let account = Account::connect_with(credentials.clone(), session_path, home_dc, proxy.clone())?;
     let data = account.session_data();
     drop(account);
     let resolver = StaticResolver::production();
@@ -543,8 +654,15 @@ pub fn connect_mux(
         .and_then(|datacenter| datacenter.endpoints.first())
         .cloned()
         .ok_or_else(|| format!("no known endpoint for datacenter {home_dc}"))?;
-    let split = connect_tcp_split(&endpoint.address, CodecKind::Intermediate)
-        .map_err(|error| -> Error { Box::new(error) })?;
+    let split = match proxy.as_ref() {
+        None => connect_tcp_split(&endpoint.address, CodecKind::Intermediate),
+        Some(proxy) => {
+            let socket = crate::proxy::connect(&endpoint.address, proxy)
+                .map_err(|error| -> Error { Box::new(error) })?;
+            split_socket(socket, CodecKind::Intermediate)
+        }
+    }
+    .map_err(|error| -> Error { Box::new(error) })?;
     let SplitConnection { read, write, close } = split;
     let auth_key = Key::from_array(data.auth_key).with_id();
     let session_id = i64::from_le_bytes(random_bytes(8).try_into().expect("eight bytes"));
@@ -585,6 +703,7 @@ fn open_client(
     keys: &[RsaPublicKey],
     existing: Option<&rtd_client::SessionData>,
     clock: Arc<dyn Clock + Send + Sync>,
+    proxy: Option<&Proxy>,
 ) -> rtd_client::Result<Client<TcpTransport>> {
     let resolver = StaticResolver::production();
     let endpoint = resolver
@@ -594,12 +713,18 @@ fn open_client(
         .ok_or_else(|| {
             rtd_client::Error::Unexpected(format!("no known endpoint for datacenter {dc}"))
         })?;
-    let transport = connect_tcp(
-        &endpoint.address,
-        dc as u16,
-        CodecKind::Intermediate,
-        Some(&[]),
-    )?;
+    let transport = match proxy {
+        None => connect_tcp(
+            &endpoint.address,
+            dc as u16,
+            CodecKind::Intermediate,
+            Some(&[]),
+        )?,
+        Some(proxy) => {
+            let socket = crate::proxy::connect(&endpoint.address, proxy)?;
+            connect_socket(socket, dc as u16, CodecKind::Intermediate, Some(&[]))?
+        }
+    };
     if let Some(data) = existing {
         let auth_key = Key::from_array(data.auth_key).with_id();
         let session_id = i64::from_le_bytes(random_bytes(8).try_into().expect("eight bytes"));

@@ -1729,6 +1729,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1893,6 +1899,7 @@ dependencies = [
 name = "rtd-agent"
 version = "0.1.1"
 dependencies = [
+ "qrcode 0.15.0",
  "rtd-client",
  "rtd-crypto",
  "rtd-exchange",
@@ -2018,7 +2025,7 @@ version = "0.1.1"
 dependencies = [
  "hex",
  "png",
- "qrcode",
+ "qrcode 0.14.1",
  "rtd-bin",
  "rtd-client",
  "rtd-crypto",

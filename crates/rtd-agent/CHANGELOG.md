@@ -23,6 +23,12 @@
 - Universal method access: `tl.call`, the `rtd-tg call` command and an MCP tool invoke any Telegram
   method from named JSON (`{"@type": ...}` for nested values) through the new `rtd-json` bridge,
   with no TL wire details.
+- SOCKS5/`socks5h` egress (`SOCKS5_PROXY`/`RTD_AGENT_PROXY`), threaded through the account and
+  runtime connections.
+- QR login (`rtd-tg login qr`): renders the `tg://login?token=` URL as a terminal QR and polls,
+  following datacenter migrations.
+- `rtd-client::transport::connect_socket`/`split_socket`, additive helpers for framing a
+  self-dialed (for example proxied) TCP stream.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

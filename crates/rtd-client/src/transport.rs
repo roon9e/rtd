@@ -201,6 +201,25 @@ pub fn connect_tcp(
     obfuscation: Option<&[u8]>,
 ) -> Result<TcpTransport> {
     let socket = std::net::TcpStream::connect(address)?;
+    connect_socket(socket, dc, codec, obfuscation)
+}
+
+/// Frames an already-connected TCP `socket`, applying obfuscation when set.
+///
+/// This is the socket-independent core of [`connect_tcp`], for callers that
+/// establish the stream themselves (for example through a SOCKS5 proxy).
+///
+/// # Errors
+///
+/// Returns [`Error::Io`] when the socket cannot be configured,
+/// [`Error::Transport`] when obfuscation fails, and an error when full framing
+/// is combined with obfuscation (it has no tag).
+pub fn connect_socket(
+    socket: std::net::TcpStream,
+    dc: u16,
+    codec: CodecKind,
+    obfuscation: Option<&[u8]>,
+) -> Result<TcpTransport> {
     socket.set_nodelay(true)?;
     let Some(secret) = obfuscation else {
         return Framed::new(Box::new(socket) as Box<dyn ReadWrite>, codec, true);
@@ -235,6 +254,20 @@ pub struct SplitConnection {
 /// [`Error::Transport`] when the header cannot be written.
 pub fn connect_tcp_split(address: &str, codec: CodecKind) -> Result<SplitConnection> {
     let socket = std::net::TcpStream::connect(address)?;
+    split_socket(socket, codec)
+}
+
+/// Splits an already-connected plain TCP `socket` into framed read/write halves.
+///
+/// This is the socket-independent core of [`connect_tcp_split`], for callers that
+/// establish the stream themselves (for example through a SOCKS5 proxy). The
+/// framing header is written once, on the write half.
+///
+/// # Errors
+///
+/// Returns [`Error::Io`] when the socket cannot be configured or cloned, or
+/// [`Error::Transport`] when the header cannot be written.
+pub fn split_socket(socket: std::net::TcpStream, codec: CodecKind) -> Result<SplitConnection> {
     socket.set_nodelay(true)?;
     let read_socket = socket.try_clone()?;
     let close = ConnectionClose(socket.try_clone()?);

@@ -193,7 +193,8 @@ fn run(args: &[String]) -> Result<(), Error> {
 fn connect() -> Result<Account, Error> {
     let config = Config::from_env();
     let credentials = Credentials::from_env();
-    Account::connect(credentials, config.session_path, DEFAULT_DC)
+    let proxy = rtd_agent::proxy::from_env()?;
+    Account::connect_with(credentials, config.session_path, DEFAULT_DC, proxy)
 }
 
 /// Returns an [`InputPeer`] for `target` (self, `@username`, or a `t.me` link).
@@ -213,9 +214,10 @@ fn username_of(target: &str) -> &str {
         .unwrap_or(target)
 }
 
-/// `login sendcode|code|bot`.
+/// `login sendcode|code|bot|qr`.
 fn login(args: &[String]) -> Result<(), Error> {
     match args.first().map(String::as_str) {
+        Some("qr") => login_qr(),
         Some("sendcode") => {
             let phone = require(args, "--phone")?;
             let mut account = connect()?;
@@ -258,8 +260,92 @@ fn login(args: &[String]) -> Result<(), Error> {
             println!("{}", serde_json::json!({ "authorized": true }));
             Ok(())
         }
-        _ => Err("usage: rtd-tg login sendcode --phone P | code --phone P --hash H --code C [--password PW] | bot --token T".into()),
+        _ => Err("usage: rtd-tg login sendcode --phone P | code --phone P --hash H --code C [--password PW] | bot --token T | qr".into()),
     }
+}
+
+/// `login qr` — authorize by scanning a rendered QR code.
+///
+/// Prints a JSON line with the `tg://login?token=` URL on stdout and the QR
+/// itself (Unicode half-blocks) on stderr, then polls until the token is
+/// scanned on a phone (Telegram → Settings → Devices → Link Desktop Device).
+fn login_qr() -> Result<(), Error> {
+    let mut account = connect()?;
+    loop {
+        let token = account.export_login_token()?;
+        println!(
+            "{}",
+            serde_json::json!({ "url": token.url, "expires": token.expires })
+        );
+        eprintln!("{}", render_qr(&token.url)?);
+        let deadline = i64::from(token.expires);
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            match account.qr_login_status(token.token.clone()) {
+                Ok(Some(_)) => {
+                    println!("{}", serde_json::json!({ "authorized": true }));
+                    return Ok(());
+                }
+                Ok(None) => {}
+                Err(error) if is_password_needed(&error) => {
+                    return Err(
+                        "2FA password required after scanning; run `rtd-tg login code` with --password"
+                            .into(),
+                    );
+                }
+                Err(error) => return Err(error),
+            }
+            if now_unix() >= deadline {
+                break;
+            }
+        }
+    }
+}
+
+/// Returns the current Unix time in seconds.
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Renders `text` as a QR code using Unicode half-blocks (two module rows per
+/// line), with a two-module quiet zone.
+fn render_qr(text: &str) -> Result<String, Error> {
+    let code = qrcode::QrCode::new(text.as_bytes())
+        .map_err(|error| -> Error { format!("qr encode failed: {error:?}").into() })?;
+    let width = code.width();
+    let colors = code.to_colors();
+    let dark = |x: usize, y: usize| -> bool {
+        x < width && y < width && colors[y * width + x] == qrcode::Color::Dark
+    };
+    let border = 2usize;
+    let span = width + border * 2;
+    let mut out = String::new();
+    let mut row = 0;
+    while row < span {
+        for col in 0..span {
+            let module = |x: isize, y: isize| -> bool {
+                if x < 0 || y < 0 {
+                    return false;
+                }
+                dark(x as usize, y as usize)
+            };
+            let x = col as isize - border as isize;
+            let top = module(x, row as isize - border as isize);
+            let bottom = module(x, (row + 1) as isize - border as isize);
+            out.push(match (top, bottom) {
+                (true, true) => '█',
+                (true, false) => '▀',
+                (false, true) => '▄',
+                (false, false) => ' ',
+            });
+        }
+        out.push('\n');
+        row += 2;
+    }
+    Ok(out)
 }
 
 /// `me`.
@@ -2090,6 +2176,7 @@ fn print_help() {
     println!("  login sendcode --phone P        Send a login code");
     println!("  login code --phone P --hash H --code C [--password PW]");
     println!("  login bot --token T             Authorize a bot");
+    println!("  login qr                        Authorize by scanning a QR code");
     println!("  me / logout                     Show self / log out");
     println!("  sessions [revoke --hash H]      List or terminate authorizations");
     println!("  privacy get --key K             Read a privacy setting");
