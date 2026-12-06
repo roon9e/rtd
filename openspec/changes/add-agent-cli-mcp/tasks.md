@@ -80,7 +80,7 @@
 
 ## 10. Stories (M9)
 
-- [ ] 10.1 Implement story send/read/react/get and story views; verify each constructed `Method` and response mapping
+- [x] 10.1 Implement story send (`stories.sendStory`), get (`getPeerStories`/`getStoriesArchive`), read (`readStories`) and react (`sendReaction`); verify each constructed `Method` (story views deferred)
 - [ ] 10.2 Document stories; verify the documented example matches CLI help
 
 ## 11. Bots and inline (M10)

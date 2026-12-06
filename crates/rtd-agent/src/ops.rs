@@ -31,6 +31,10 @@ use rtd_tg::{
     InputFolderPeer, InputUser, MessagesCreateChat, MessagesDeleteHistory,
     MessagesMarkDialogUnread,
 };
+use rtd_tg::{
+    StoriesGetPeerStories, StoriesGetStoriesArchive, StoriesReadStories, StoriesSendReaction,
+    StoriesSendStory,
+};
 
 /// Options for a text send.
 #[derive(Debug, Clone, Default)]
@@ -842,6 +846,105 @@ pub fn pin_topic(
     )))
 }
 
+/// Posts a story (`stories.sendStory`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_story(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    media: InputMedia,
+    caption: &str,
+    period: Option<i32>,
+    privacy_rules: Vec<InputPrivacyRule>,
+) -> Result<Object> {
+    invoker.invoke(Method::StoriesSendStory(Box::new(StoriesSendStory {
+        flags: 0,
+        pinned: false,
+        noforwards: false,
+        fwd_modified: false,
+        peer: Box::new(peer),
+        media: Box::new(media),
+        media_areas: None,
+        caption: Some(caption.to_owned()),
+        entities: None,
+        privacy_rules,
+        random_id: random_id(),
+        period,
+        fwd_from_id: None,
+        fwd_from_story: None,
+        albums: None,
+        music: None,
+    })))
+}
+
+/// Lists a peer's stories (`stories.getPeerStories`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_peer_stories(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::StoriesGetPeerStories(Box::new(
+        StoriesGetPeerStories {
+            peer: Box::new(peer),
+        },
+    )))
+}
+
+/// Lists a peer's archived stories (`stories.getStoriesArchive`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stories_archive(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::StoriesGetStoriesArchive(Box::new(
+        StoriesGetStoriesArchive {
+            peer: Box::new(peer),
+            offset_id: 0,
+            limit,
+        },
+    )))
+}
+
+/// Marks stories read (`stories.readStories`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn read_stories(invoker: &mut impl Invoker, peer: InputPeer, max_id: i32) -> Result<Object> {
+    invoker.invoke(Method::StoriesReadStories(Box::new(StoriesReadStories {
+        peer: Box::new(peer),
+        max_id,
+    })))
+}
+
+/// Reacts to a story (`stories.sendReaction`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn react_story(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    story_id: i32,
+    emoticon: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::StoriesSendReaction(Box::new(StoriesSendReaction {
+        flags: 0,
+        add_to_recent: false,
+        peer: Box::new(peer),
+        story_id,
+        reaction: Box::new(Reaction::ReactionEmoji {
+            emoticon: emoticon.to_owned(),
+        }),
+    })))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1150,6 +1253,31 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "messages.updatePinnedForumTopic",
             description: "Pin or unpin a forum topic",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "stories.sendStory",
+            description: "Post a story",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "stories.getPeerStories",
+            description: "List a peer's stories",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "stories.getStoriesArchive",
+            description: "List a peer's archived stories",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "stories.readStories",
+            description: "Mark stories read",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "stories.sendReaction",
+            description: "React to a story",
             kind: OpKind::Write,
         },
     ]

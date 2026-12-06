@@ -10,8 +10,8 @@ use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
-    AuthSentCode, DocumentAttribute, InputChannel, InputPeer, InputPrivacyKey, InputReplyTo,
-    InputUser, SendMessageAction,
+    AuthSentCode, DocumentAttribute, InputChannel, InputPeer, InputPrivacyKey, InputPrivacyRule,
+    InputReplyTo, InputUser, SendMessageAction,
 };
 
 fn main() -> ExitCode {
@@ -94,6 +94,11 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("reopen-topic") => set_topic_closed(&args[1..], false),
         Some("pin-topic") => pin_topic(&args[1..], true),
         Some("unpin-topic") => pin_topic(&args[1..], false),
+        Some("stories") => stories(&args[1..]),
+        Some("archive-stories") => archive_stories(&args[1..]),
+        Some("read-stories") => read_stories(&args[1..]),
+        Some("react-story") => react_story(&args[1..]),
+        Some("send-story") => send_story(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -831,6 +836,78 @@ fn pin_topic(args: &[String], pinned: bool) -> Result<(), Error> {
     Ok(())
 }
 
+/// `stories [peer]`.
+fn stories(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_peer_stories(&mut account, peer)?);
+    Ok(())
+}
+
+/// `archive-stories [peer] [--limit N]`.
+fn archive_stories(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_stories_archive(&mut account, peer, limit)?);
+    Ok(())
+}
+
+/// `read-stories [peer] [--max-id N]`.
+fn read_stories(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let max_id = flag(args, "--max-id")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::read_stories(&mut account, peer, max_id)?);
+    Ok(())
+}
+
+/// `react-story <peer> <story-id> <emoji>`.
+fn react_story(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg react-story <peer> <id> <emoji>")?;
+    let story_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg react-story <peer> <id> <emoji>")?
+        .parse::<i32>()?;
+    let emoticon = positional_at(args, 2).ok_or("usage: rtd-tg react-story <peer> <id> <emoji>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::react_story(&mut account, peer, story_id, emoticon)?);
+    Ok(())
+}
+
+/// `send-story <path> [--caption C] [--period SECONDS]`.
+fn send_story(args: &[String]) -> Result<(), Error> {
+    let path = first_positional(args).ok_or("usage: rtd-tg send-story <path>")?;
+    let caption = flag(args, "--caption").unwrap_or("");
+    let period = flag(args, "--period").and_then(|value| value.parse::<i32>().ok());
+    let mut account = connect()?;
+    let data = std::fs::read(path)?;
+    let name = std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("story");
+    let file = account.upload_file(name, &data)?;
+    let attributes = vec![DocumentAttribute::DocumentAttributeFilename {
+        file_name: name.to_owned(),
+    }];
+    let media = rtd_client::message::document_media(file, mime_of(name), attributes);
+    let privacy = vec![InputPrivacyRule::InputPrivacyValueAllowAll];
+    print_object(&ops::send_story(
+        &mut account,
+        InputPeer::InputPeerSelf,
+        media,
+        caption,
+        period,
+        privacy,
+    )?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -966,6 +1043,13 @@ fn print_help() {
     println!("  rename-topic <peer> <id> <title>");
     println!("  close-topic|reopen-topic <peer> <id>");
     println!("  pin-topic|unpin-topic <peer> <id>");
+    println!();
+    println!("Stories:");
+    println!("  stories [peer]                  List a peer's stories");
+    println!("  archive-stories [peer] [--limit N]");
+    println!("  read-stories [peer] [--max-id N]");
+    println!("  react-story <peer> <id> <emoji>");
+    println!("  send-story <path> [--caption C] [--period SECONDS]");
     println!();
     println!("  config / version / help");
 }
