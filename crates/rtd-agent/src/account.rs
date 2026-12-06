@@ -18,7 +18,7 @@ use rtd_crypto::rsa::RsaPublicKey;
 use rtd_crypto::{Key, random_bytes};
 use rtd_exchange::ClientConfig;
 use rtd_proto::CodecKind;
-use rtd_tg::{AuthAuthorization, AuthSentCode, CodeSettings, Method, Object, User};
+use rtd_tg::{AuthAuthorization, AuthSentCode, CodeSettings, Method, Object, Updates, User};
 use rtd_util::{Clock, SystemClock};
 
 use crate::ops::Invoker;
@@ -162,6 +162,36 @@ impl Account {
     /// Returns a transport or RPC error.
     pub fn self_user(&mut self) -> Result<User> {
         self.raw_call(Client::self_user).map_err(Into::into)
+    }
+
+    /// Registers a handler for unsolicited updates on the home connection.
+    pub fn set_update_handler(&mut self, handler: impl FnMut(Updates) + Send + 'static) {
+        self.home.set_update_handler(handler);
+    }
+
+    /// Reads one inbound frame without a pending call.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto or decode error.
+    pub fn poll(&mut self) -> rtd_client::Result<Option<Updates>> {
+        self.home.poll()
+    }
+
+    /// Requests future salts and advances the active salt, so a long-lived
+    /// session survives salt rotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    pub fn refresh_salts(&mut self) -> rtd_client::Result<()> {
+        self.home.request_future_salts(4)?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_secs() as i64)
+            .unwrap_or(0);
+        self.home.advance_salts(now);
+        Ok(())
     }
 
     /// Sends a login code, following a phone migration to the account's DC.

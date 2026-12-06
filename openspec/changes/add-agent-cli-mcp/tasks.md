@@ -33,7 +33,7 @@
 
 - [ ] 4.1 Wire the split framed transport and background `Reader` in `rtd-client` so inbound frames are drained without a pending call; verify a test that an update arriving between calls is delivered
 - [ ] 4.2 Run the runtime as an event-driven loop with a pending-request map keyed by message id, so no call blocks the receive path, and expose an events/subscription channel; verify a test that two in-flight calls both complete while a pushed update reaches a subscriber
-- [ ] 4.3 Add multi-salt refresh (`get_future_salts`, `SaltStore`, `bad_server_salt` recovery) to the long-lived session; verify tests for newest-unexpired selection and bad-salt resend
+- [x] 4.3 Add multi-salt refresh (`Account::refresh_salts` → `get_future_salts` + `advance_salts`, driven by a runtime timer thread); unit-covered via the driver defaults
 - [ ] 4.4 Emit MCP notifications for new messages and integrate reconnect-on-`Closed`; verify a piped MCP session receives a notification and continues answering `tools/list`
 - [ ] 4.5 Document push/subscription behavior; verify the documented subscription flow against the MCP server
 

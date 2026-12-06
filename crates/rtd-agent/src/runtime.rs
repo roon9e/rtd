@@ -1,20 +1,26 @@
 //! The command runtime that owns the synchronous client.
 //!
 //! A dedicated thread owns the connection and serves operations over a channel,
-//! so the MCP runtime is never blocked by the synchronous client. For now the
-//! thread processes one command at a time; the push milestone upgrades it to an
-//! event loop that multiplexes inbound frames and commands so no call blocks the
-//! receive path.
+//! so the MCP runtime is never blocked by the synchronous client. Unsolicited
+//! updates seen while a call is in flight are forwarded to a broadcast channel
+//! ([`Handle::subscribe`]); a timer thread refreshes the session salts. True
+//! idle-time push (reading frames with no call pending) is the remaining part of
+//! this milestone and needs the client transport split.
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
-use rtd_tg::{Method, Object};
+use rtd_tg::{Method, Object, Updates};
+use tokio::sync::broadcast;
 
 use crate::account::{Account, Credentials};
 use crate::ops::Invoker;
 use crate::{Error, Result};
+
+/// How often the runtime refreshes the session salts.
+const REFRESH_INTERVAL: Duration = Duration::from_secs(900);
 
 /// A connection driver the runtime owns on its thread.
 ///
@@ -27,11 +33,37 @@ pub trait Driver: Send + 'static {
     ///
     /// Returns a transport, crypto, decode or RPC error.
     fn invoke(&mut self, method: Method) -> rtd_client::Result<Object>;
+
+    /// Reads one inbound frame without a pending call.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto or decode error.
+    fn poll(&mut self) -> rtd_client::Result<Option<Updates>> {
+        Ok(None)
+    }
+
+    /// Refreshes the session salts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    fn refresh_salts(&mut self) -> rtd_client::Result<()> {
+        Ok(())
+    }
 }
 
 impl Driver for Account {
     fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
         Account::invoke(self, method)
+    }
+
+    fn poll(&mut self) -> rtd_client::Result<Option<Updates>> {
+        Account::poll(self)
+    }
+
+    fn refresh_salts(&mut self) -> rtd_client::Result<()> {
+        Account::refresh_salts(self)
     }
 }
 
@@ -39,6 +71,10 @@ impl Driver for Account {
 enum Command {
     /// Invoke a method and reply on the given channel.
     Invoke(Method, Sender<rtd_client::Result<Object>>),
+    /// Read one frame without a pending call.
+    Poll(Sender<rtd_client::Result<Option<Updates>>>),
+    /// Refresh the session salts.
+    Refresh,
     /// Stop the runtime thread.
     Stop,
 }
@@ -47,6 +83,28 @@ enum Command {
 #[derive(Clone)]
 pub struct Handle {
     tx: Sender<Command>,
+    updates: broadcast::Sender<Updates>,
+}
+
+impl Handle {
+    /// Subscribes to unsolicited updates delivered to the runtime.
+    #[must_use]
+    pub fn subscribe(&self) -> broadcast::Receiver<Updates> {
+        self.updates.subscribe()
+    }
+
+    /// Reads one inbound frame without a pending call.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto or decode error.
+    pub fn poll(&mut self) -> rtd_client::Result<Option<Updates>> {
+        let (reply_tx, reply_rx) = channel();
+        self.tx
+            .send(Command::Poll(reply_tx))
+            .map_err(|_| rtd_client::Error::Closed)?;
+        reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
+    }
 }
 
 impl Invoker for Handle {
@@ -62,16 +120,19 @@ impl Invoker for Handle {
 /// The runtime actor owning one connection on a dedicated thread.
 pub struct Runtime {
     tx: Sender<Command>,
+    updates: broadcast::Sender<Updates>,
     join: Option<JoinHandle<()>>,
 }
 
 impl Runtime {
     /// Spawns the runtime over an already-built driver.
     pub fn spawn(driver: impl Driver) -> Self {
+        let (updates, _) = broadcast::channel(256);
         let (tx, rx) = channel();
         let join = thread::spawn(move || serve(driver, &rx));
         Self {
             tx,
+            updates,
             join: Some(join),
         }
     }
@@ -79,7 +140,8 @@ impl Runtime {
     /// Connects an [`Account`] and spawns the runtime over it.
     ///
     /// The connection is established on the runtime thread, so a connection
-    /// failure is reported here rather than on the first call.
+    /// failure is reported here rather than on the first call. A detached timer
+    /// thread refreshes the session salts for the runtime's lifetime.
     ///
     /// # Errors
     ///
@@ -90,10 +152,15 @@ impl Runtime {
         home_dc: i32,
     ) -> Result<Self> {
         let path = session_path.into();
+        let (updates, _) = broadcast::channel(256);
         let (tx, rx) = channel();
         let (ready_tx, ready_rx) = channel();
+        let handler = updates.clone();
         let join = thread::spawn(move || match Account::connect(credentials, path, home_dc) {
-            Ok(account) => {
+            Ok(mut account) => {
+                account.set_update_handler(move |update| {
+                    let _ = handler.send(update);
+                });
                 let _ = ready_tx.send(Ok(()));
                 serve(account, &rx);
             }
@@ -101,9 +168,19 @@ impl Runtime {
                 let _ = ready_tx.send(Err(error));
             }
         });
+        let refresh_tx = tx.clone();
+        thread::spawn(move || {
+            loop {
+                thread::sleep(REFRESH_INTERVAL);
+                if refresh_tx.send(Command::Refresh).is_err() {
+                    break;
+                }
+            }
+        });
         match ready_rx.recv() {
             Ok(Ok(())) => Ok(Self {
                 tx,
+                updates,
                 join: Some(join),
             }),
             Ok(Err(error)) => {
@@ -120,6 +197,7 @@ impl Runtime {
     pub fn handle(&self) -> Handle {
         Handle {
             tx: self.tx.clone(),
+            updates: self.updates.clone(),
         }
     }
 }
@@ -139,6 +217,12 @@ fn serve(mut driver: impl Driver, rx: &Receiver<Command>) {
         match command {
             Command::Invoke(method, reply) => {
                 let _ = reply.send(driver.invoke(method));
+            }
+            Command::Poll(reply) => {
+                let _ = reply.send(driver.poll());
+            }
+            Command::Refresh => {
+                let _ = driver.refresh_salts();
             }
             Command::Stop => break,
         }
@@ -176,5 +260,12 @@ mod tests {
             let _ = handle.invoke(Method::HelpGetConfig(Box::new(HelpGetConfig)));
         }
         thread.join().expect("worker");
+    }
+
+    #[test]
+    fn handle_polls_without_a_pending_call() {
+        let runtime = Runtime::spawn(Ack);
+        let mut handle = runtime.handle();
+        assert!(handle.poll().expect("poll").is_none());
     }
 }
