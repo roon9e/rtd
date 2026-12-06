@@ -41,6 +41,10 @@ use rtd_tg::{
     PhoneJoinGroupCall, PhoneLeaveGroupCall,
 };
 use rtd_tg::{
+    InputSavedStarGift, PaymentsConvertStarGift, PaymentsDeleteStarGift, PaymentsDisplayStarGift,
+    PaymentsSaveStarGift, PaymentsTransferStarGift, PaymentsUpgradeStarGift,
+};
+use rtd_tg::{
     MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
 };
 use rtd_tg::{
@@ -1254,6 +1258,113 @@ pub fn get_star_gift_collections(
     )))
 }
 
+/// Saves or unsaves a gift (`payments.saveStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn save_star_gift(
+    invoker: &mut impl Invoker,
+    stargift: InputSavedStarGift,
+    unsave: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsSaveStarGift(Box::new(
+        PaymentsSaveStarGift {
+            flags: 0,
+            unsave,
+            stargift: Box::new(stargift),
+        },
+    )))
+}
+
+/// Converts a gift to stars (`payments.convertStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn convert_star_gift(
+    invoker: &mut impl Invoker,
+    stargift: InputSavedStarGift,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsConvertStarGift(Box::new(
+        PaymentsConvertStarGift {
+            stargift: Box::new(stargift),
+        },
+    )))
+}
+
+/// Upgrades a gift to a unique (NFT) gift (`payments.upgradeStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn upgrade_star_gift(
+    invoker: &mut impl Invoker,
+    stargift: InputSavedStarGift,
+    keep_original_details: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsUpgradeStarGift(Box::new(
+        PaymentsUpgradeStarGift {
+            flags: 0,
+            keep_original_details,
+            stargift: Box::new(stargift),
+        },
+    )))
+}
+
+/// Transfers a gift to a peer (`payments.transferStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn transfer_star_gift(
+    invoker: &mut impl Invoker,
+    stargift: InputSavedStarGift,
+    to_id: InputPeer,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsTransferStarGift(Box::new(
+        PaymentsTransferStarGift {
+            stargift: Box::new(stargift),
+            to_id: Box::new(to_id),
+        },
+    )))
+}
+
+/// Displays or hides a unique gift on the profile (`payments.displayStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn display_star_gift(
+    invoker: &mut impl Invoker,
+    slug: &str,
+    peer: Option<InputPeer>,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsDisplayStarGift(Box::new(
+        PaymentsDisplayStarGift {
+            flags: 0,
+            peer: peer.map(Box::new),
+            slug: slug.to_owned(),
+        },
+    )))
+}
+
+/// Deletes a collected gift (`payments.deleteStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_star_gift(
+    invoker: &mut impl Invoker,
+    stargift: InputSavedStarGift,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsDeleteStarGift(Box::new(
+        PaymentsDeleteStarGift {
+            stargift: Box::new(stargift),
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1668,6 +1779,36 @@ pub fn registry() -> &'static [OpSpec] {
             name: "payments.getStarGiftCollections",
             description: "List a peer's gift collections",
             kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.saveStarGift",
+            description: "Save or unsave a gift",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "payments.convertStarGift",
+            description: "Convert a gift to stars",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "payments.upgradeStarGift",
+            description: "Upgrade a gift to unique",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "payments.transferStarGift",
+            description: "Transfer a gift to a peer",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "payments.displayStarGift",
+            description: "Display a unique gift",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "payments.deleteStarGift",
+            description: "Delete a collected gift",
+            kind: OpKind::Destructive,
         },
     ]
 }

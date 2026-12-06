@@ -7,7 +7,8 @@
 use serde_json::Value;
 
 use rtd_tg::{
-    InputChannel, InputGroupCall, InputPeer, InputPhoneCall, InputUser, PhoneCallDiscardReason,
+    InputChannel, InputGroupCall, InputPeer, InputPhoneCall, InputSavedStarGift, InputUser,
+    PhoneCallDiscardReason,
 };
 
 use crate::ops::{self, Invoker};
@@ -459,6 +460,40 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 i64_arg(args, "hash", 0),
             ))
         }
+        "payments.saveStarGift" => {
+            let gift = saved_gift(args)?;
+            call0(ops::save_star_gift(invoker, gift, bool_arg(args, "unsave")))
+        }
+        "payments.convertStarGift" => {
+            let gift = saved_gift(args)?;
+            call0(ops::convert_star_gift(invoker, gift))
+        }
+        "payments.upgradeStarGift" => {
+            let gift = saved_gift(args)?;
+            call0(ops::upgrade_star_gift(
+                invoker,
+                gift,
+                bool_arg(args, "keep_original"),
+            ))
+        }
+        "payments.transferStarGift" => {
+            let gift = saved_gift(args)?;
+            let to = peer(args, "to", invoker)?;
+            call0(ops::transfer_star_gift(invoker, gift, to))
+        }
+        "payments.displayStarGift" => {
+            let slug = str_arg(args, "slug")?;
+            let target = if args.get("peer").is_some() {
+                Some(peer(args, "peer", invoker)?)
+            } else {
+                None
+            };
+            call0(ops::display_star_gift(invoker, &slug, target))
+        }
+        "payments.deleteStarGift" => {
+            let gift = saved_gift(args)?;
+            call0(ops::delete_star_gift(invoker, gift))
+        }
         other => Err(format!("tool {other:?} is not dispatched")),
     }
 }
@@ -466,6 +501,17 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
 /// Maps an operation result to the dispatch error type.
 fn call0(result: rtd_client::Result<rtd_tg::Object>) -> Result<rtd_tg::Object, String> {
     result.map_err(|error| error.to_string())
+}
+
+/// Builds a saved-gift reference from `slug` or `msg_id`.
+fn saved_gift(args: &Value) -> Result<InputSavedStarGift, String> {
+    if let Some(slug) = opt_str(args, "slug") {
+        return Ok(InputSavedStarGift::InputSavedStarGiftSlug { slug });
+    }
+    if let Some(msg_id) = opt_i32(args, "msg_id") {
+        return Ok(InputSavedStarGift::InputSavedStarGiftUser { msg_id });
+    }
+    Err("gift requires slug or msg_id".to_owned())
 }
 
 /// Resolves a peer argument (`me`, `@username`, or a `t.me` link).

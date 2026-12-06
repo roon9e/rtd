@@ -12,8 +12,8 @@ use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
     AuthSentCode, DocumentAttribute, InputChannel, InputGroupCall, InputPeer, InputPhoneCall,
-    InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputUser, PhoneCallDiscardReason,
-    SendMessageAction,
+    InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift, InputUser,
+    PhoneCallDiscardReason, SendMessageAction,
 };
 
 fn main() -> ExitCode {
@@ -121,6 +121,12 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("saved-gifts") => saved_gifts(&args[1..]),
         Some("unique-gift") => unique_gift(&args[1..]),
         Some("gift-collections") => gift_collections(&args[1..]),
+        Some("save-gift") => save_gift(&args[1..]),
+        Some("convert-gift") => convert_gift(&args[1..]),
+        Some("upgrade-gift") => upgrade_gift(&args[1..]),
+        Some("transfer-gift") => transfer_gift(&args[1..]),
+        Some("display-gift") => display_gift(&args[1..]),
+        Some("delete-gift") => delete_gift(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -1159,6 +1165,80 @@ fn gift_collections(args: &[String]) -> Result<(), Error> {
 /// Whether `--human` rendering is enabled.
 static HUMAN: AtomicBool = AtomicBool::new(false);
 
+/// Builds a saved-gift reference from a slug or `--msg-id`.
+fn saved_gift(args: &[String]) -> Result<InputSavedStarGift, Error> {
+    if let Some(msg_id) = flag(args, "--msg-id").and_then(|value| value.parse::<i32>().ok()) {
+        return Ok(InputSavedStarGift::InputSavedStarGiftUser { msg_id });
+    }
+    let slug = first_positional(args).ok_or("gift requires <slug> or --msg-id N")?;
+    Ok(InputSavedStarGift::InputSavedStarGiftSlug {
+        slug: slug.to_owned(),
+    })
+}
+
+/// `save-gift <slug> [--unsave]`.
+fn save_gift(args: &[String]) -> Result<(), Error> {
+    let gift = saved_gift(args)?;
+    let mut account = connect()?;
+    print_object(&ops::save_star_gift(
+        &mut account,
+        gift,
+        has_flag(args, "--unsave"),
+    )?);
+    Ok(())
+}
+
+/// `convert-gift <slug>`.
+fn convert_gift(args: &[String]) -> Result<(), Error> {
+    let gift = saved_gift(args)?;
+    let mut account = connect()?;
+    print_object(&ops::convert_star_gift(&mut account, gift)?);
+    Ok(())
+}
+
+/// `upgrade-gift <slug> [--keep]`.
+fn upgrade_gift(args: &[String]) -> Result<(), Error> {
+    let gift = saved_gift(args)?;
+    let mut account = connect()?;
+    print_object(&ops::upgrade_star_gift(
+        &mut account,
+        gift,
+        has_flag(args, "--keep"),
+    )?);
+    Ok(())
+}
+
+/// `transfer-gift <slug> <to>`.
+fn transfer_gift(args: &[String]) -> Result<(), Error> {
+    let gift = saved_gift(args)?;
+    let to_target = positional_at(args, 1).ok_or("usage: rtd-tg transfer-gift <slug> <to>")?;
+    let mut account = connect()?;
+    let to = input_peer(&mut account, to_target)?;
+    print_object(&ops::transfer_star_gift(&mut account, gift, to)?);
+    Ok(())
+}
+
+/// `display-gift <slug> [--peer P]`.
+fn display_gift(args: &[String]) -> Result<(), Error> {
+    let slug = first_positional(args).ok_or("usage: rtd-tg display-gift <slug>")?;
+    let peer_target = flag(args, "--peer");
+    let mut account = connect()?;
+    let peer = match peer_target {
+        Some(target) => Some(input_peer(&mut account, target)?),
+        None => None,
+    };
+    print_object(&ops::display_star_gift(&mut account, slug, peer)?);
+    Ok(())
+}
+
+/// `delete-gift <slug>`.
+fn delete_gift(args: &[String]) -> Result<(), Error> {
+    let gift = saved_gift(args)?;
+    let mut account = connect()?;
+    print_object(&ops::delete_star_gift(&mut account, gift)?);
+    Ok(())
+}
+
 /// Prints an object as JSON (pretty-printed when `--human` is set).
 fn print_object(object: &rtd_tg::Object) {
     let json = rtd_client::json::format(object);
@@ -1339,6 +1419,12 @@ fn print_help() {
     println!("  saved-gifts [peer] [--limit N]  List a peer's saved gifts");
     println!("  unique-gift <slug>              Read a unique (NFT) gift");
     println!("  gift-collections [peer] [--hash H]");
+    println!("  save-gift <slug> [--unsave]     Save or unsave a gift");
+    println!("  convert-gift <slug>             Convert a gift to stars");
+    println!("  upgrade-gift <slug> [--keep]    Upgrade a gift to unique");
+    println!("  transfer-gift <slug> <to>       Transfer a gift");
+    println!("  display-gift <slug> [--peer P]  Display a unique gift");
+    println!("  delete-gift <slug>              Delete a gift");
     println!();
     println!("  config / version / help");
 }
