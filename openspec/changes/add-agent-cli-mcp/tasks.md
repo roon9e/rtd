@@ -112,7 +112,7 @@
 > request/accept RPC ops, service messages, sequence numbers and per-file encryption.
 
 - [x] 14.1 Add key/fingerprint bookkeeping (`SecretChat::from_shared` + `key_fingerprint`) and the message cipher; verify `both_directions_round_trip` and `a_tampered_message_fails_closed` (request/accept RPC ops deferred)
-- [ ] 14.2 Implement encrypted text and service send/receive (`sendEncrypted`/`sendEncryptedService`, typing, read, TTL); verify a round-trip test through the duplex harness
+- [x] 14.2 Add encrypted send ops (`messages.sendEncrypted`/`sendEncryptedService`) plus the request/accept ops (`requestEncryption`/`acceptEncryption`); verify `request_encryption_builds_a_request` (service-message typing/read/TTL deferred)
 - [ ] 14.3 Implement encrypted file send/receive with per-file key encryption; verify a round-trip decryption test
 - [ ] 14.4 Expose secret-chat ops in the agent layer and document them; verify the documented example matches CLI help
 

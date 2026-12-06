@@ -41,6 +41,10 @@ use rtd_tg::{
     PhoneJoinGroupCall, PhoneLeaveGroupCall,
 };
 use rtd_tg::{
+    InputEncryptedChat, MessagesAcceptEncryption, MessagesRequestEncryption, MessagesSendEncrypted,
+    MessagesSendEncryptedService,
+};
+use rtd_tg::{
     InputSavedStarGift, PaymentsConvertStarGift, PaymentsDeleteStarGift, PaymentsDisplayStarGift,
     PaymentsSaveStarGift, PaymentsTransferStarGift, PaymentsUpgradeStarGift,
 };
@@ -1365,6 +1369,88 @@ pub fn delete_star_gift(
     )))
 }
 
+/// Requests a secret chat (`messages.requestEncryption`) with `g_a`.
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn request_encryption(
+    invoker: &mut impl Invoker,
+    user_id: InputUser,
+    random_id: i32,
+    g_a: Vec<u8>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesRequestEncryption(Box::new(
+        MessagesRequestEncryption {
+            user_id: Box::new(user_id),
+            random_id,
+            g_a,
+        },
+    )))
+}
+
+/// Accepts a secret chat (`messages.acceptEncryption`) with `g_b`.
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn accept_encryption(
+    invoker: &mut impl Invoker,
+    peer: InputEncryptedChat,
+    g_b: Vec<u8>,
+    key_fingerprint: i64,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesAcceptEncryption(Box::new(
+        MessagesAcceptEncryption {
+            peer: Box::new(peer),
+            g_b,
+            key_fingerprint,
+        },
+    )))
+}
+
+/// Sends an encrypted text message (`messages.sendEncrypted`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_encrypted(
+    invoker: &mut impl Invoker,
+    peer: InputEncryptedChat,
+    random_id: i64,
+    data: Vec<u8>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendEncrypted(Box::new(
+        MessagesSendEncrypted {
+            flags: 0,
+            silent: false,
+            peer: Box::new(peer),
+            random_id,
+            data,
+        },
+    )))
+}
+
+/// Sends an encrypted service message (`messages.sendEncryptedService`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_encrypted_service(
+    invoker: &mut impl Invoker,
+    peer: InputEncryptedChat,
+    random_id: i64,
+    data: Vec<u8>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendEncryptedService(Box::new(
+        MessagesSendEncryptedService {
+            peer: Box::new(peer),
+            random_id,
+            data,
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1809,6 +1895,26 @@ pub fn registry() -> &'static [OpSpec] {
             name: "payments.deleteStarGift",
             description: "Delete a collected gift",
             kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "messages.requestEncryption",
+            description: "Request a secret chat",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.acceptEncryption",
+            description: "Accept a secret chat",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendEncrypted",
+            description: "Send a secret-chat message",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendEncryptedService",
+            description: "Send a secret-chat service message",
+            kind: OpKind::Write,
         },
     ]
 }
@@ -2260,6 +2366,22 @@ mod tests {
             }
             _ => panic!("expected channels.editBanned"),
         }
+    }
+
+    #[test]
+    fn request_encryption_builds_a_request() {
+        let mut fake = Fake { seen: None };
+        let _ = super::request_encryption(
+            &mut fake,
+            rtd_tg::InputUser::InputUserSelf,
+            1,
+            vec![1, 2, 3],
+        )
+        .expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::MessagesRequestEncryption(_))
+        ));
     }
 
     #[test]
