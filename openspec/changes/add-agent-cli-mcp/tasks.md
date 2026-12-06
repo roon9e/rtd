@@ -1,0 +1,130 @@
+# Tasks
+
+## 1. Foundations (M0)
+
+- [x] 1.1 Create `crates/rtd-agent` with `src/lib.rs`, `src/ops.rs`, `src/config.rs`, `src/account.rs`, `src/runtime.rs`, and bins `src/bin/rtd-tg.rs` / `src/bin/rtd-tgmcp.rs`; add it to the workspace; verify `cargo build -p rtd-agent` succeeds
+- [x] 1.2 Add dependencies (`rtd-client`, `rtd-tg`, `serde`, `serde_json`, `tokio`) and verify `cargo tree -p rtd-agent` shows no `unsafe`-using additions
+- [x] 1.3 Define `ops::Invoker` and the operation descriptor/registry types in `ops.rs`; verify a unit test invokes an op through a fake `Invoker` and asserts the built `Method`
+- [x] 1.4 Implement the CLI subcommand dispatcher and MCP `initialize`/`tools/list`/`tools/call` skeleton sharing the registry; verify `rtd-tg --help` lists commands and a piped MCP `initialize`/`tools/list` round-trips in a unit test
+- [x] 1.5 Wire `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked` for the new crate in CI; verify the gate is green in WSL
+- [x] 1.6 Document the crate in `crates/rtd-agent/README.md` and verify the documented `rtd-tg` example runs as written
+
+## 2. Account, identity and DC routing (M1)
+
+- [ ] 2.1 Implement env/config credential + session-path resolution with the TDesktop default; verify a unit test covers env override and default fallback
+- [ ] 2.2 Implement the four login flows (phone code + 2FA, bot, imported session, QR) and verify each is exercised against the duplex test harness in `rtd-client`-style tests
+- [ ] 2.3 Implement `me`, `logout`, session/authorization list and terminate, 2FA enable/change/remove, and privacy get/set ops; verify each builds the expected `Method` and maps its response via the fake `Invoker`
+- [ ] 2.4 Implement DC routing: endpoint discovery (`help.getConfig`/resolver), login-time `PHONE_MIGRATE`, and data-driven DC labels; verify a test that a phone-migrate answer reconnects to the indicated DC
+- [ ] 2.5 Implement authorization export/import for a non-home DC via `DcRouter`; verify a test that a non-home call exports then imports authorization before invoking
+- [ ] 2.6 Add the reconnect + flood-wait retry wrapper and structured `{retry_after}` results; verify a test that a flood-wait error surfaces the duration and a transport error triggers one reconnect
+- [ ] 2.7 Implement the runtime actor thread over the bootstrap; verify a test that concurrent op submissions serialize and complete
+- [ ] 2.8 Document auth and DC behavior in the crate README; verify the documented login commands match the CLI help
+
+## 3. Read core (M2)
+
+- [ ] 3.1 Implement peer addressing (username, `t.me` link, numeric id, phone, self) with a persistent peer/alias cache; verify a unit test resolves each form to an `InputPeer`
+- [ ] 3.2 Implement dialog listing with folder/filter selection and continuation cursors; verify a test over a fake multi-page response pages correctly
+- [ ] 3.3 Implement history for private chat/group/channel and topic history via `messages.getReplies`; verify a test asserts `getReplies` is used when a topic is selected
+- [ ] 3.4 Implement topic listing (`messages.getForumTopics`), drafts, pinned messages, unread (mentions/reactions), and message views; verify each maps through the fake `Invoker`
+- [ ] 3.5 Implement in-chat and global search with filters and cursors; verify a test that global search issues `messages.searchGlobal`
+- [ ] 3.6 Implement the stable record formatting (sender/chat/topic/date/media kind/reply/forward) and verify JSON output snapshots for representative messages
+
+## 4. Push notifications and session health (M3)
+
+- [ ] 4.1 Wire the split framed transport and background `Reader` in `rtd-client` so inbound frames are drained without a pending call; verify a test that an update arriving between calls is delivered
+- [ ] 4.2 Run the runtime as an event-driven loop with a pending-request map keyed by message id, so no call blocks the receive path, and expose an events/subscription channel; verify a test that two in-flight calls both complete while a pushed update reaches a subscriber
+- [ ] 4.3 Add multi-salt refresh (`get_future_salts`, `SaltStore`, `bad_server_salt` recovery) to the long-lived session; verify tests for newest-unexpired selection and bad-salt resend
+- [ ] 4.4 Emit MCP notifications for new messages and integrate reconnect-on-`Closed`; verify a piped MCP session receives a notification and continues answering `tools/list`
+- [ ] 4.5 Document push/subscription behavior; verify the documented subscription flow against the MCP server
+
+## 5. Messaging write (M4)
+
+- [ ] 5.1 Implement send (HTML/MD, topic, reply, schedule, repeat, silent, effects, send-as, noforwards) with a stable random id; verify a test that each option is carried on the built `Method` and that a retry reuses the id
+- [ ] 5.2 Implement edit (text/caption/media/markup), delete (single, bulk, revoke), forward and copy; verify each is invoked with the expected constructor
+- [ ] 5.3 Implement pin/unpin, read-ack, typing/chat actions and draft save; verify through the fake `Invoker`
+- [ ] 5.4 Implement reactions (add/remove, paid, list, saved tags); verify a test that `messages.sendReaction` carries the chosen emoji
+- [ ] 5.5 Implement polls (send/vote/stop/retract/results), dice, geo/venue/contact; verify each build and response mapping
+- [ ] 5.6 Implement scheduled-message listing and Saved Messages send/list; verify a test that sending to self with a schedule date targets the self peer
+- [ ] 5.7 Document messaging options in the README; verify the documented send example matches CLI help
+
+## 6. Media I/O and FILE_MIGRATE routing (M5)
+
+- [ ] 6.1 Implement upload for all media types and albums; verify a test that each produces the right `InputMedia` and caption
+- [ ] 6.2 Implement download and stream-to-disk, thumbnails and file-id resolution; verify a test that streaming writes the expected bytes
+- [ ] 6.3 Implement URL upload; verify a test that a URL source is fetched and uploaded
+- [ ] 6.4 Implement cached-media resend and profile/chat photo set/delete; verify through the fake `Invoker`
+- [ ] 6.5 Route uploads/downloads to the storing DC via `DcRouter` and `FILE_MIGRATE`; verify a test that a file-migrate answer retries on the indicated DC
+- [ ] 6.6 Document media commands and limits; verify the documented download example runs as written
+
+## 7. Chats and administration (M6)
+
+- [ ] 7.1 Implement create group/supergroup/channel, join/leave, and delete; verify each built `Method`
+- [ ] 7.2 Implement title/description/photo/username and default permissions; verify response mapping
+- [ ] 7.3 Implement promote/restrict/ban/kick, member list/count/online and admin log; verify each invocation
+- [ ] 7.4 Implement invite links (create/edit/revoke/list/joiners) and join requests (list/approve/decline); verify each invocation
+- [ ] 7.5 Implement archive/unarchive, mute/notify settings, send-as, slow mode, protected content, statistics, discussion threads and delete-history; verify each invocation
+- [ ] 7.6 Document admin commands; verify the documented promote example matches CLI help
+
+## 8. Contacts and profile (M7)
+
+- [ ] 8.1 Implement contacts get/search/add/import/delete; verify each built `Method`
+- [ ] 8.2 Implement block/unblock and common chats; verify through the fake `Invoker`
+- [ ] 8.3 Implement profile update, username, profile photo and emoji status; verify each maps its response
+- [ ] 8.4 Document contact/profile commands; verify the documented example matches CLI help
+
+## 9. Forums and topics management (M8)
+
+- [ ] 9.1 Implement create/edit/close/reopen/pin topics and toggle forum; verify each constructed `Method`
+- [ ] 9.2 Implement topic icon handling; verify the emoji id is carried
+- [ ] 9.3 Document topic management; verify the documented example matches CLI help
+
+## 10. Stories (M9)
+
+- [ ] 10.1 Implement story send/read/react/get and story views; verify each constructed `Method` and response mapping
+- [ ] 10.2 Document stories; verify the documented example matches CLI help
+
+## 11. Bots and inline (M10)
+
+- [ ] 11.1 Implement inline query, send inline result and answer callback/inline; verify each invocation
+- [ ] 11.2 Implement request callback answer, games (send/score/high-scores), bot commands and menu button; verify each invocation
+- [ ] 11.3 Implement web-app queries and authorization forms; verify each invocation
+- [ ] 11.4 Document bot/inline commands; verify the documented example matches CLI help
+
+## 12. Business (M11)
+
+- [ ] 12.1 Implement work hours, greeting and away messages; verify each constructed `Method`
+- [ ] 12.2 Implement quick replies (get/update) and business chat links (create/get/resolve); verify each invocation
+- [ ] 12.3 Implement connected-bots listing and reaction-notify settings; verify through the fake `Invoker`
+- [ ] 12.4 Document business commands; verify the documented example matches CLI help
+
+## 13. Digests and catch-up (M12)
+
+- [ ] 13.1 Implement cursor-based new-message retrieval (`updates.getDifference`) with persisted cursor; verify a test that a stored cursor returns only newer messages and advances
+- [ ] 13.2 Implement unread summary (chats, mentions, reactions) and transcript export over a date range; verify a test that export writes the expected records
+- [ ] 13.3 Implement scheduled jobs on top of the subscription channel; verify a test that a scheduled job fires once
+- [ ] 13.4 Document digests; verify the documented catch-up example runs as written
+
+## 14. Secret chats (M13)
+
+- [ ] 14.1 Add key agreement and fingerprint bookkeeping (request/accept, shared-key derivation; reject mismatched fingerprint) in `rtd-client`; verify against crypto test vectors
+- [ ] 14.2 Implement encrypted text and service send/receive (`sendEncrypted`/`sendEncryptedService`, typing, read, TTL); verify a round-trip test through the duplex harness
+- [ ] 14.3 Implement encrypted file send/receive with per-file key encryption; verify a round-trip decryption test
+- [ ] 14.4 Expose secret-chat ops in the agent layer and document them; verify the documented example matches CLI help
+
+## 15. Calls (M14)
+
+- [ ] 15.1 Implement place/answer/confirm/discard one-to-one calls on top of `rtd-client::calls`; verify each invocation
+- [ ] 15.2 Implement group-call join/leave and participant listing; verify each invocation
+- [ ] 15.3 Document call commands; verify the documented example matches CLI help
+
+## 16. Hardening and release (M15)
+
+- [ ] 16.1 Add `--human` rendering and finalize the JSON schemas; verify snapshot tests for human and JSON output
+- [ ] 16.2 Add batch operations with dry-run and confirm, and destructive MCP annotations; verify a dry-run changes no state and annotations are listed
+- [ ] 16.3 Add end-to-end MCP stdio tests (initialize, list, call, notification) with no network; verify they pass in WSL
+- [ ] 16.4 Run the full workspace gate and generation-freshness check; verify fmt, clippy `-D warnings`, `test --workspace --locked` and `rtd-codegen verify` are green
+- [ ] 16.5 Finalize crate README and CHANGELOG and tag a release; verify the published artifacts
+
+## Workflow follow-up
+
+- Sync the delta specs into `openspec/specs/` (new `agent-cli`, `agent-mcp`; updated `secret-chats`) and archive the change after review.

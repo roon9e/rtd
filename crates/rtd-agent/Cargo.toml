@@ -1,0 +1,26 @@
+[package]
+name = "rtd-agent"
+description = "Non-GUI Telegram client: a CLI and an MCP server for scripts and AI agents"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtd-client = { path = "../rtd-client", default-features = false }
+rtd-tg = { path = "../rtd-tg" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+
+[[bin]]
+name = "rtd-tg"
+path = "src/bin/rtd-tg.rs"
+
+[[bin]]
+name = "rtd-tgmcp"
+path = "src/bin/rtd-tgmcp.rs"

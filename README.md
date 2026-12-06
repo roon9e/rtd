@@ -62,6 +62,12 @@ Tooling:
 | `rtd` | facade re-exporting the public surface |
 | `fuzz` | `cargo-fuzz` targets (standalone, not a workspace member) |
 
+Applications:
+
+| Crate | Role |
+|---|---|
+| `rtd-agent` | non-GUI Telegram client: a JSON CLI (`rtd-tg`) and an MCP server (`rtd-tgmcp`) over one shared operation layer |
+
 Frozen (out of scope, kept for the compatibility image):
 
 | Crate | Role |
