@@ -80,6 +80,27 @@ descriptors so CLI and MCP never drift.
 JSON is the default; `--human` renders text. Operations return stable records (ids, ISO-8601
 dates, resolved names, media kind) rather than raw protocol `Debug`, so agents get stable schemas.
 
+### A generated named-fields JSON bridge for the whole API
+
+The typed operations cover the common paths, but "call anything" needs a generic path that still
+avoids TL wire details. The canonical value model (`rtd-tg`) knows constructor ids and field order
+but exposes no field metadata, so a named-fields codec cannot be derived at runtime from it alone.
+A table-driven bridge is generated instead: `rtd-codegen` emits `crates/rtd-json/src/schema.json`
+(every constructor and method with its wire id, result class and ordered fields, including flags
+words and presence conditions), and a small hand-written interpreter in `rtd-json` reads that table
+to encode named JSON to bytes and decode bytes back. It is a data table plus one interpreter, not a
+per-method function per constructor, so the generated footprint stays small and there is a single
+code path to verify.
+
+The interpreter's public surface is deliberately narrow: `decode_method`/`encode_method` and
+`decode_object`/`encode_object`. Nested class-typed values recurse through the same `{"@type": ...}`
+form; vectors are JSON arrays, `string` a JSON string, `bytes` base64, and `int128`/`int256` hex.
+This reuses the existing `rtd_tg::Method`/`Object` codecs for validation (the bridge never trusts
+its own byte layout), is additive (a new crate; `rtd-client`/`rtd-tg` unchanged), and is checked by
+`rtd-codegen verify` for freshness. `rtd-agent` exposes it once as `tl.call`, alongside the typed
+operations; the older base64 `tl.invoke` remains as a lower-level fallback. Rejected alternative:
+hand-writing per-method bindings, which is thousands of functions and drifts from the schema.
+
 ### Secret chats and calls reuse existing layers
 
 Secret-chat crypto is drawn from `rtd-crypto` (AES-IGE, DH) and the generated encrypted model;

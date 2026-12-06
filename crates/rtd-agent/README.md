@@ -36,12 +36,16 @@ cargo build -p rtd-agent
 - **Digests** — `catch-up`, `export`.
 - **Calls** — `discard-call`, `group-join`, `group-leave`.
 - **Gifts** — `gifts`, `gift-options`, `saved-gifts`, `unique-gift`, `gift-collections`.
+- **Any method** — `call <method> ['<params-json>']` invokes any Telegram API method from named
+  JSON through the generated [`rtd-json`](../rtd-json) bridge (nested values carry their own
+  `@type`); `invoke` remains as the lower-level `{"@type","body"}` escape hatch.
 
 Example:
 
 ```console
 rtd-tg send @alice "hello" --silent
 rtd-tg history @somegroup --topic 12 --limit 30
+rtd-tg call messages.sendMessage '{"peer":{"@type":"inputPeerSelf"},"message":"hi","random_id":1}'
 ```
 
 ## MCP server
@@ -67,5 +71,6 @@ echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | rtd-tgmcp
 
 Under active construction. Implemented: account bootstrap and login, DC routing, the multiplexed
 push runtime, read/messaging/media/admin/contacts/topics/stories/bots/business/digest/call/gift
-operations, and the MCP server. Still pending per the plan: secret chats, gift mutations, and
-assorted deferred operations (see `tasks.md`).
+operations, the MCP server, and universal named-JSON method access through the generated
+`rtd-json` bridge. Still pending per the plan: secret chats, gift mutations, and assorted deferred
+operations (see `tasks.md`).

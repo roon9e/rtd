@@ -21,6 +21,20 @@ machine-readable JSON on stdout by default, with a human-readable rendering only
 - **WHEN** a command is invoked with the human flag
 - **THEN** the result is rendered as readable text instead of JSON
 
+### Requirement: Universal method access
+
+The CLI SHALL allow invoking any Telegram API method from named JSON (a method name and a
+parameter object with a `@type` discriminator for nested values), without the caller supplying
+wire-level constructor identifiers or encoded bodies.
+
+#### Scenario: An arbitrary method is invoked from named JSON
+- **WHEN** a command names a method and supplies its parameters as named JSON
+- **THEN** the corresponding request is built and sent, and its structured result is returned
+
+#### Scenario: Nested values are named, not encoded
+- **WHEN** a parameter is a constructor-typed value
+- **THEN** it is given as a JSON object with its own `@type` rather than an encoded body
+
 ### Requirement: Authentication flows
 
 The CLI SHALL support logging in by phone code with optional 2FA password, by bot token, by

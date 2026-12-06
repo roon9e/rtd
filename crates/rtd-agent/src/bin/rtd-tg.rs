@@ -131,6 +131,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("display-gift") => display_gift(&args[1..]),
         Some("delete-gift") => delete_gift(&args[1..]),
         Some("invoke") => invoke(&args[1..]),
+        Some("call") => call(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1292,6 +1293,25 @@ fn invoke(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `call <method> [params-json]` — invoke any method from named JSON.
+fn call(args: &[String]) -> Result<(), Error> {
+    let name = first_positional(args).ok_or("usage: rtd-tg call <method> ['<params-json>']")?;
+    let params = positional_at(args, 1).unwrap_or("{}");
+    let params: serde_json::Value = serde_json::from_str(params)?;
+    let serde_json::Value::Object(mut map) = params else {
+        return Err("params must be a JSON object".into());
+    };
+    map.insert(
+        rtd_json::TYPE_FIELD.to_owned(),
+        serde_json::Value::String(name.to_owned()),
+    );
+    let method = rtd_json::decode_method(&serde_json::Value::Object(map))
+        .map_err(|error| error.to_string())?;
+    let mut account = connect()?;
+    print_object(&ops::invoke_any(&mut account, method)?);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -1629,6 +1649,7 @@ fn print_help() {
     println!("  delete-gift <slug>              Delete a gift");
     println!();
     println!("More:");
+    println!("  call <method> ['<params-json>']  Invoke any method from named JSON");
     println!("  invoke '<json>'                 Invoke any TL method (@type + base64 body)");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");

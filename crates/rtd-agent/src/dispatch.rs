@@ -632,8 +632,29 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 rtd_client::json::decode_method(&value).map_err(|error| error.to_string())?;
             call0(ops::invoke_any(invoker, method))
         }
+        "tl.call" => {
+            let name = str_arg(args, "method")?;
+            let params = args.get("params").cloned().unwrap_or(Value::Null);
+            let value = named_method(&name, params)?;
+            let method = rtd_json::decode_method(&value).map_err(|error| error.to_string())?;
+            call0(ops::invoke_any(invoker, method))
+        }
         other => Err(format!("tool {other:?} is not dispatched")),
     }
+}
+
+/// Builds a named-fields method value from a method name and parameter object.
+fn named_method(method: &str, params: Value) -> Result<Value, String> {
+    let mut map = match params {
+        Value::Object(map) => map,
+        Value::Null => serde_json::Map::new(),
+        _ => return Err("params must be a JSON object".to_owned()),
+    };
+    map.insert(
+        rtd_json::TYPE_FIELD.to_owned(),
+        Value::String(method.to_owned()),
+    );
+    Ok(Value::Object(map))
 }
 
 /// Maps an operation result to the dispatch error type.
@@ -848,4 +869,63 @@ fn vec_i32(args: &Value, key: &str) -> Result<Vec<i32>, String> {
                 .ok_or_else(|| format!("{key} must be an array of integers"))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use rtd_tg::{Bool, Method, Object};
+
+    use crate::ops::Invoker;
+
+    /// Records the last method and returns a placeholder object.
+    struct Fake {
+        seen: Option<Method>,
+    }
+
+    impl Invoker for Fake {
+        fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
+            self.seen = Some(method);
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+    }
+
+    #[test]
+    fn tl_call_builds_and_invokes_a_named_method() {
+        let mut fake = Fake { seen: None };
+        super::call(
+            "tl.call",
+            &json!({
+                "method": "messages.sendMessage",
+                "params": {
+                    "peer": {"@type": "inputPeerSelf"},
+                    "message": "hi",
+                    "random_id": 7,
+                    "silent": true,
+                }
+            }),
+            &mut fake,
+        )
+        .expect("dispatch");
+        match fake.seen {
+            Some(Method::MessagesSendMessage(request)) => {
+                assert!(request.silent);
+                assert_eq!(request.message, "hi");
+                assert_eq!(request.random_id, 7);
+            }
+            other => panic!("expected messages.sendMessage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn tl_call_rejects_non_object_params() {
+        let mut fake = Fake { seen: None };
+        let result = super::call(
+            "tl.call",
+            &json!({"method": "help.getConfig", "params": 5}),
+            &mut fake,
+        );
+        assert!(result.is_err());
+    }
 }

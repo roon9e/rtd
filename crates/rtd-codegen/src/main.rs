@@ -11,6 +11,7 @@
 //!
 mod digest;
 mod emit;
+mod emit_json;
 mod emit_mt;
 mod emit_profile;
 mod emit_tg;

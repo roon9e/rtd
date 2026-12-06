@@ -149,7 +149,14 @@
 - [x] Stars/revenue: `payments.getStarsStatus`/`getStarsTransactions`/`getStarsRevenueStats`/`getStarsRevenueWithdrawalUrl`
 - [x] Story views: `stories.incrementStoryViews`/`getStoriesViews`
 - [x] Boosts: `premium.getBoostsStatus`/`getBoostsList`/`getMyBoosts`/`applyBoost`/`getUserBoosts`
-- [ ] Continue covering the remaining method families (payment forms, premium subscriptions, business setters, admin-log pagination, ...) — the generic `tl.invoke` reaches every method meanwhile
+- [ ] Continue covering the remaining method families (payment forms, premium subscriptions, business setters, admin-log pagination, ...) — the generic `tl.call` (named JSON) reaches every method meanwhile
+
+## 19. Universal named-JSON method bridge (M18)
+
+- [x] 19.1 Add a generated-data crate `rtd-json`: `rtd-codegen` emits `crates/rtd-json/src/schema.json` (all constructors/methods with wire ids, result classes and ordered fields incl. flags words/conditions); verify `rtd-codegen verify` stays fresh and the emitted JSON parses
+- [x] 19.2 Implement the hand-written `rtd-json` interpreter (`decode_method`/`encode_method`, `decode_object`/`encode_object`) with recursive `{"@type":...}` dispatch, flags derivation, vectors, base64 bytes and hex int128/int256; verify round-trip unit tests against the typed `rtd-tg` codecs (6 tests green)
+- [x] 19.3 Register the crate in the workspace and the codegen `generate`/`verify` outputs; verify generation is deterministic and the full workspace gate is green
+- [x] 19.4 Expose `tl.call` (method name + named `params`) as an MCP tool, an `rtd-tg call <method> [params]` command and a dispatch path over `ops::invoke_any`; verify `dispatch::tests::tl_call_builds_and_invokes_a_named_method` and the registry lists the tool
 
 ## Workflow follow-up
 

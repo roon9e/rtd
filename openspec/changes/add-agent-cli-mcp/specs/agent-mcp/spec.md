@@ -70,3 +70,16 @@ serialize access to the underlying single connection.
 #### Scenario: A call does not block discovery
 - **WHEN** a long-running tool call is in flight
 - **THEN** the server still answers other protocol requests
+
+### Requirement: Universal named-JSON method access
+
+The server SHALL expose a tool that invokes any Telegram API method given as a method name and a
+named parameter object, so every method is reachable without a dedicated per-method tool.
+
+#### Scenario: Any method is callable
+- **WHEN** the universal tool is invoked with a method name and named parameters
+- **THEN** the server builds and sends the corresponding request and returns its structured result
+
+#### Scenario: Unknown method is rejected
+- **WHEN** the universal tool names a method that does not exist
+- **THEN** the server returns an error result without sending a request

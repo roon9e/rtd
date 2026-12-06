@@ -2524,6 +2524,11 @@ pub fn registry() -> &'static [OpSpec] {
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
         },
+        OpSpec {
+            name: "tl.call",
+            description: "Invoke any method given as named JSON (method + params)",
+            kind: OpKind::Write,
+        },
     ]
 }
 

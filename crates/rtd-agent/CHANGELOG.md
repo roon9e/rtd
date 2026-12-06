@@ -20,6 +20,9 @@
 - Calls: `phone.discardCall`, group-call join/leave; account-level DH call setup.
 - Gifts: catalog, options, saved gifts, unique (NFT) gifts, collections.
 - MCP `tools/call` dispatch for every registered tool, with read-only/destructive annotations.
+- Universal method access: `tl.call`, the `rtd-tg call` command and an MCP tool invoke any Telegram
+  method from named JSON (`{"@type": ...}` for nested values) through the new `rtd-json` bridge,
+  with no TL wire details.
 
 ### Library
 

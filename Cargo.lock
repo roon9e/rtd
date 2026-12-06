@@ -1896,6 +1896,7 @@ dependencies = [
  "rtd-client",
  "rtd-crypto",
  "rtd-exchange",
+ "rtd-json",
  "rtd-proto",
  "rtd-tg",
  "rtd-util",
@@ -2028,6 +2029,16 @@ dependencies = [
  "rtd-transport",
  "rtd-util",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "rtd-json"
+version = "0.1.1"
+dependencies = [
+ "rtd-bin",
+ "rtd-tg",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

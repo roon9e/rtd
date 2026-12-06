@@ -16,6 +16,8 @@ pub(crate) struct Layout {
     pub(crate) tlprofile: PathBuf,
     /// `crates/rtd-mt/src/lib.rs`.
     pub(crate) mt: PathBuf,
+    /// `crates/rtd-json/src/schema.json`.
+    pub(crate) json: PathBuf,
 }
 
 impl Layout {
@@ -25,6 +27,7 @@ impl Layout {
             tg: root.join("crates/rtd-tg/src/lib.rs"),
             tlprofile: root.join("crates/rtd-tlprofile/src/lib.rs"),
             mt: root.join("crates/rtd-mt/src/lib.rs"),
+            json: root.join("crates/rtd-json/src/schema.json"),
         }
     }
 }
@@ -83,6 +86,7 @@ pub(crate) fn generate(root: &Path) -> Result<Generated, String> {
         &universe, &plan, &table, &plans, &config,
     )?)?;
     let mt = crate::format::rustfmt(&crate::emit_mt::emit(root)?)?;
+    let json = crate::emit_json::emit(canonical)?;
 
     Budget::layer_sidecar().check(std::slice::from_ref(&tlprofile))?;
 
@@ -103,6 +107,7 @@ pub(crate) fn generate(root: &Path) -> Result<Generated, String> {
         (layout.tg, tg),
         (layout.tlprofile, tlprofile),
         (layout.mt, mt),
+        (layout.json, json),
     ];
     files.extend(emit_aux_crates(root)?);
     Ok(Generated { files, summary })
