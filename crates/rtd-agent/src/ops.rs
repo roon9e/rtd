@@ -3455,6 +3455,16 @@ pub fn registry() -> &'static [OpSpec] {
             description: "Invoke any method given as named JSON (method + params)",
             kind: OpKind::Write,
         },
+        OpSpec {
+            name: "tl.methods",
+            description: "Search Telegram API methods by name (offline)",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "tl.describe",
+            description: "Describe a method or constructor's fields (offline)",
+            kind: OpKind::Read,
+        },
     ]
 }
 

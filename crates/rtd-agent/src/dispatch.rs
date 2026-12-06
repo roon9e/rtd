@@ -20,8 +20,31 @@ use crate::ops::{self, Invoker};
 /// Returns a human-readable message when the tool is unknown, its arguments are
 /// invalid, or the operation fails.
 pub fn call(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
+    if let Some(text) = local_tool(tool, args)? {
+        return Ok(text);
+    }
     let object = run(tool, args, invoker)?;
     Ok(rtd_client::json::format(&object))
+}
+
+/// Handles offline discovery tools that need no connection.
+fn local_tool(tool: &str, args: &Value) -> Result<Option<String>, String> {
+    let text = match tool {
+        "tl.methods" => {
+            let query = opt_str(args, "query").unwrap_or_default();
+            let limit = usize::try_from(i32_arg(args, "limit", 40).clamp(1, 200)).unwrap_or(40);
+            serde_json::to_string_pretty(&rtd_json::search_methods(&query, limit))
+                .map_err(|error| error.to_string())?
+        }
+        "tl.describe" => {
+            let name = str_arg(args, "name")?;
+            let value = rtd_json::describe(&name)
+                .ok_or_else(|| format!("unknown method or type {name:?}"))?;
+            serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(text))
 }
 
 /// Runs the operation named `tool`, returning its result object.
@@ -1232,5 +1255,30 @@ mod tests {
             &mut fake,
         );
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn tl_describe_reports_fields_offline() {
+        let mut fake = Fake { seen: None };
+        let text = super::call(
+            "tl.describe",
+            &json!({"name": "messages.sendMessage"}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        assert!(text.contains("peer"), "unexpected describe: {text}");
+        assert!(fake.seen.is_none(), "discovery must not connect");
+    }
+
+    #[test]
+    fn tl_methods_search_is_offline() {
+        let mut fake = Fake { seen: None };
+        let text = super::call(
+            "tl.methods",
+            &json!({"query": "sendMessage", "limit": 5}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        assert!(text.contains("messages.sendMessage"), "unexpected: {text}");
     }
 }

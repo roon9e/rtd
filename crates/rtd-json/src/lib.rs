@@ -24,7 +24,7 @@ use std::fmt;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 /// The JSON discriminator key.
 pub const TYPE_FIELD: &str = "@type";
@@ -131,6 +131,127 @@ pub fn encode_object(object: &rtd_tg::Object) -> Result<Value, Error> {
     let bytes = writer.into_vec();
     let mut reader = rtd_bin::Reader::new(&bytes);
     read_boxed(schema, &mut reader)
+}
+
+/// The number of methods in the embedded schema.
+#[must_use]
+pub fn method_count() -> usize {
+    schema().methods.len()
+}
+
+/// Searches methods by name (case-insensitive substring), returning up to
+/// `limit` summaries of `{name, signature, fields}`.
+#[must_use]
+pub fn search_methods(query: &str, limit: usize) -> Vec<Value> {
+    let query = query.to_ascii_lowercase();
+    schema()
+        .methods
+        .iter()
+        .filter(|definition| {
+            query.is_empty() || definition.name.to_ascii_lowercase().contains(&query)
+        })
+        .take(limit)
+        .map(|definition| {
+            json!({
+                "name": definition.name,
+                "signature": signature(definition),
+                "fields": definition.fields.iter().map(field_json).collect::<Vec<_>>(),
+            })
+        })
+        .collect()
+}
+
+/// Returns the number of constructors in the embedded schema.
+#[must_use]
+pub fn constructor_count() -> usize {
+    schema().ctors.len()
+}
+
+/// Describes one method or constructor, or `None` when it is unknown.
+#[must_use]
+pub fn describe(name: &str) -> Option<Value> {
+    let schema = schema();
+    if let Some(index) = schema.method_by_name.get(name) {
+        let definition = &schema.methods[*index];
+        return Some(json!({
+            "kind": "method",
+            "name": definition.name,
+            "id": format!("{:#010x}", definition.id),
+            "signature": signature(definition),
+            "fields": definition.fields.iter().map(field_json).collect::<Vec<_>>(),
+        }));
+    }
+    schema.ctor_by_name.get(name).map(|index| {
+        let definition = &schema.ctors[*index];
+        json!({
+            "kind": "constructor",
+            "name": definition.name,
+            "class": definition.class,
+            "id": format!("{:#010x}", definition.id),
+            "fields": definition.fields.iter().map(field_json).collect::<Vec<_>>(),
+        })
+    })
+}
+
+/// Renders a compact `name(required: type, ...)` signature.
+fn signature(definition: &Def) -> String {
+    let required: Vec<String> = definition
+        .fields
+        .iter()
+        .filter_map(|field| {
+            let ty = field.ty.as_ref()?;
+            if field.cond.is_some() {
+                return None;
+            }
+            Some(format!("{}: {}", field.name, render_type(ty)))
+        })
+        .collect();
+    format!("{}({})", definition.name, required.join(", "))
+}
+
+/// Renders one field as `{name, type, optional, flag}`.
+fn field_json(field: &Field) -> Value {
+    match &field.ty {
+        None => json!({ "name": field.name, "type": "flags" }),
+        Some(ty) => {
+            let mut value = json!({
+                "name": field.name,
+                "type": render_type(ty),
+                "optional": field.cond.is_some(),
+            });
+            if let Some(condition) = &field.cond {
+                value["flag"] = json!(format!("{}.{}", condition.word, condition.bit));
+                value["presence_only"] = json!(condition.presence);
+            }
+            value
+        }
+    }
+}
+
+/// Renders a type reference as a TL-like string.
+fn render_type(ty: &Ty) -> String {
+    match ty.kind {
+        Kind::I32 => "int".to_owned(),
+        Kind::I64 => "long".to_owned(),
+        Kind::F64 => "double".to_owned(),
+        Kind::I128 => "int128".to_owned(),
+        Kind::I256 => "int256".to_owned(),
+        Kind::Str => "string".to_owned(),
+        Kind::Bytes => "bytes".to_owned(),
+        Kind::Bool => "Bool".to_owned(),
+        Kind::Obj => "Object".to_owned(),
+        Kind::Boxed => ty.q.clone(),
+        Kind::Bare => format!("%{}", ty.q),
+        Kind::Vec => format!("Vector<{}>", render_element(ty)),
+        Kind::Vbare => format!("vector<{}>", render_element(ty)),
+    }
+}
+
+/// Renders a vector's element type, or `?` when absent.
+fn render_element(ty: &Ty) -> String {
+    ty.elem
+        .as_deref()
+        .map_or_else(|| "?".to_owned(), render_type)
 }
 
 /// Returns the embedded, parsed schema table.
@@ -841,5 +962,22 @@ mod tests {
         assert!(decode_method(&json!({"@type": "not.a.method"})).is_err());
         assert!(decode_object(&json!({"@type": "not.a.type"})).is_err());
         assert!(decode_method(&json!({})).is_err());
+    }
+
+    #[test]
+    fn discovery_reports_fields_and_signatures() {
+        let described = super::describe("messages.sendMessage").expect("method");
+        assert_eq!(described["kind"], "method");
+        let fields = described["fields"].as_array().expect("fields");
+        assert!(fields.iter().any(|field| field["name"] == "peer"));
+        let found = super::search_methods("sendMessage", 10);
+        assert!(
+            found
+                .iter()
+                .any(|method| method["name"] == "messages.sendMessage")
+        );
+        assert!(super::describe("not.a.type").is_none());
+        assert!(super::method_count() > 100);
+        assert!(super::constructor_count() > 100);
     }
 }

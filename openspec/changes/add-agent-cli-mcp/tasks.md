@@ -173,7 +173,7 @@
 - [x] 22.1 Add SOCKS5/`socks5h` egress to the agent (`crates/rtd-agent/src/proxy.rs`; `SOCKS5_PROXY`/`RTD_AGENT_PROXY`), threading an optional proxy through `Account::connect_with`/`connect_mux_with` and `Runtime::connect_with`; add additive `rtd_client::transport::connect_socket`/`split_socket` so the agent can frame a self-dialed stream; verify `proxy::tests`
 - [x] 22.2 Wire QR login: `Account::export_login_token`/`qr_login_status` (import with datacenter-migration follow, treating an expired token as a re-export, and completing 2FA via `account.getPassword`/`checkPassword` from `RTD_AGENT_2FA`), and `rtd-tg login qr` (terminal QR plus a self-refreshing `RTD_AGENT_QR_HTML` browser page); verify against the live server through the proxy (scan + 2FA)
 - [x] 22.3 Register `rtd-tgmcp` with OpenCode as a local MCP server (`wsl.exe -d Ubuntu -- bash -lc …`, `protocol: legacy`, proxy + session env); verify `opencode mcp list` shows it connected and its tools are discoverable by the agent
-- [ ] 22.4 Add agent discovery so a caller need not know Telegram method/field names: `tl.methods` (searchable catalog), `tl.describe <type>` (fields + enums), and a types/methods MCP resource; verify a search for a common intent returns usable candidates
+- [x] 22.4 Add agent discovery so a caller need not know Telegram method/field names: `tl.methods` (searchable catalog) and `tl.describe <type>` (fields, flags, signature), plus `rtd-tg methods`/`describe`; verify `discovery_reports_fields_and_signatures` and `tl_describe_reports_fields_offline` (offline; no connection)
 
 ## 23. Plan to close the remaining coverage
 

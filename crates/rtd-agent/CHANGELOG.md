@@ -30,6 +30,9 @@
   `RTD_AGENT_2FA`.
 - `rtd-client::transport::connect_socket`/`split_socket`, additive helpers for framing a
   self-dialed (for example proxied) TCP stream.
+- Offline API discovery: `tl.methods` (search) and `tl.describe <type>` MCP tools plus
+  `rtd-tg methods`/`describe`, backed by the generated `rtd-json` schema, so an agent can find the
+  right method and fields without external knowledge.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

@@ -132,6 +132,8 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("delete-gift") => delete_gift(&args[1..]),
         Some("invoke") => invoke(&args[1..]),
         Some("call") => call(&args[1..]),
+        Some("methods") => methods(&args[1..]),
+        Some("describe") => describe(&args[1..]),
         Some("notify") => notify(&args[1..]),
         Some("mute") => mute(&args[1..]),
         Some("unmute") => unmute(&args[1..]),
@@ -1497,6 +1499,26 @@ fn call(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `methods <query> [--limit N]` — search Telegram API methods offline.
+fn methods(args: &[String]) -> Result<(), Error> {
+    let query = first_positional(args).unwrap_or("");
+    let limit = flag(args, "--limit")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(40);
+    let list = rtd_json::search_methods(query, limit);
+    println!("{}", serde_json::to_string_pretty(&list)?);
+    Ok(())
+}
+
+/// `describe <name>` — describe a method or constructor offline.
+fn describe(args: &[String]) -> Result<(), Error> {
+    let name = first_positional(args).ok_or("usage: rtd-tg describe <name>")?;
+    let value =
+        rtd_json::describe(name).ok_or_else(|| format!("unknown method or type {name:?}"))?;
+    println!("{}", serde_json::to_string_pretty(&value)?);
+    Ok(())
+}
+
 /// Resolves a notification target (`users`/`chats`/`broadcasts` or a peer).
 fn notify_input_peer(account: &mut Account, target: &str) -> Result<InputNotifyPeer, Error> {
     match target {
@@ -2334,6 +2356,7 @@ fn print_help() {
     println!();
     println!("More:");
     println!("  call <method> ['<params-json>']  Invoke any method from named JSON");
+    println!("  methods <query> [--limit N] | describe <name>   Discover the API offline");
     println!("  invoke '<json>'                 Invoke any TL method (@type + base64 body)");
     println!("  notify <peer> | mute <peer> [--until TS] | unmute <peer>");
     println!("  full-user <peer>                Read a user's full profile");
