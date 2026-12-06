@@ -34,7 +34,9 @@
   `sendVenue`, `sendContact`.
 - Chat description (`messages.editChatAbout`) and misc reads: `account.getPassword` (2FA state),
   `help.getAppConfig`/`getNearestDc`/`getCdnConfig`, `messages.getPinnedDialogs`,
-  `channels.getFullChannel`, `messages.getFullChat`/`getMessageEditData`, `photos.getUserPhotos`.
+  `channels.getFullChannel`, `messages.getFullChat`/`getMessageEditData`, `photos.getUserPhotos`,
+  `messages.getPeerDialogs`, and stickers (`messages.getStickerSet`/`getAllStickers`/
+  `searchStickerSets`).
 
 ### Library
 

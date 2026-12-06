@@ -1,0 +1,249 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.79s
+     Running unittests src/lib.rs (target/debug/deps/rtd-911b2bfb0cb51fea)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/rtd_agent-5cbd59505fc2f956)
+
+running 43 tests
+test config::tests::blank_value_falls_back_to_default ... ok
+test account::tests::credentials_default_to_tdesktop ... ok
+test config::tests::provided_value_is_trimmed ... ok
+test account::tests::missing_env_vars_are_ignored ... ok
+test cursor::tests::unrelated_object_has_no_cursor ... ok
+test dispatch::tests::tl_call_rejects_non_object_params ... ok
+test mcp::tests::initialized_notification_has_no_reply ... ok
+test mcp::tests::initialize_reports_protocol_and_tools_capability ... ok
+test mcp::tests::unknown_method_is_an_error ... ok
+test cursor::tests::difference_yields_a_cursor ... ok
+test mcp::tests::unknown_tool_is_an_error_result ... ok
+test mcp::tests::tools_list_includes_the_registry ... ok
+test media::tests::document_media_yields_a_location ... ok
+test mcp::tests::tools_call_dispatches_an_operation ... ok
+test media::tests::message_without_media_has_no_location ... ok
+test ops::tests::ban_sets_view_messages ... ok
+test ops::tests::create_group_builds_a_create_chat ... ok
+test ops::tests::delete_messages_sets_revoke ... ok
+test ops::tests::delete_scheduled_messages_carries_ids ... ok
+test ops::tests::edit_chat_about_builds_the_method ... ok
+test ops::tests::export_invite_builds_the_method ... ok
+test ops::tests::full_user_builds_users_get_full_user ... ok
+test ops::tests::get_config_invokes_help_get_config ... ok
+test ops::tests::get_full_channel_builds_the_method ... ok
+test ops::tests::get_password_builds_the_method ... ok
+test ops::tests::get_peer_dialogs_wraps_peers ... ok
+test ops::tests::get_sticker_set_carries_the_hash ... ok
+test ops::tests::history_uses_get_history ... ok
+test ops::tests::import_invite_carries_the_hash ... ok
+test ops::tests::log_out_invokes_auth_log_out ... ok
+test ops::tests::mute_builds_update_notify_settings ... ok
+test ops::tests::reaction_carries_the_emoji ... ok
+test ops::tests::registry_entries_are_classified ... ok
+test ops::tests::request_encryption_builds_a_request ... ok
+test ops::tests::search_uses_the_empty_filter ... ok
+test ops::tests::send_contact_builds_a_send_media ... ok
+test ops::tests::send_poll_builds_a_send_media ... ok
+test ops::tests::send_text_builds_a_send_message ... ok
+test ops::tests::stats_builds_broadcast_stats ... ok
+test ops::tests::topic_history_uses_get_replies ... ok
+test runtime::tests::handle_polls_without_a_pending_call ... ok
+test runtime::tests::handle_serves_concurrent_calls ... ok
+test dispatch::tests::tl_call_builds_and_invokes_a_named_method ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running unittests src/bin/rtd-tg.rs (target/debug/deps/rtd_tg-b23083f1ad881e64)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/rtd-tgmcp.rs (target/debug/deps/rtd_tgmcp-1c27581e859147bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/mcp_stdio.rs (target/debug/deps/mcp_stdio-863c4b537500c7c6)
+
+running 1 test
+test mcp_stdio_initializes_and_lists_tools ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (target/debug/deps/rtd_bin-9b41d6f1de54499a)
+
+running 17 tests
+test fields::tests::round_trip_value ... ok
+test fields::tests::set_has_clear ... ok
+test fields::tests::set_if_tracks_value ... ok
+test reader::tests::eof_is_reported ... ok
+test reader::tests::reads_integers ... ok
+test reader::tests::negative_vector_count_is_rejected ... ok
+test reader::tests::invalid_length_marker_is_rejected ... ok
+test reader::tests::skip_and_seek ... ok
+test reader::tests::string_round_trip_borrows_input ... ok
+test reader::tests::word_constant_is_used_by_padding ... ok
+test writer::tests::bool_uses_constructor_ids ... ok
+test writer::tests::checked_rejects_oversized ... ok
+test writer::tests::integers_are_little_endian ... ok
+test writer::tests::long_string_form ... ok
+test writer::tests::patch_rewrites_in_place ... ok
+test writer::tests::string_padding ... ok
+test writer::tests::vector_header ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/golden.rs (target/debug/deps/golden-a5df68890df2b126)
+
+running 10 tests
+test booleans_use_constructor_ids ... ok
+test decode_rejects_bad_inputs ... ok
+test int128_and_int256_are_raw_bytes ... ok
+test integers_are_little_endian ... ok
+test long_string_form ... ok
+test patch_and_borrow_escape_hatches ... ok
+test peek_does_not_advance ... ok
+test round_trip_scalars_and_strings ... ok
+test strings_and_padding ... ok
+test vector_header ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/rtd_client-83c1251eda183325)
+
+running 125 tests
+test calls::tests::call_states_are_distinct ... ok
+test ascii::tests::classifies_ascii ... ok
+test calls::tests::rejects_unaligned_ciphertext ... ok
+test auth::tests::token_debug_is_redacted ... ok
+test auth::tests::held_password_is_redacted_and_available ... ok
+test constant::tests::classifies_ids ... ok
+test cdn::tests::hash_cache_looks_up_containing_window ... ok
+test calls::tests::group_call_joins_writes_audio_and_reports ... ok
+test cdn::tests::decrypt_uses_offset_counter ... ok
+test calls::tests::control_channel_round_trips ... ok
+test constant::tests::round_trips_plain_ids ... ok
+test cdn::tests::verify_rejects_mismatch ... ok
+test cdn::tests::cdn_state_switches_and_refreshes ... ok
+test cdn::tests::verified_windows_evict_fifo ... ok
+test dcs::tests::constructs_plain_mtproxy_and_websocket_resolvers ... ok
+test dcs::tests::migrate_plan_resolves_the_target ... ok
+test dcs::tests::parses_migrate_errors ... ok
+test dcs::tests::production_list_resolves ... ok
+test dcs::tests::rejects_bad_dns_input ... ok
+test deeplink::tests::parses_tg_join ... ok
+test deeplink::tests::parses_tg_resolve ... ok
+test deeplink::tests::parses_web_links ... ok
+test deeplink::tests::rejects_non_deeplinks ... ok
+test downloader::tests::part_size_is_aligned_and_clamped ... ok
+test dcs::tests::decodes_dns_config_vector ... ok
+test entity::tests::entity_builder_applies_several_styles ... ok
+test entity::tests::entity_builder_tracks_utf16_offsets ... ok
+test entity::tests::parses_links_and_escapes ... ok
+test entity::tests::parses_markdown ... ok
+test entity::tests::parses_nested_entities ... ok
+test entity::tests::uses_utf16_offsets ... ok
+test env::tests::parses_valid_credentials ... ok
+test env::tests::rejects_incomplete_credentials ... ok
+test fileid::tests::builds_a_document_file_id ... ok
+test fileid::tests::builds_a_photo_file_id ... ok
+test fileid::tests::document_round_trips ... ok
+test fileid::tests::maps_to_input_locations ... ok
+test fileid::tests::photo_thumbnail_round_trips_with_source ... ok
+test fileid::tests::rle_round_trips_zero_runs ... ok
+test fileid::tests::web_location_round_trips ... ok
+test inline::tests::builds_an_article ... ok
+test json::tests::json_values_render_canonically ... ok
+test json::tests::parses_json_text ... ok
+test json::tests::type_names_resolve_from_the_generated_map ... ok
+test json::tests::objects_round_trip_through_json ... ok
+test json::tests::unknown_types_and_bad_bodies_are_rejected ... ok
+test keepalive::tests::backoff_grows_and_is_capped ... ok
+test keepalive::tests::missed_pong_marks_the_connection_dead_until_reconnect ... ok
+test keepalive::tests::pings_on_interval_and_detects_timeout ... ok
+test keepalive::tests::reconnect_reuses_the_session_with_backoff ... ok
+test markup::tests::builds_inline_rows ... ok
+test markup::tests::builds_reply_keyboard_with_options ... ok
+test markup::tests::builds_rich_inline_buttons_and_bot_menu ... ok
+test markup::tests::hide_and_force_reply_markups ... ok
+test md5::tests::matches_known_vectors ... ok
+test members::tests::maps_participant_statuses ... ok
+test message::tests::builder_carries_a_rich_message ... ok
+test message::tests::builder_carries_reply_and_schedule ... ok
+test message::tests::builder_sets_options ... ok
+test message::tests::builds_a_media_group ... ok
+test message::tests::builds_invoice_and_todo_media ... ok
+test message::tests::builds_send_media ... ok
+test message::tests::builds_staged_media ... ok
+test message::tests::builds_sticker_media ... ok
+test message::tests::builds_story_and_paid_media ... ok
+test message::tests::html_builder_parses_entities ... ok
+test message::tests::media_options_are_carried ... ok
+test middleware::tests::flood_wait_is_retried_then_surfaced ... ok
+test middleware::tests::tracer_records_calls ... ok
+test pagination::tests::cache_avoids_a_second_fetch ... ok
+test pagination::tests::cached_history_sends_the_hash_and_stops_on_not_modified ... ok
+test pagination::tests::drivers_drain_pages_in_order ... ok
+test pagination::tests::hasher_folds_values ... ok
+test pagination::tests::history_iter_pages_then_stops_on_a_short_page ... ok
+test pagination::tests::iterators_start_at_offset_zero ... ok
+test peers::tests::caches_and_refreshes_entities ... ok
+test peers::tests::entity_wrappers_produce_input_peers ... ok
+test peers::tests::memory_storage_round_trips ... ok
+test peers::tests::resolved_peer_maps_to_input_peer ... ok
+test pool::tests::factory_error_does_not_leak_capacity ... ok
+test pool::tests::reuses_idle_connections_up_to_capacity ... ok
+test pool::tests::router_replaces_dead_connections_and_retries_once ... ok
+test pool::tests::session_options_select_pfs_key ... ok
+test qr::tests::drive_login_loops_until_authorized ... ok
+test qr::tests::url_is_unpadded_base64url ... ok
+test rich::tests::builds_block_kinds ... ok
+test rich::tests::heading_builds_a_block ... ok
+test rich::tests::html_and_markdown_map_to_their_input_variants ... ok
+test secret::tests::a_tampered_message_fails_closed ... ok
+test secret::tests::both_directions_round_trip ... ok
+test secret::tests::round_trips_a_self_message ... ok
+test secret::tests::unaligned_input_is_rejected ... ok
+test session::tests::future_salts_advance_by_clock ... ok
+test session::tests::malformed_snapshots_fail_closed ... ok
+test session::tests::set_salt_discards_future_salts ... ok
+test session::tests::snapshot_round_trips_and_restores ... ok
+test storage::tests::decodes_telethon_sessions ... ok
+test storage::tests::file_round_trips_and_deletes ... ok
+test storage::tests::memory_round_trips_and_deletes ... ok
+test storage::tests::rejects_invalid_telethon_sessions ... ok
+test takeout::tests::all_sets_every_flag ... ok
+test tdesktop::tests::old_keys_server_is_deterministic ... ok
+test tdp::tests::renders_constructor_and_fields ... ok
+test tdp::tests::renders_named_fields ... ok
+test thumbnail::tests::expands_into_a_jpeg ... ok
+test thumbnail::tests::rejects_invalid_input ... ok
+test transport::tests::a_dropped_peer_reads_as_closed ... ok
+test transport::tests::duplex_moves_frames_both_ways ... ok
+test transport::tests::reader_drains_a_split_transport ... ok
+test transport::tests::reader_reports_closed_when_the_peer_drops ... ok
+test transport::tests::split_duplex_moves_frames_both_ways ... ok
+test unpack::tests::extracts_messages_from_updates ... ok
+test updates::tests::applies_in_order_and_buffers_ahead ... ok
+test updates::tests::extracts_pts_and_sorts ... ok
+test updates::tests::manager_orders_updates_and_recovers_gaps ... ok
+test updates::tests::manager_tracks_channel_gaps_and_storage ... ok
+test updates::tests::signals_persistent_gaps ... ok
+test updates::tests::state_storage_round_trips ... ok
+test uploader::tests::explicit_part_size_is_aligned ... ok
+test uploader::tests::part_size_grows_to_bound_the_part_count ... ok
+test uploader::tests::sources_materialize_to_bytes ... ok
+test ws::tests::base64_matches_known_vectors ... ok
+test ws::tests::reads_binary_and_rejects_text_frames ... ok
+test tdesktop::tests::reads_a_synthetic_tdata_directory ... ok
+test tdesktop::tests::local_key_is_deterministic ... ok
+
+test result: ok. 125 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.46s
+
+     Running tests/authorization.rs (target/debug/deps/authorization-a654035c52022142)
+
+running 7 tests
+test bot_sign_in_invalid_token_fails_closed ... ok

@@ -70,6 +70,10 @@ use rtd_tg::{
     PaymentsSaveStarGift, PaymentsTransferStarGift, PaymentsUpgradeStarGift,
 };
 use rtd_tg::{
+    InputStickerSet, MessagesGetAllStickers, MessagesGetPeerDialogs, MessagesGetStickerSet,
+    MessagesSearchStickerSets,
+};
+use rtd_tg::{
     MessagesCheckChatInvite, MessagesDeleteExportedChatInvite, MessagesEditExportedChatInvite,
     MessagesExportChatInvite, MessagesGetChatInviteImporters, MessagesGetExportedChatInvite,
     MessagesGetExportedChatInvites, MessagesHideAllChatJoinRequests, MessagesHideChatJoinRequest,
@@ -413,6 +417,68 @@ pub fn get_user_photos(
         max_id,
         limit,
     })))
+}
+
+/// Reads several dialogs at once (`messages.getPeerDialogs`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_peer_dialogs(invoker: &mut impl Invoker, peers: Vec<InputPeer>) -> Result<Object> {
+    let peers = peers
+        .into_iter()
+        .map(|peer| InputDialogPeer::InputDialogPeer {
+            peer: Box::new(peer),
+        })
+        .collect();
+    invoker.invoke(Method::MessagesGetPeerDialogs(Box::new(
+        MessagesGetPeerDialogs { peers },
+    )))
+}
+
+/// Reads a sticker set (`messages.getStickerSet`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_sticker_set(
+    invoker: &mut impl Invoker,
+    stickerset: InputStickerSet,
+    hash: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetStickerSet(Box::new(
+        MessagesGetStickerSet {
+            stickerset: Box::new(stickerset),
+            hash,
+        },
+    )))
+}
+
+/// Lists all installed sticker sets (`messages.getAllStickers`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_all_stickers(invoker: &mut impl Invoker, hash: i64) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetAllStickers(Box::new(
+        MessagesGetAllStickers { hash },
+    )))
+}
+
+/// Searches sticker sets (`messages.searchStickerSets`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn search_sticker_sets(invoker: &mut impl Invoker, query: &str, hash: i64) -> Result<Object> {
+    invoker.invoke(Method::MessagesSearchStickerSets(Box::new(
+        MessagesSearchStickerSets {
+            flags: 0,
+            exclude_featured: false,
+            q: query.to_owned(),
+            hash,
+        },
+    )))
 }
 
 /// Fetches messages by id (`messages.getMessages`).
@@ -3360,6 +3426,26 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "messages.getPeerDialogs",
+            description: "Read several dialogs at once",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getStickerSet",
+            description: "Read a sticker set",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getAllStickers",
+            description: "List installed sticker sets",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.searchStickerSets",
+            description: "Search sticker sets",
+            kind: OpKind::Read,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -3852,6 +3938,33 @@ mod tests {
         };
         let _ = super::get_full_channel(&mut fake, channel).expect("invoke");
         assert!(matches!(fake.seen, Some(Method::ChannelsGetFullChannel(_))));
+    }
+
+    #[test]
+    fn get_peer_dialogs_wraps_peers() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::get_peer_dialogs(&mut fake, vec![InputPeer::InputPeerSelf]).expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesGetPeerDialogs(request)) => assert_eq!(request.peers.len(), 1),
+            _ => panic!("expected messages.getPeerDialogs"),
+        }
+    }
+
+    #[test]
+    fn get_sticker_set_carries_the_hash() {
+        use rtd_tg::{InputStickerSet, Method};
+
+        let mut fake = Fake { seen: None };
+        let set = InputStickerSet::InputStickerSetShortName {
+            short_name: "tg".to_owned(),
+        };
+        let _ = super::get_sticker_set(&mut fake, set, 7).expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesGetStickerSet(request)) => assert_eq!(request.hash, 7),
+            _ => panic!("expected messages.getStickerSet"),
+        }
     }
 
     #[test]

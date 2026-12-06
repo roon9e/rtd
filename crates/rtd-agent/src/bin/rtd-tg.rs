@@ -12,8 +12,8 @@ use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
     AuthSentCode, DocumentAttribute, InputChannel, InputGroupCall, InputNotifyPeer, InputPeer,
-    InputPhoneCall, InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift, InputUser,
-    PhoneCallDiscardReason, SendMessageAction,
+    InputPhoneCall, InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift,
+    InputStickerSet, InputUser, PhoneCallDiscardReason, SendMessageAction,
 };
 
 fn main() -> ExitCode {
@@ -166,6 +166,11 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("full-chat") => full_chat(&args[1..]),
         Some("edit-data") => edit_data(&args[1..]),
         Some("user-photos") => user_photos(&args[1..]),
+        Some("peer-dialogs") => peer_dialogs(&args[1..]),
+        Some("sticker-set") => sticker_set(&args[1..]),
+        Some("sticker-set-id") => sticker_set_id(&args[1..]),
+        Some("all-stickers") => all_stickers(&args[1..]),
+        Some("search-stickers") => search_stickers(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1784,6 +1789,67 @@ fn user_photos(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `peer-dialogs <peer>...`.
+fn peer_dialogs(args: &[String]) -> Result<(), Error> {
+    let mut account = connect()?;
+    let mut peers = Vec::new();
+    for target in args.iter().filter(|arg| !arg.starts_with("--")) {
+        peers.push(input_peer(&mut account, target)?);
+    }
+    print_object(&ops::get_peer_dialogs(&mut account, peers)?);
+    Ok(())
+}
+
+/// `sticker-set <short-name> [--hash H]`.
+fn sticker_set(args: &[String]) -> Result<(), Error> {
+    let short_name =
+        first_positional(args).ok_or("usage: rtd-tg sticker-set <short-name> [--hash H]")?;
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let set = InputStickerSet::InputStickerSetShortName {
+        short_name: short_name.to_owned(),
+    };
+    print_object(&ops::get_sticker_set(&mut account, set, hash)?);
+    Ok(())
+}
+
+/// `sticker-set-id <id> <access-hash> [--hash H]`.
+fn sticker_set_id(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg sticker-set-id <id> <access-hash> [--hash H]";
+    let id = first_positional(args).ok_or(usage)?.parse::<i64>()?;
+    let access_hash = positional_at(args, 1).ok_or(usage)?.parse::<i64>()?;
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let set = InputStickerSet::InputStickerSetID { id, access_hash };
+    print_object(&ops::get_sticker_set(&mut account, set, hash)?);
+    Ok(())
+}
+
+/// `all-stickers [--hash H]`.
+fn all_stickers(args: &[String]) -> Result<(), Error> {
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::get_all_stickers(&mut account, hash)?);
+    Ok(())
+}
+
+/// `search-stickers <query> [--hash H]`.
+fn search_stickers(args: &[String]) -> Result<(), Error> {
+    let query = first_positional(args).ok_or("usage: rtd-tg search-stickers <query>")?;
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::search_sticker_sets(&mut account, query, hash)?);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -2142,6 +2208,9 @@ fn print_help() {
     println!("  pinned-dialogs [--folder N]");
     println!("  full-channel <channel> | full-chat <chat-id> | edit-data <peer> <msg-id>");
     println!("  user-photos <peer> [--offset N] [--limit N]");
+    println!("  peer-dialogs <peer>...          Read several dialogs at once");
+    println!("  sticker-set <short-name> | sticker-set-id <id> <access-hash>");
+    println!("  all-stickers [--hash H] | search-stickers <query> [--hash H]");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

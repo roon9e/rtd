@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use rtd_tg::{
     InputChannel, InputGroupCall, InputNotifyPeer, InputPeer, InputPhoneCall, InputSavedStarGift,
-    InputUser, PhoneCallDiscardReason,
+    InputStickerSet, InputUser, PhoneCallDiscardReason,
 };
 
 use crate::ops::{self, Invoker};
@@ -830,6 +830,22 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 i32_arg(args, "limit", 100),
             ))
         }
+        "messages.getPeerDialogs" => {
+            let peers = peers_arg(args, "peers", invoker)?;
+            call0(ops::get_peer_dialogs(invoker, peers))
+        }
+        "messages.getStickerSet" => {
+            let set = sticker_set(args)?;
+            call0(ops::get_sticker_set(invoker, set, i32_arg(args, "hash", 0)))
+        }
+        "messages.getAllStickers" => {
+            call0(ops::get_all_stickers(invoker, i64_arg(args, "hash", 0)))
+        }
+        "messages.searchStickerSets" => call0(ops::search_sticker_sets(
+            invoker,
+            &str_arg(args, "q")?,
+            i64_arg(args, "hash", 0),
+        )),
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;
@@ -985,6 +1001,40 @@ fn peer_target(target: &str, invoker: &mut impl Invoker) -> Result<InputPeer, St
     }
     let username = target.strip_prefix('@').unwrap_or(target);
     ops::resolve_username(invoker, username).map_err(|error| error.to_string())
+}
+
+/// Resolves an array of peer target strings.
+fn peers_arg(
+    args: &Value,
+    key: &str,
+    invoker: &mut impl Invoker,
+) -> Result<Vec<InputPeer>, String> {
+    let values = args
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("missing array {key}"))?;
+    let mut peers = Vec::with_capacity(values.len());
+    for value in values {
+        let target = value
+            .as_str()
+            .ok_or_else(|| format!("{key} must be an array of strings"))?;
+        peers.push(peer_target(target, invoker)?);
+    }
+    Ok(peers)
+}
+
+/// Builds a sticker-set reference from `short_name` or `id`.
+fn sticker_set(args: &Value) -> Result<InputStickerSet, String> {
+    if let Some(short_name) = opt_str(args, "short_name") {
+        return Ok(InputStickerSet::InputStickerSetShortName { short_name });
+    }
+    if let Some(id) = opt_i64(args, "id") {
+        return Ok(InputStickerSet::InputStickerSetID {
+            id,
+            access_hash: i64_arg(args, "access_hash", 0),
+        });
+    }
+    Err("sticker set requires short_name or id".to_owned())
 }
 
 /// Builds a reply/topic target from optional ids.
