@@ -85,8 +85,8 @@
 
 ## 11. Bots and inline (M10)
 
-- [ ] 11.1 Implement inline query, send inline result and answer callback/inline; verify each invocation
-- [ ] 11.2 Implement request callback answer, games (send/score/high-scores), bot commands and menu button; verify each invocation
+- [x] 11.1 Implement inline query (`getInlineBotResults`), send inline result (`sendInlineBotResult`) and request callback answer (`getBotCallbackAnswer`); verify each invocation (bot-side answer callback/inline deferred)
+- [ ] 11.2 Implement games (send/score/high-scores), bot commands and menu button; verify each invocation
 - [ ] 11.3 Implement web-app queries and authorization forms; verify each invocation
 - [ ] 11.4 Document bot/inline commands; verify the documented example matches CLI help
 

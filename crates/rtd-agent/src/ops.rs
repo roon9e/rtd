@@ -32,6 +32,9 @@ use rtd_tg::{
     MessagesMarkDialogUnread,
 };
 use rtd_tg::{
+    MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
+};
+use rtd_tg::{
     StoriesGetPeerStories, StoriesGetStoriesArchive, StoriesReadStories, StoriesSendReaction,
     StoriesSendStory,
 };
@@ -945,6 +948,83 @@ pub fn react_story(
     })))
 }
 
+/// Runs an inline query against a bot (`messages.getInlineBotResults`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn inline_query(
+    invoker: &mut impl Invoker,
+    bot: InputUser,
+    peer: InputPeer,
+    query: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetInlineBotResults(Box::new(
+        MessagesGetInlineBotResults {
+            flags: 0,
+            bot: Box::new(bot),
+            peer: Box::new(peer),
+            geo_point: None,
+            query: query.to_owned(),
+            offset: String::new(),
+        },
+    )))
+}
+
+/// Sends a chosen inline-bot result (`messages.sendInlineBotResult`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_inline_result(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    query_id: i64,
+    id: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendInlineBotResult(Box::new(
+        MessagesSendInlineBotResult {
+            flags: 0,
+            silent: false,
+            background: false,
+            clear_draft: false,
+            hide_via: false,
+            peer: Box::new(peer),
+            reply_to: None,
+            random_id: random_id(),
+            query_id,
+            id: id.to_owned(),
+            schedule_date: None,
+            send_as: None,
+            quick_reply_shortcut: None,
+            allow_paid_stars: None,
+        },
+    )))
+}
+
+/// Requests a bot callback answer (`messages.getBotCallbackAnswer`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn request_callback_answer(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    msg_id: i32,
+    data: Option<Vec<u8>>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetBotCallbackAnswer(Box::new(
+        MessagesGetBotCallbackAnswer {
+            flags: 0,
+            game: false,
+            peer: Box::new(peer),
+            msg_id,
+            data,
+            password: None,
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1278,6 +1358,21 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "stories.sendReaction",
             description: "React to a story",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getInlineBotResults",
+            description: "Query an inline bot",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.sendInlineBotResult",
+            description: "Send an inline-bot result",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getBotCallbackAnswer",
+            description: "Press a bot callback button",
             kind: OpKind::Write,
         },
     ]

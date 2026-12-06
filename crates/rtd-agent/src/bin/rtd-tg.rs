@@ -99,6 +99,9 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("read-stories") => read_stories(&args[1..]),
         Some("react-story") => react_story(&args[1..]),
         Some("send-story") => send_story(&args[1..]),
+        Some("inline-query") => inline_query(&args[1..]),
+        Some("send-inline") => send_inline(&args[1..]),
+        Some("callback") => callback(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -908,6 +911,56 @@ fn send_story(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `inline-query <bot> <query>`.
+fn inline_query(args: &[String]) -> Result<(), Error> {
+    let bot_target = first_positional(args).ok_or("usage: rtd-tg inline-query <bot> <query>")?;
+    let query = positional_at(args, 1).ok_or("usage: rtd-tg inline-query <bot> <query>")?;
+    let mut account = connect()?;
+    let bot = input_user(&mut account, bot_target)?;
+    print_object(&ops::inline_query(
+        &mut account,
+        bot,
+        InputPeer::InputPeerSelf,
+        query,
+    )?);
+    Ok(())
+}
+
+/// `send-inline <peer> <query-id> <result-id>`.
+fn send_inline(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg send-inline <peer> <qid> <rid>")?;
+    let query_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg send-inline <peer> <qid> <rid>")?
+        .parse::<i64>()?;
+    let result_id = positional_at(args, 2).ok_or("usage: rtd-tg send-inline <peer> <qid> <rid>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_inline_result(
+        &mut account,
+        peer,
+        query_id,
+        result_id,
+    )?);
+    Ok(())
+}
+
+/// `callback <peer> <msg-id>`.
+fn callback(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg callback <peer> <msg-id>")?;
+    let msg_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg callback <peer> <msg-id>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::request_callback_answer(
+        &mut account,
+        peer,
+        msg_id,
+        None,
+    )?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -1050,6 +1103,11 @@ fn print_help() {
     println!("  read-stories [peer] [--max-id N]");
     println!("  react-story <peer> <id> <emoji>");
     println!("  send-story <path> [--caption C] [--period SECONDS]");
+    println!();
+    println!("Bots:");
+    println!("  inline-query <bot> <query>      Query an inline bot");
+    println!("  send-inline <peer> <qid> <rid>  Send an inline result");
+    println!("  callback <peer> <msg-id>        Press a callback button");
     println!();
     println!("  config / version / help");
 }
