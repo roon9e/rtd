@@ -106,6 +106,8 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("quick-replies") => quick_replies(&args[1..]),
         Some("chat-links") => chat_links(),
         Some("resolve-link") => resolve_link(&args[1..]),
+        Some("catch-up") => catch_up(&args[1..]),
+        Some("export") => export(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -997,6 +999,37 @@ fn resolve_link(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `catch-up`.
+fn catch_up(_args: &[String]) -> Result<(), Error> {
+    let config = Config::from_env();
+    let cursor_path = std::path::PathBuf::from(format!("{}.cursor", config.session_path));
+    let cursor = rtd_agent::cursor::Cursor::load(&cursor_path);
+    let mut account = connect()?;
+    let object = ops::get_difference(&mut account, cursor.pts, cursor.qts, cursor.date)?;
+    if let Some(next) = rtd_agent::cursor::from_difference(&object) {
+        next.save(&cursor_path)?;
+    }
+    print_object(&object);
+    Ok(())
+}
+
+/// `export <peer> <path> [--limit N]`.
+fn export(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg export <peer> <path>")?;
+    let path = positional_at(args, 1).ok_or("usage: rtd-tg export <peer> <path>")?;
+    let limit = limit(args, 100);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::get_history(&mut account, peer, limit)?;
+    let json = rtd_client::json::format(&object);
+    std::fs::write(path, &json)?;
+    println!(
+        "{}",
+        serde_json::json!({ "path": path, "bytes": json.len() })
+    );
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -1150,6 +1183,10 @@ fn print_help() {
     println!("  quick-replies [--hash H]        List quick replies");
     println!("  chat-links                      List business chat links");
     println!("  resolve-link <slug>             Resolve a business chat link");
+    println!();
+    println!("Digests:");
+    println!("  catch-up                        Fetch missed updates since the cursor");
+    println!("  export <peer> <path> [--limit N]  Export a transcript");
     println!();
     println!("  config / version / help");
 }

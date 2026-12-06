@@ -7,6 +7,7 @@
 
 use rtd_client::Result;
 use rtd_client::message::{RequestBuilder, build_send_media, dice_media};
+use rtd_tg::UpdatesGetDifference;
 use rtd_tg::{
     AccountGetAuthorizations, AccountGetPrivacy, AccountResetAuthorization, AccountSetPrivacy,
     AuthLogOut, Chat, ContactsResolveUsername, HelpGetConfig, InputMedia, InputMessage, InputPeer,
@@ -1075,6 +1076,25 @@ pub fn resolve_business_chat_link(invoker: &mut impl Invoker, slug: &str) -> Res
     )))
 }
 
+/// Fetches updates since a cursor (`updates.getDifference`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_difference(invoker: &mut impl Invoker, pts: i32, qts: i32, date: i32) -> Result<Object> {
+    invoker.invoke(Method::UpdatesGetDifference(Box::new(
+        UpdatesGetDifference {
+            flags: 0,
+            pts,
+            pts_limit: None,
+            pts_total_limit: None,
+            date,
+            qts,
+            qts_limit: None,
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1443,6 +1463,11 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "account.resolveBusinessChatLink",
             description: "Resolve a business chat link",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "updates.getDifference",
+            description: "Fetch updates since a cursor",
             kind: OpKind::Read,
         },
     ]

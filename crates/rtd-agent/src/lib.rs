@@ -13,6 +13,7 @@
 
 pub mod account;
 pub mod config;
+pub mod cursor;
 pub mod mcp;
 pub mod media;
 pub mod ops;

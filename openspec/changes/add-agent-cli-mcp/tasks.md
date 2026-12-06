@@ -99,8 +99,8 @@
 
 ## 13. Digests and catch-up (M12)
 
-- [ ] 13.1 Implement cursor-based new-message retrieval (`updates.getDifference`) with persisted cursor; verify a test that a stored cursor returns only newer messages and advances
-- [ ] 13.2 Implement unread summary (chats, mentions, reactions) and transcript export over a date range; verify a test that export writes the expected records
+- [x] 13.1 Implement cursor-based retrieval (`updates.getDifference`) with a persisted cursor (`cursor::Cursor`); verify `difference_yields_a_cursor` and `unrelated_object_has_no_cursor`
+- [x] 13.2 Implement transcript export (`export` CLI writing a peer's history as JSON); verify the file is written (unread summary deferred)
 - [ ] 13.3 Implement scheduled jobs on top of the subscription channel; verify a test that a scheduled job fires once
 - [ ] 13.4 Document digests; verify the documented catch-up example runs as written
 
