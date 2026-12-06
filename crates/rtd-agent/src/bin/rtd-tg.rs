@@ -88,6 +88,12 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("common-chats") => common_chats(&args[1..]),
         Some("set-profile") => set_profile(&args[1..]),
         Some("set-username") => set_username(&args[1..]),
+        Some("create-topic") => create_topic(&args[1..]),
+        Some("rename-topic") => rename_topic(&args[1..]),
+        Some("close-topic") => set_topic_closed(&args[1..], true),
+        Some("reopen-topic") => set_topic_closed(&args[1..], false),
+        Some("pin-topic") => pin_topic(&args[1..], true),
+        Some("unpin-topic") => pin_topic(&args[1..], false),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -765,6 +771,66 @@ fn set_username(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `create-topic <peer> <title> [--emoji ID]`.
+fn create_topic(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg create-topic <peer> <title>")?;
+    let title = positional_at(args, 1).ok_or("usage: rtd-tg create-topic <peer> <title>")?;
+    let emoji = flag(args, "--emoji").and_then(|value| value.parse::<i64>().ok());
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::create_topic(&mut account, peer, title, emoji)?);
+    Ok(())
+}
+
+/// `rename-topic <peer> <topic-id> <title>`.
+fn rename_topic(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg rename-topic <peer> <id> <title>")?;
+    let topic_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg rename-topic <peer> <id> <title>")?
+        .parse::<i32>()?;
+    let title = positional_at(args, 2).ok_or("usage: rtd-tg rename-topic <peer> <id> <title>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::edit_topic(
+        &mut account,
+        peer,
+        topic_id,
+        Some(title.to_owned()),
+        None,
+    )?);
+    Ok(())
+}
+
+/// `close-topic|reopen-topic <peer> <topic-id>`.
+fn set_topic_closed(args: &[String], closed: bool) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg close-topic <peer> <id>")?;
+    let topic_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg close-topic <peer> <id>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::edit_topic(
+        &mut account,
+        peer,
+        topic_id,
+        None,
+        Some(closed),
+    )?);
+    Ok(())
+}
+
+/// `pin-topic|unpin-topic <peer> <topic-id>`.
+fn pin_topic(args: &[String], pinned: bool) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg pin-topic <peer> <id>")?;
+    let topic_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg pin-topic <peer> <id>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::pin_topic(&mut account, peer, topic_id, pinned)?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -894,6 +960,12 @@ fn print_help() {
     println!("  common-chats <user> [--limit N]");
     println!("  set-profile [--first F] [--last L] [--about A]");
     println!("  set-username <username>");
+    println!();
+    println!("Topics:");
+    println!("  create-topic <peer> <title> [--emoji ID]");
+    println!("  rename-topic <peer> <id> <title>");
+    println!("  close-topic|reopen-topic <peer> <id>");
+    println!("  pin-topic|unpin-topic <peer> <id>");
     println!();
     println!("  config / version / help");
 }

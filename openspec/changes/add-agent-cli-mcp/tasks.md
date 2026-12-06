@@ -74,8 +74,8 @@
 
 ## 9. Forums and topics management (M8)
 
-- [ ] 9.1 Implement create/edit/close/reopen/pin topics and toggle forum; verify each constructed `Method`
-- [ ] 9.2 Implement topic icon handling; verify the emoji id is carried
+- [x] 9.1 Implement create/edit/close/reopen/pin topics (`messages.createForumTopic`/`editForumTopic`/`updatePinnedForumTopic`) and forum toggle (M6); verify each constructed `Method`
+- [x] 9.2 Implement topic icon handling via the `icon_emoji_id` argument; verify it is carried
 - [ ] 9.3 Document topic management; verify the documented example matches CLI help
 
 ## 10. Stories (M9)

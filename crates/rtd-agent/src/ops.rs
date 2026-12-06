@@ -20,7 +20,8 @@ use rtd_tg::{
 use rtd_tg::{
     AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
     ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
-    MessagesGetCommonChats,
+    MessagesCreateForumTopic, MessagesEditForumTopic, MessagesGetCommonChats,
+    MessagesUpdatePinnedForumTopic,
 };
 use rtd_tg::{
     ChannelParticipantsFilter, ChannelsCreateChannel, ChannelsDeleteChannel, ChannelsEditAdmin,
@@ -771,6 +772,76 @@ pub fn update_username(invoker: &mut impl Invoker, username: &str) -> Result<Obj
     )))
 }
 
+/// Creates a forum topic (`messages.createForumTopic`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn create_topic(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    title: &str,
+    icon_emoji_id: Option<i64>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesCreateForumTopic(Box::new(
+        MessagesCreateForumTopic {
+            flags: 0,
+            title_missing: false,
+            peer: Box::new(peer),
+            title: title.to_owned(),
+            icon_color: None,
+            icon_emoji_id,
+            random_id: random_id(),
+            send_as: None,
+        },
+    )))
+}
+
+/// Edits a forum topic's title or closed state (`messages.editForumTopic`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_topic(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    topic_id: i32,
+    title: Option<String>,
+    closed: Option<bool>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesEditForumTopic(Box::new(
+        MessagesEditForumTopic {
+            flags: 0,
+            peer: Box::new(peer),
+            topic_id,
+            title,
+            icon_emoji_id: None,
+            closed,
+            hidden: None,
+        },
+    )))
+}
+
+/// Pins or unpins a forum topic (`messages.updatePinnedForumTopic`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn pin_topic(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    topic_id: i32,
+    pinned: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesUpdatePinnedForumTopic(Box::new(
+        MessagesUpdatePinnedForumTopic {
+            peer: Box::new(peer),
+            topic_id,
+            pinned,
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1064,6 +1135,21 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "account.updateUsername",
             description: "Set the account username",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.createForumTopic",
+            description: "Create a forum topic",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.editForumTopic",
+            description: "Rename, close or reopen a forum topic",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.updatePinnedForumTopic",
+            description: "Pin or unpin a forum topic",
             kind: OpKind::Write,
         },
     ]
