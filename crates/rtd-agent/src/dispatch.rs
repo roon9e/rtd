@@ -437,6 +437,28 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 bool_arg(args, "muted"),
             ))
         }
+        "payments.getStarGifts" => call0(ops::get_star_gifts(invoker, i32_arg(args, "hash", 0))),
+        "payments.getStarsGiftOptions" => call0(ops::get_stars_gift_options(invoker)),
+        "payments.getSavedStarGifts" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_saved_star_gifts(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "payments.getUniqueStarGift" => {
+            let slug = str_arg(args, "slug")?;
+            call0(ops::get_unique_star_gift(invoker, &slug))
+        }
+        "payments.getStarGiftCollections" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_star_gift_collections(
+                invoker,
+                peer,
+                i64_arg(args, "hash", 0),
+            ))
+        }
         other => Err(format!("tool {other:?} is not dispatched")),
     }
 }

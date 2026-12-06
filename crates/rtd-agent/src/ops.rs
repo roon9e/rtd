@@ -44,6 +44,10 @@ use rtd_tg::{
     MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
 };
 use rtd_tg::{
+    PaymentsGetSavedStarGifts, PaymentsGetStarGiftCollections, PaymentsGetStarGifts,
+    PaymentsGetStarsGiftOptions, PaymentsGetUniqueStarGift,
+};
+use rtd_tg::{
     StoriesGetPeerStories, StoriesGetStoriesArchive, StoriesReadStories, StoriesSendReaction,
     StoriesSendStory,
 };
@@ -1164,6 +1168,92 @@ pub fn join_group_call(
     })))
 }
 
+/// Lists the gift catalog (`payments.getStarGifts`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_star_gifts(invoker: &mut impl Invoker, hash: i32) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarGifts(Box::new(
+        PaymentsGetStarGifts { hash },
+    )))
+}
+
+/// Lists the star-gift options (`payments.getStarsGiftOptions`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_stars_gift_options(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarsGiftOptions(Box::new(
+        PaymentsGetStarsGiftOptions {
+            flags: 0,
+            user_id: None,
+        },
+    )))
+}
+
+/// Lists a peer's saved gifts (`payments.getSavedStarGifts`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_saved_star_gifts(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetSavedStarGifts(Box::new(
+        PaymentsGetSavedStarGifts {
+            flags: 0,
+            exclude_unsaved: false,
+            exclude_saved: false,
+            exclude_unlimited: false,
+            exclude_unique: false,
+            sort_by_value: false,
+            exclude_upgradable: false,
+            exclude_unupgradable: false,
+            peer_color_available: false,
+            exclude_hosted: false,
+            peer: Box::new(peer),
+            collection_id: None,
+            offset: String::new(),
+            limit,
+        },
+    )))
+}
+
+/// Reads a unique (NFT) gift (`payments.getUniqueStarGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_unique_star_gift(invoker: &mut impl Invoker, slug: &str) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetUniqueStarGift(Box::new(
+        PaymentsGetUniqueStarGift {
+            slug: slug.to_owned(),
+        },
+    )))
+}
+
+/// Lists a peer's gift collections (`payments.getStarGiftCollections`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_star_gift_collections(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    hash: i64,
+) -> Result<Object> {
+    invoker.invoke(Method::PaymentsGetStarGiftCollections(Box::new(
+        PaymentsGetStarGiftCollections {
+            peer: Box::new(peer),
+            hash,
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1553,6 +1643,31 @@ pub fn registry() -> &'static [OpSpec] {
             name: "phone.leaveGroupCall",
             description: "Leave a group call",
             kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "payments.getStarGifts",
+            description: "List the gift catalog",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getStarsGiftOptions",
+            description: "List star-gift options",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getSavedStarGifts",
+            description: "List a peer's saved gifts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getUniqueStarGift",
+            description: "Read a unique (NFT) gift",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.getStarGiftCollections",
+            description: "List a peer's gift collections",
+            kind: OpKind::Read,
         },
     ]
 }

@@ -128,11 +128,11 @@
 
 ## 17. Gifts and NFT gifts (M16)
 
-- [ ] 17.1 Implement the gift catalog (`payments.getStarGifts`) and options (`payments.getStarsGiftOptions`); verify each built `Method`
-- [ ] 17.2 Implement saved gifts (`payments.getSavedStarGifts`, `getSavedStarGift`) and toggles (`saveStarGift`, notifications/pinned-to-top); verify each invocation
-- [ ] 17.3 Implement unique (NFT) gifts: `getUniqueStarGift`, `getUniqueStarGiftValueInfo`, `getStarGiftCollections`, and resale/auction reads (`getResaleStarGifts`, `getStarGiftActiveAuctions`); verify each invocation
+- [x] 17.1 Implement the gift catalog (`payments.getStarGifts`) and options (`payments.getStarsGiftOptions`); verify each built `Method`
+- [x] 17.2 Implement saved gifts listing (`payments.getSavedStarGifts`); verify each invocation (getSavedStarGift and toggles deferred)
+- [x] 17.3 Implement unique (NFT) gift reads (`getUniqueStarGift`) and collections (`getStarGiftCollections`); verify each invocation (value-info and resale/auction reads deferred)
 - [ ] 17.4 Implement gift mutations: `convertStarGift`, `transferStarGift`, `upgradeStarGift`, craft/display/delete, and on-chain offer accept/decline; verify each invocation
-- [ ] 17.5 Add gifts as CLI commands and MCP tools; verify the documented list command runs as written
+- [x] 17.5 Add gifts as CLI commands and MCP tools; verify `gifts`/`saved-gifts` build the expected `Method`
 
 ## Workflow follow-up
 

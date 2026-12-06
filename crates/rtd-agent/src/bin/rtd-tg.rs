@@ -112,6 +112,11 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("discard-call") => discard_call(&args[1..]),
         Some("group-leave") => group_leave(&args[1..]),
         Some("group-join") => group_join(&args[1..]),
+        Some("gifts") => gifts(&args[1..]),
+        Some("gift-options") => gift_options(),
+        Some("saved-gifts") => saved_gifts(&args[1..]),
+        Some("unique-gift") => unique_gift(&args[1..]),
+        Some("gift-collections") => gift_collections(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -1100,6 +1105,53 @@ fn group_join(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `gifts [--hash H]`.
+fn gifts(args: &[String]) -> Result<(), Error> {
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::get_star_gifts(&mut account, hash)?);
+    Ok(())
+}
+
+/// `gift-options`.
+fn gift_options() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_stars_gift_options(&mut account)?);
+    Ok(())
+}
+
+/// `saved-gifts [peer] [--limit N]`.
+fn saved_gifts(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_saved_star_gifts(&mut account, peer, limit)?);
+    Ok(())
+}
+
+/// `unique-gift <slug>`.
+fn unique_gift(args: &[String]) -> Result<(), Error> {
+    let slug = first_positional(args).ok_or("usage: rtd-tg unique-gift <slug>")?;
+    let mut account = connect()?;
+    print_object(&ops::get_unique_star_gift(&mut account, slug)?);
+    Ok(())
+}
+
+/// `gift-collections [peer] [--hash H]`.
+fn gift_collections(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).unwrap_or("me");
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_star_gift_collections(&mut account, peer, hash)?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -1262,6 +1314,13 @@ fn print_help() {
     println!("  discard-call <id> <hash> <duration> [--busy]");
     println!("  group-join <id> <hash> <params> [--muted]");
     println!("  group-leave <id> <hash> <source>");
+    println!();
+    println!("Gifts:");
+    println!("  gifts [--hash H]                List the gift catalog");
+    println!("  gift-options                    List star-gift options");
+    println!("  saved-gifts [peer] [--limit N]  List a peer's saved gifts");
+    println!("  unique-gift <slug>              Read a unique (NFT) gift");
+    println!("  gift-collections [peer] [--hash H]");
     println!();
     println!("  config / version / help");
 }
