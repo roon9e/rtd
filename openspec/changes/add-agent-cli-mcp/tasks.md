@@ -93,8 +93,8 @@
 ## 12. Business (M11)
 
 - [ ] 12.1 Implement work hours, greeting and away messages; verify each constructed `Method`
-- [ ] 12.2 Implement quick replies (get/update) and business chat links (create/get/resolve); verify each invocation
-- [ ] 12.3 Implement connected-bots listing and reaction-notify settings; verify through the fake `Invoker`
+- [x] 12.2 Implement quick replies (get) and business chat links (get/resolve); verify each invocation (create/update deferred)
+- [x] 12.3 Implement connected-bots listing; verify through the fake `Invoker` (reaction-notify settings deferred)
 - [ ] 12.4 Document business commands; verify the documented example matches CLI help
 
 ## 13. Digests and catch-up (M12)

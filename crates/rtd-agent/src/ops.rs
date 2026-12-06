@@ -18,6 +18,10 @@ use rtd_tg::{
     Method, Object, Peer, Reaction, SendMessageAction, User,
 };
 use rtd_tg::{
+    AccountGetBusinessChatLinks, AccountGetConnectedBots, AccountResolveBusinessChatLink,
+    MessagesGetQuickReplies,
+};
+use rtd_tg::{
     AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
     ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
     MessagesCreateForumTopic, MessagesEditForumTopic, MessagesGetCommonChats,
@@ -1025,6 +1029,52 @@ pub fn request_callback_answer(
     )))
 }
 
+/// Lists connected business bots (`account.getConnectedBots`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_connected_bots(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::AccountGetConnectedBots(Box::new(
+        AccountGetConnectedBots,
+    )))
+}
+
+/// Lists the account's quick replies (`messages.getQuickReplies`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_quick_replies(invoker: &mut impl Invoker, hash: i64) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetQuickReplies(Box::new(
+        MessagesGetQuickReplies { hash },
+    )))
+}
+
+/// Lists the account's business chat links (`account.getBusinessChatLinks`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_business_chat_links(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::AccountGetBusinessChatLinks(Box::new(
+        AccountGetBusinessChatLinks,
+    )))
+}
+
+/// Resolves a business chat link (`account.resolveBusinessChatLink`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn resolve_business_chat_link(invoker: &mut impl Invoker, slug: &str) -> Result<Object> {
+    invoker.invoke(Method::AccountResolveBusinessChatLink(Box::new(
+        AccountResolveBusinessChatLink {
+            slug: slug.to_owned(),
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1374,6 +1424,26 @@ pub fn registry() -> &'static [OpSpec] {
             name: "messages.getBotCallbackAnswer",
             description: "Press a bot callback button",
             kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.getConnectedBots",
+            description: "List connected business bots",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getQuickReplies",
+            description: "List quick replies",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "account.getBusinessChatLinks",
+            description: "List business chat links",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "account.resolveBusinessChatLink",
+            description: "Resolve a business chat link",
+            kind: OpKind::Read,
         },
     ]
 }

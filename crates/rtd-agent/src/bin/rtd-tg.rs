@@ -102,6 +102,10 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("inline-query") => inline_query(&args[1..]),
         Some("send-inline") => send_inline(&args[1..]),
         Some("callback") => callback(&args[1..]),
+        Some("business-bots") => business_bots(),
+        Some("quick-replies") => quick_replies(&args[1..]),
+        Some("chat-links") => chat_links(),
+        Some("resolve-link") => resolve_link(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -961,6 +965,38 @@ fn callback(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `business-bots`.
+fn business_bots() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_connected_bots(&mut account)?);
+    Ok(())
+}
+
+/// `quick-replies [--hash H]`.
+fn quick_replies(args: &[String]) -> Result<(), Error> {
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::get_quick_replies(&mut account, hash)?);
+    Ok(())
+}
+
+/// `chat-links`.
+fn chat_links() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_business_chat_links(&mut account)?);
+    Ok(())
+}
+
+/// `resolve-link <slug>`.
+fn resolve_link(args: &[String]) -> Result<(), Error> {
+    let slug = first_positional(args).ok_or("usage: rtd-tg resolve-link <slug>")?;
+    let mut account = connect()?;
+    print_object(&ops::resolve_business_chat_link(&mut account, slug)?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -1108,6 +1144,12 @@ fn print_help() {
     println!("  inline-query <bot> <query>      Query an inline bot");
     println!("  send-inline <peer> <qid> <rid>  Send an inline result");
     println!("  callback <peer> <msg-id>        Press a callback button");
+    println!();
+    println!("Business:");
+    println!("  business-bots                   List connected business bots");
+    println!("  quick-replies [--hash H]        List quick replies");
+    println!("  chat-links                      List business chat links");
+    println!("  resolve-link <slug>             Resolve a business chat link");
     println!();
     println!("  config / version / help");
 }
