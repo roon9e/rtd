@@ -16,3 +16,9 @@ pub mod config;
 pub mod mcp;
 pub mod ops;
 pub mod runtime;
+
+/// The crate-wide boxed error type.
+pub type Error = Box<dyn std::error::Error + Send + Sync>;
+
+/// The crate-wide result alias.
+pub type Result<T> = std::result::Result<T, Error>;

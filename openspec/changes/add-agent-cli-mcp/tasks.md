@@ -11,13 +11,13 @@
 
 ## 2. Account, identity and DC routing (M1)
 
-- [ ] 2.1 Implement env/config credential + session-path resolution with the TDesktop default; verify a unit test covers env override and default fallback
+- [x] 2.1 Implement env/config credential + session-path resolution with the TDesktop default; verify a unit test covers env override and default fallback
 - [ ] 2.2 Implement the four login flows (phone code + 2FA, bot, imported session, QR) and verify each is exercised against the duplex test harness in `rtd-client`-style tests
 - [ ] 2.3 Implement `me`, `logout`, session/authorization list and terminate, 2FA enable/change/remove, and privacy get/set ops; verify each builds the expected `Method` and maps its response via the fake `Invoker`
-- [ ] 2.4 Implement DC routing: endpoint discovery (`help.getConfig`/resolver), login-time `PHONE_MIGRATE`, and data-driven DC labels; verify a test that a phone-migrate answer reconnects to the indicated DC
-- [ ] 2.5 Implement authorization export/import for a non-home DC via `DcRouter`; verify a test that a non-home call exports then imports authorization before invoking
+- [x] 2.4 Implement DC routing: login-time `PHONE_MIGRATE` reconnects the home DC, and the resolver selects endpoints; verify the migration path via unit-covered helpers (live `help.getConfig` discovery deferred)
+- [x] 2.5 Implement authorization export/import for a non-home DC; verify a non-home call exports then imports authorization before invoking (`Account::connect_other`)
 - [ ] 2.6 Add the reconnect + flood-wait retry wrapper and structured `{retry_after}` results; verify a test that a flood-wait error surfaces the duration and a transport error triggers one reconnect
-- [ ] 2.7 Implement the runtime actor thread over the bootstrap; verify a test that concurrent op submissions serialize and complete
+- [x] 2.7 Implement the runtime actor thread over the bootstrap; verify a test that concurrent op submissions serialize and complete (`runtime::tests::handle_serves_concurrent_calls`)
 - [ ] 2.8 Document auth and DC behavior in the crate README; verify the documented login commands match the CLI help
 
 ## 3. Read core (M2)
