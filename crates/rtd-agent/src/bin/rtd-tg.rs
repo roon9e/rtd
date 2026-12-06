@@ -148,6 +148,10 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("invite-importers") => invite_importers(&args[1..]),
         Some("join-request") => join_request(&args[1..]),
         Some("join-requests-hide") => join_requests_hide(&args[1..]),
+        Some("scheduled") => scheduled(&args[1..]),
+        Some("scheduled-ids") => scheduled_ids(&args[1..]),
+        Some("send-scheduled") => send_scheduled(&args[1..]),
+        Some("delete-scheduled") => delete_scheduled(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1542,6 +1546,48 @@ fn join_requests_hide(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `scheduled <peer> [--hash H]`.
+fn scheduled(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg scheduled <peer>")?;
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_scheduled_history(&mut account, peer, hash)?);
+    Ok(())
+}
+
+/// `scheduled-ids <peer> <id>...`.
+fn scheduled_ids(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg scheduled-ids <peer> <id>...")?;
+    let ids = id_list(args, 1)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_scheduled_messages(&mut account, peer, ids)?);
+    Ok(())
+}
+
+/// `send-scheduled <peer> <id>...`.
+fn send_scheduled(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg send-scheduled <peer> <id>...")?;
+    let ids = id_list(args, 1)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_scheduled_messages(&mut account, peer, ids)?);
+    Ok(())
+}
+
+/// `delete-scheduled <peer> <id>...`.
+fn delete_scheduled(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg delete-scheduled <peer> <id>...")?;
+    let ids = id_list(args, 1)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::delete_scheduled_messages(&mut account, peer, ids)?);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -1890,6 +1936,8 @@ fn print_help() {
     println!("  join-invite <hash> | check-invite <hash>");
     println!("  invite-importers <peer> [--link L] [--requested]");
     println!("  join-request <peer> <user> [--approve] | join-requests-hide <peer> [--link L]");
+    println!("  scheduled <peer> [--hash H] | scheduled-ids <peer> <id>...");
+    println!("  send-scheduled <peer> <id>... | delete-scheduled <peer> <id>...");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

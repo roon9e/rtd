@@ -28,6 +28,8 @@
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/
   `getExportedChatInvite`/`editExportedChatInvite`/`deleteExportedChatInvite`/`importChatInvite`/
   `checkChatInvite`/`getChatInviteImporters`/`hideChatJoinRequest`/`hideAllChatJoinRequests`.
+- Scheduled messages: `messages.getScheduledHistory`/`getScheduledMessages`/
+  `sendScheduledMessages`/`deleteScheduledMessages`.
 
 ### Library
 

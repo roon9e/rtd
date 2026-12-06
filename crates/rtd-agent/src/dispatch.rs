@@ -715,6 +715,38 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 bool_arg(args, "approve"),
             ))
         }
+        "messages.getScheduledHistory" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_scheduled_history(
+                invoker,
+                peer,
+                i64_arg(args, "hash", 0),
+            ))
+        }
+        "messages.getScheduledMessages" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_scheduled_messages(
+                invoker,
+                peer,
+                vec_i32(args, "ids")?,
+            ))
+        }
+        "messages.sendScheduledMessages" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_scheduled_messages(
+                invoker,
+                peer,
+                vec_i32(args, "ids")?,
+            ))
+        }
+        "messages.deleteScheduledMessages" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::delete_scheduled_messages(
+                invoker,
+                peer,
+                vec_i32(args, "ids")?,
+            ))
+        }
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;

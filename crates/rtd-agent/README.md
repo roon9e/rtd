@@ -24,7 +24,8 @@ cargo build -p rtd-agent
 - **Auth** — `login sendcode|code|bot`, `me`, `logout`, `sessions [revoke]`, `privacy get`.
 - **Read** — `resolve`, `dialogs`, `history`, `topics`, `search`, `search-global`, `mentions`.
 - **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
-  `pin`/`unpin`, `send-file`, `download-media`.
+  `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`, `send-scheduled`/
+  `delete-scheduled`.
 - **Chats** — `join`, `leave`, `create-group`, `create-channel`, `participants`, `admin-log`,
   `kick`/`unban`, `promote`, `slow-mode`, `forum`, `delete-history`, `archive`/`unarchive`,
   `create-invite`/`invites`/`invite`/`edit-invite`/`revoke-invite`, `join-invite`/`check-invite`,

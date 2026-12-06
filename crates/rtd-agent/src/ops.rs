@@ -68,6 +68,10 @@ use rtd_tg::{
     MessagesImportChatInvite,
 };
 use rtd_tg::{
+    MessagesDeleteScheduledMessages, MessagesGetScheduledHistory, MessagesGetScheduledMessages,
+    MessagesSendScheduledMessages,
+};
+use rtd_tg::{
     MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
 };
 use rtd_tg::{
@@ -2184,6 +2188,78 @@ pub fn hide_all_join_requests(
     )))
 }
 
+/// Reads a peer's scheduled messages (`messages.getScheduledHistory`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_scheduled_history(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    hash: i64,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetScheduledHistory(Box::new(
+        MessagesGetScheduledHistory {
+            peer: Box::new(peer),
+            hash,
+        },
+    )))
+}
+
+/// Reads specific scheduled messages (`messages.getScheduledMessages`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_scheduled_messages(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    ids: Vec<i32>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetScheduledMessages(Box::new(
+        MessagesGetScheduledMessages {
+            peer: Box::new(peer),
+            id: ids,
+        },
+    )))
+}
+
+/// Sends scheduled messages immediately (`messages.sendScheduledMessages`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_scheduled_messages(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    ids: Vec<i32>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendScheduledMessages(Box::new(
+        MessagesSendScheduledMessages {
+            peer: Box::new(peer),
+            id: ids,
+        },
+    )))
+}
+
+/// Deletes scheduled messages (`messages.deleteScheduledMessages`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_scheduled_messages(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    ids: Vec<i32>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesDeleteScheduledMessages(Box::new(
+        MessagesDeleteScheduledMessages {
+            peer: Box::new(peer),
+            id: ids,
+        },
+    )))
+}
+
 /// Reads a channel's boost status (`premium.getBoostsStatus`).
 ///
 /// # Errors
@@ -2929,6 +3005,26 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.getScheduledHistory",
+            description: "List a peer's scheduled messages",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getScheduledMessages",
+            description: "Read specific scheduled messages",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.sendScheduledMessages",
+            description: "Send scheduled messages now",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.deleteScheduledMessages",
+            description: "Delete scheduled messages",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -3343,6 +3439,21 @@ mod tests {
         match fake.seen {
             Some(Method::MessagesImportChatInvite(request)) => assert_eq!(request.hash, "abc123"),
             _ => panic!("expected messages.importChatInvite"),
+        }
+    }
+
+    #[test]
+    fn delete_scheduled_messages_carries_ids() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::delete_scheduled_messages(&mut fake, InputPeer::InputPeerSelf, vec![3, 4])
+            .expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesDeleteScheduledMessages(request)) => {
+                assert_eq!(request.id, vec![3, 4]);
+            }
+            _ => panic!("expected messages.deleteScheduledMessages"),
         }
     }
 
