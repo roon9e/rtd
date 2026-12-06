@@ -60,6 +60,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("search") => search(&args[1..]),
         Some("search-global") => search_global(&args[1..]),
         Some("mentions") => mentions(&args[1..]),
+        Some("unread-summary") => unread_summary(&args[1..]),
         Some("send") => send(&args[1..]),
         Some("dice") => dice(&args[1..]),
         Some("edit") => edit(&args[1..]),
@@ -795,6 +796,102 @@ fn download_media(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `unread-summary [--limit N]` — list dialogs with unread state.
+fn unread_summary(args: &[String]) -> Result<(), Error> {
+    let limit = limit(args, 100);
+    let mut account = connect()?;
+    let object = ops::get_dialogs(&mut account, limit)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&unread_summary_of(&object))?
+    );
+    Ok(())
+}
+
+/// Builds a JSON array of unread dialogs from a `messages.getDialogs` result.
+fn unread_summary_of(object: &rtd_tg::Object) -> serde_json::Value {
+    use rtd_tg::{Chat, Dialog, MessagesDialogs, Peer, User};
+
+    let rtd_tg::Object::MessagesDialogs(page) = object else {
+        return serde_json::Value::Array(Vec::new());
+    };
+    let (dialogs, chats, users) = match page.as_ref() {
+        MessagesDialogs::Dialogs {
+            dialogs,
+            chats,
+            users,
+            ..
+        }
+        | MessagesDialogs::DialogsSlice {
+            dialogs,
+            chats,
+            users,
+            ..
+        } => (dialogs, chats, users),
+        MessagesDialogs::DialogsNotModified { .. } => {
+            return serde_json::Value::Array(Vec::new());
+        }
+    };
+
+    let mut names: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
+    for user in users {
+        if let User::User {
+            id,
+            first_name,
+            last_name,
+            ..
+        } = user
+        {
+            let name = format!(
+                "{} {}",
+                first_name.as_deref().unwrap_or(""),
+                last_name.as_deref().unwrap_or("")
+            );
+            names.insert(*id, name.trim().to_owned());
+        }
+    }
+    for chat in chats {
+        let (id, title) = match chat {
+            Chat::Chat { id, title, .. }
+            | Chat::Channel { id, title, .. }
+            | Chat::ChatForbidden { id, title }
+            | Chat::ChannelForbidden { id, title, .. } => (*id, title.clone()),
+            _ => continue,
+        };
+        names.insert(id, title);
+    }
+
+    let mut entries = Vec::new();
+    for dialog in dialogs {
+        let Dialog::Dialog {
+            peer,
+            unread_count,
+            unread_mentions_count,
+            unread_reactions_count,
+            ..
+        } = dialog
+        else {
+            continue;
+        };
+        if *unread_count == 0 && *unread_mentions_count == 0 && *unread_reactions_count == 0 {
+            continue;
+        }
+        let peer_id = match peer.as_ref() {
+            Peer::PeerUser { user_id } => *user_id,
+            Peer::PeerChat { chat_id } => *chat_id,
+            Peer::PeerChannel { channel_id } => *channel_id,
+        };
+        entries.push(serde_json::json!({
+            "peer_id": peer_id,
+            "name": names.get(&peer_id).cloned().unwrap_or_default(),
+            "unread": unread_count,
+            "mentions": unread_mentions_count,
+            "reactions": unread_reactions_count,
+        }));
+    }
+    serde_json::Value::Array(entries)
+}
+
 /// Returns the first message in a `messages.getMessages` result.
 fn first_message(object: &rtd_tg::Object) -> Option<&rtd_tg::Message> {
     let rtd_tg::Object::MessagesMessages(page) = object else {
@@ -869,23 +966,43 @@ fn leave(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// `participants <channel> [--limit N]`.
+/// `participants <channel> [--offset N] [--limit N]`.
 fn participants(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg participants <channel>")?;
+    let offset = flag(args, "--offset")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
     let limit = limit(args, 20);
     let mut account = connect()?;
     let channel = input_channel(&mut account, target)?;
-    print_object(&ops::get_participants(&mut account, channel, limit)?);
+    print_object(&ops::get_participants(
+        &mut account,
+        channel,
+        offset,
+        limit,
+    )?);
     Ok(())
 }
 
-/// `admin-log <channel> [--limit N]`.
+/// `admin-log <channel> [--max-id A] [--min-id B] [--limit N]`.
 fn admin_log(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg admin-log <channel>")?;
+    let max_id = flag(args, "--max-id")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let min_id = flag(args, "--min-id")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
     let limit = limit(args, 20);
     let mut account = connect()?;
     let channel = input_channel(&mut account, target)?;
-    print_object(&ops::get_admin_log(&mut account, channel, limit)?);
+    print_object(&ops::get_admin_log(
+        &mut account,
+        channel,
+        max_id,
+        min_id,
+        limit,
+    )?);
     Ok(())
 }
 
@@ -2644,6 +2761,7 @@ fn print_help() {
     println!("  search <peer> <query> [--limit N]");
     println!("  search-global <query> [--limit N]");
     println!("  mentions <peer> [--limit N]");
+    println!("  unread-summary [--limit N]      Summarize unread dialogs");
     println!();
     println!("Write:");
     println!("  send <peer> <text> [--topic ID] [--reply ID] [--schedule TS] [--silent]");
@@ -2663,8 +2781,8 @@ fn print_help() {
     println!("  join <channel> / leave <channel>");
     println!("  create-group <title> <user>...   Create a basic group");
     println!("  create-channel <title> [--about A] [--broadcast|--megagroup|--forum]");
-    println!("  participants <channel> [--limit N]");
-    println!("  admin-log <channel> [--limit N]");
+    println!("  participants <channel> [--offset N] [--limit N]");
+    println!("  admin-log <channel> [--max-id A] [--min-id B] [--limit N]");
     println!("  kick|unban <channel> <user>      Ban or unban a member");
     println!("  promote <channel> <user> [--rank R]");
     println!("  slow-mode <channel> <seconds>");

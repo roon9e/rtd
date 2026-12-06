@@ -118,7 +118,7 @@ pub use qr::{LoginToken, drive_login, login_url};
 pub use rich::RichMessage;
 #[cfg(feature = "ntp")]
 pub use rtd_util::NtpClock;
-pub use secret::SecretChat;
+pub use secret::{SecretChat, SecretFileKey};
 pub use session::{ClientSession, SaltStore, SessionData};
 pub use storage::{FileStorage, ImportedSession, MemoryStorage, Storage, decode_telethon};
 pub use takeout::TakeoutConfig;

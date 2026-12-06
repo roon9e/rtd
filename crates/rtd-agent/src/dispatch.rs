@@ -7,8 +7,9 @@
 use serde_json::Value;
 
 use rtd_tg::{
-    InputChannel, InputGroupCall, InputNotifyPeer, InputPeer, InputPhoneCall, InputSavedStarGift,
-    InputStickerSet, InputUser, PhoneCallDiscardReason,
+    InputChannel, InputEncryptedChat, InputEncryptedFile, InputGroupCall, InputNotifyPeer,
+    InputPeer, InputPhoneCall, InputSavedStarGift, InputStickerSet, InputUser,
+    PhoneCallDiscardReason,
 };
 
 use crate::ops::{self, Invoker};
@@ -268,6 +269,7 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             call0(ops::get_participants(
                 invoker,
                 channel,
+                i32_arg(args, "offset", 0),
                 i32_arg(args, "limit", 20),
             ))
         }
@@ -276,6 +278,8 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             call0(ops::get_admin_log(
                 invoker,
                 channel,
+                i64_arg(args, "max_id", 0),
+                i64_arg(args, "min_id", 0),
                 i32_arg(args, "limit", 20),
             ))
         }
@@ -855,6 +859,25 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 &str_arg(args, "url")?,
                 bool_arg(args, "as_document"),
                 &opt_str(args, "caption").unwrap_or_default(),
+            ))
+        }
+        "messages.sendEncryptedFile" => {
+            let peer = InputEncryptedChat {
+                chat_id: i32_arg(args, "chat_id", 0),
+                access_hash: i64_arg(args, "chat_access_hash", 0),
+            };
+            let file = InputEncryptedFile::InputEncryptedFile {
+                id: i64_arg(args, "file_id", 0),
+                access_hash: i64_arg(args, "file_access_hash", 0),
+            };
+            let data = rtd_client::json::base64_decode(&str_arg(args, "data")?)
+                .ok_or("data must be base64")?;
+            call0(ops::send_encrypted_file(
+                invoker,
+                peer,
+                i64_arg(args, "random_id", 0),
+                data,
+                file,
             ))
         }
         "messages.requestWebView" => {
@@ -1479,5 +1502,29 @@ mod tests {
         )
         .expect("dispatch");
         assert!(text.contains("messages.sendMessage"), "unexpected: {text}");
+    }
+
+    #[test]
+    fn discovery_is_enough_to_build_a_call() {
+        // An agent with no Telegram-API prior knowledge can find a method and
+        // its required fields, then build a valid call.
+        let found = rtd_json::search_methods("sendMessage", 10);
+        assert!(
+            found
+                .iter()
+                .any(|method| method["name"] == "messages.sendMessage")
+        );
+        let described = rtd_json::describe("messages.sendMessage").expect("describe");
+        let signature = described["signature"].as_str().expect("signature");
+        assert!(signature.contains("peer"), "{signature}");
+        assert!(signature.contains("message"), "{signature}");
+        assert!(signature.contains("random_id"), "{signature}");
+        let value = json!({
+            "@type": "messages.sendMessage",
+            "peer": {"@type": "inputPeerSelf"},
+            "message": "hi",
+            "random_id": 1,
+        });
+        assert!(rtd_json::decode_method(&value).is_ok());
     }
 }

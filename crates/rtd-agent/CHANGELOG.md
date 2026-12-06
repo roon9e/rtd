@@ -49,6 +49,10 @@
   (`account.updateBusiness*`).
 - Games and mini-apps: `messages.sendGame` (`send-game`) and `messages.requestAppWebView`
   (`app-web-view`).
+- Secret-chat files: `rtd_client::SecretFileKey` (AES-256-IGE file cipher + md5 fingerprint) and
+  `messages.sendEncryptedFile`.
+- Pagination and digests: `channels.getParticipants --offset` and `channels.getAdminLog
+  --max-id/--min-id`; an `unread-summary` command aggregating per-dialog unread state.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

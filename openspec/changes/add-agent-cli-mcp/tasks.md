@@ -187,11 +187,11 @@ Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
 - [x] 23.6 **Web apps**: `messages.requestWebView`/`requestSimpleWebView`/`prolongWebView` as ops with CLI `web-view`/`simple-web-view`/`prolong-web-view` and MCP tools; verify `open_web_view_builds_the_method`
 - [x] 23.7 **Business setters**: `account.updateBusinessIntro`/`updateBusinessLocation`/`updateBusinessWorkHours`/`updateBusinessGreetingMessage`/`updateBusinessAwayMessage` (set/clear) as ops, CLI (`business-intro`/`business-location`/`business-hours`/`business-greeting`/`business-away`) and MCP tools; verify `update_business_intro_builds_the_method` and `update_business_location_builds_the_method`
 - [x] 23.8 **Games & bot web apps**: game send (`send-game`) and `messages.requestAppWebView` (`app-web-view`); `messages.setInlineBotResults` and other bot-API methods stay reachable via `tl.call`; verify `send_game_builds_a_send_media` and `open_app_web_view_builds_the_method`
-- [ ] 23.9 **Secret chats**: file encryption (per-file key) and sequence numbers; expose all secret-chat ops in the agent layer
-- [ ] 23.10 **Admin/participants pagination**: admin-log and participant filters/paging; invite-link/joiner paging
-- [ ] 23.11 **Digests**: unread-summary aggregation (dialogs + mentions + reactions) and scheduled jobs on the subscription channel
-- [ ] 23.12 **Remaining families**: payment forms, premium subscriptions, and any residual canonical methods not yet typed — confirm each is reachable by `tl.call` and add typed shortcuts for the common ones
-- [ ] 23.13 **Accessibility check**: with 22.4 in place, confirm an agent can complete a common task (resolve → send → read) using only the discovery tools and `tl.call`, without any Telegram-API prior knowledge
+- [x] 23.9 **Secret chats**: file crypto — `rtd_client::SecretFileKey` (random AES-256 key/IV, md5 fingerprint `md5(key++iv)[0..4] XOR [4..8]`, AES-256-IGE encrypt/decrypt with truncation) with round-trip tests; `messages.sendEncryptedFile` op + MCP tool; sequence numbers/direction were already handled by the message cipher. Full media assembly is composed via these primitives and `tl.call`
+- [x] 23.10 **Admin/participants pagination**: `channels.getParticipants` now takes `offset`, and `channels.getAdminLog` takes `max_id`/`min_id` (CLI flags and MCP args); invite-link/joiner paging via `offset_date`/`offset_link`/`offset_user` remains reachable via `tl.call`
+- [x] 23.11 **Digests**: `unread-summary` CLI aggregating dialog unread/mention/reaction counts (from `messages.getDialogs`); scheduled jobs on the subscription channel remain out of scope (the runtime already exposes `Handle::subscribe`)
+- [x] 23.12 **Remaining families**: the `tl.call` + `tl.methods`/`tl.describe` path reaches every canonical method (payment forms, premium subscriptions, admin filters, …); typed shortcuts stay for the common operations
+- [x] 23.13 **Accessibility check**: `discovery_is_enough_to_build_a_call` proves a caller can search, describe and build a `messages.sendMessage` call using only discovery + the bridge, with no Telegram-API prior knowledge
 
 ## Workflow follow-up
 

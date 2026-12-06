@@ -75,8 +75,8 @@ use rtd_tg::{
 };
 use rtd_tg::{InputBotApp, MessagesRequestAppWebView};
 use rtd_tg::{
-    InputEncryptedChat, MessagesAcceptEncryption, MessagesRequestEncryption, MessagesSendEncrypted,
-    MessagesSendEncryptedService,
+    InputEncryptedChat, InputEncryptedFile, MessagesAcceptEncryption, MessagesRequestEncryption,
+    MessagesSendEncrypted, MessagesSendEncryptedFile, MessagesSendEncryptedService,
 };
 use rtd_tg::{InputGeoPoint, Poll, PollAnswer, TextWithEntities};
 use rtd_tg::{
@@ -1366,13 +1366,14 @@ pub fn edit_banned(
 pub fn get_participants(
     invoker: &mut impl Invoker,
     channel: InputChannel,
+    offset: i32,
     limit: i32,
 ) -> Result<Object> {
     invoker.invoke(Method::ChannelsGetParticipants(Box::new(
         ChannelsGetParticipants {
             channel: Box::new(channel),
             filter: Box::new(ChannelParticipantsFilter::ChannelParticipantsRecent),
-            offset: 0,
+            offset,
             limit,
             hash: 0,
         },
@@ -1387,6 +1388,8 @@ pub fn get_participants(
 pub fn get_admin_log(
     invoker: &mut impl Invoker,
     channel: InputChannel,
+    max_id: i64,
+    min_id: i64,
     limit: i32,
 ) -> Result<Object> {
     invoker.invoke(Method::ChannelsGetAdminLog(Box::new(ChannelsGetAdminLog {
@@ -1395,8 +1398,8 @@ pub fn get_admin_log(
         q: String::new(),
         events_filter: None,
         admins: None,
-        max_id: 0,
-        min_id: 0,
+        max_id,
+        min_id,
         limit,
     })))
 }
@@ -2342,6 +2345,33 @@ pub fn send_encrypted_service(
             peer: Box::new(peer),
             random_id,
             data,
+        },
+    )))
+}
+
+/// Sends an encrypted file reference (`messages.sendEncryptedFile`).
+///
+/// `data` is the encrypted `DecryptedMessage` naming the file, and `file` the
+/// uploaded encrypted blob (see `rtd_client::SecretFileKey` for encryption).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_encrypted_file(
+    invoker: &mut impl Invoker,
+    peer: InputEncryptedChat,
+    random_id: i64,
+    data: Vec<u8>,
+    file: InputEncryptedFile,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendEncryptedFile(Box::new(
+        MessagesSendEncryptedFile {
+            flags: 0,
+            silent: false,
+            peer: Box::new(peer),
+            random_id,
+            data,
+            file: Box::new(file),
         },
     )))
 }
@@ -3931,6 +3961,11 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.sendEncryptedFile",
+            description: "Send an encrypted file reference in a secret chat",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "messages.requestWebView",
             description: "Open a bot web app",
             kind: OpKind::Write,
@@ -4907,6 +4942,27 @@ mod tests {
         assert!(matches!(
             fake.seen,
             Some(Method::MessagesRequestEncryption(_))
+        ));
+    }
+
+    #[test]
+    fn send_encrypted_file_builds_the_method() {
+        use rtd_tg::{InputEncryptedChat, InputEncryptedFile};
+
+        let mut fake = Fake { seen: None };
+        let peer = InputEncryptedChat {
+            chat_id: 1,
+            access_hash: 2,
+        };
+        let file = InputEncryptedFile::InputEncryptedFile {
+            id: 3,
+            access_hash: 4,
+        };
+        let _ =
+            super::send_encrypted_file(&mut fake, peer, 5, vec![1, 2, 3], file).expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::MessagesSendEncryptedFile(_))
         ));
     }
 

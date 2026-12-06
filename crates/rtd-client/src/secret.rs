@@ -149,11 +149,81 @@ impl SecretChat {
     }
 }
 
+/// A one-time AES key for a secret-chat file (`core.telegram.org/api/end-to-end`).
+///
+/// Secret-chat files are encrypted with a random 256-bit key and IV, unrelated
+/// to the chat's shared key; the key and IV travel inside the encrypted media
+/// and the fingerprint identifies the uploaded blob.
+pub struct SecretFileKey {
+    /// The 256-bit AES key.
+    key: [u8; 32],
+    /// The 256-bit AES initialization vector.
+    iv: [u8; 32],
+}
+
+impl SecretFileKey {
+    /// Generates a random key and IV.
+    #[must_use]
+    pub fn generate() -> Self {
+        let mut key = [0u8; 32];
+        key.copy_from_slice(&random_bytes(32));
+        let mut iv = [0u8; 32];
+        iv.copy_from_slice(&random_bytes(32));
+        Self { key, iv }
+    }
+
+    /// Returns `(key, iv)` to send in the encrypted media.
+    #[must_use]
+    pub fn key_iv(&self) -> (&[u8; 32], &[u8; 32]) {
+        (&self.key, &self.iv)
+    }
+
+    /// Returns the file fingerprint: `md5(key ++ iv)[0..4] XOR md5(key ++ iv)[4..8]`.
+    #[must_use]
+    pub fn fingerprint(&self) -> [u8; 4] {
+        let mut input = Vec::with_capacity(64);
+        input.extend_from_slice(&self.key);
+        input.extend_from_slice(&self.iv);
+        let digest = crate::md5::md5(&input);
+        let mut out = [0u8; 4];
+        for (index, byte) in out.iter_mut().enumerate() {
+            *byte = digest[index] ^ digest[index + 4];
+        }
+        out
+    }
+
+    /// Encrypts `data` with AES-256-IGE, padding to a 16-byte boundary with
+    /// random bytes.
+    #[must_use]
+    pub fn encrypt(&self, data: &[u8]) -> Vec<u8> {
+        let mut buffer = data.to_vec();
+        let padding = 16 - (buffer.len() % 16);
+        buffer.extend_from_slice(&random_bytes(padding));
+        ige_encrypt(&self.key, &self.iv, &mut buffer);
+        buffer
+    }
+
+    /// Decrypts `data` and truncates the result to `size` bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Decode`] when `data` is not block aligned.
+    pub fn decrypt(&self, data: &[u8], size: usize) -> Result<Vec<u8>> {
+        if !data.len().is_multiple_of(16) {
+            return Err(Error::Decode("secret file is not block aligned".to_owned()));
+        }
+        let mut buffer = data.to_vec();
+        ige_decrypt(&self.key, &self.iv, &mut buffer);
+        buffer.truncate(size.min(buffer.len()));
+        Ok(buffer)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use num_bigint::BigUint;
 
-    use super::SecretChat;
+    use super::{SecretChat, SecretFileKey};
 
     fn shared() -> BigUint {
         // A 256-byte shared secret.
@@ -197,5 +267,29 @@ mod tests {
     fn unaligned_input_is_rejected() {
         let chat = SecretChat::from_shared(&shared(), true);
         assert!(chat.decrypt(&[0u8; 20]).is_err());
+    }
+
+    #[test]
+    fn file_round_trips_and_truncates() {
+        let key = SecretFileKey::generate();
+        let plaintext = b"a secret file payload of some length";
+        let encrypted = key.encrypt(plaintext);
+        assert!(encrypted.len().is_multiple_of(16));
+        assert!(encrypted.len() >= plaintext.len());
+        let decrypted = key.decrypt(&encrypted, plaintext.len()).expect("decrypt");
+        assert_eq!(decrypted, plaintext);
+    }
+
+    #[test]
+    fn file_fingerprint_is_stable_and_four_bytes() {
+        let key = SecretFileKey::generate();
+        assert_eq!(key.fingerprint(), key.fingerprint());
+        assert_eq!(key.fingerprint().len(), 4);
+    }
+
+    #[test]
+    fn file_decrypt_rejects_unaligned_input() {
+        let key = SecretFileKey::generate();
+        assert!(key.decrypt(&[0u8; 20], 20).is_err());
     }
 }

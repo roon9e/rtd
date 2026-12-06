@@ -22,7 +22,8 @@ cargo build -p rtd-agent
 `rtd-tg help` lists everything. Command groups:
 
 - **Auth** — `login sendcode|code|bot`, `login qr`, `me`, `logout`, `sessions [revoke]`, `privacy get`.
-- **Read** — `resolve`, `dialogs`, `history`, `topics`, `search`, `search-global`, `mentions`.
+- **Read** — `resolve`, `dialogs`, `history`, `topics`, `search`, `search-global`, `mentions`,
+  `unread-summary`.
 - **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
   `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`, `send-scheduled`/
   `delete-scheduled`, `send-poll`, `send-geo`, `send-venue`, `send-contact`.
