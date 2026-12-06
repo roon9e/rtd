@@ -30,6 +30,7 @@ pub mod media;
 pub mod members;
 pub mod message;
 pub mod middleware;
+pub mod mux;
 pub mod pagination;
 pub mod peers;
 pub mod pool;
@@ -101,6 +102,7 @@ pub use message::{
 pub use middleware::{Delay, FloodWait, Middleware, RateLimit, ThreadDelay, Trace, Tracer};
 #[cfg(feature = "otel")]
 pub use middleware::{OtelMetrics, OtelTracer};
+pub use mux::MuxClient;
 pub use pagination::{
     BlockedIter, DialogsIter, Hasher, HistoryIter, ParticipantsIter, PhotosIter, Query, QueryCache,
     SearchIter, cached, fetch_all, fetch_dialogs, fetch_featured_stickers, fetch_history,
@@ -121,8 +123,9 @@ pub use takeout::TakeoutConfig;
 pub use tdesktop::{Account as TdesktopAccount, TdesktopError, read as read_tdesktop};
 pub use thumbnail::{ThumbnailError, expand as expand_thumbnail};
 pub use transport::{
-    DuplexReader, DuplexStream, DuplexWriter, Framed, ReadTransport, ReadWrite, Reader,
-    TcpTransport, Transport, WriteTransport, connect_tcp, dial_tcp,
+    ConnectionClose, DuplexReader, DuplexStream, DuplexWriter, Framed, ReadTransport, ReadWrite,
+    Reader, SplitConnection, TcpTransport, Transport, WriteTransport, connect_tcp,
+    connect_tcp_split, dial_tcp,
 };
 pub use unpack::{messages, messages_from_updates, update_message};
 pub use updates::{

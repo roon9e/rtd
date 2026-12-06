@@ -213,6 +213,47 @@ pub fn connect_tcp(
     Framed::new(Box::new(stream) as Box<dyn ReadWrite>, codec, false)
 }
 
+/// A split connection: independent read and write transports plus a closer.
+pub struct SplitConnection {
+    /// The read half.
+    pub read: TcpTransport,
+    /// The write half.
+    pub write: TcpTransport,
+    /// Shuts the socket down so a reader can unblock.
+    pub close: ConnectionClose,
+}
+
+/// Dials `address` and returns a read/write pair of framed transports over one
+/// plain connection, for the multiplexed client [`crate::mux::MuxClient`].
+///
+/// The connection is not obfuscated, because splitting an obfuscated stream is a
+/// separate concern. The framing header is written once, on the write half.
+///
+/// # Errors
+///
+/// Returns [`Error::Io`] when the socket cannot be created or cloned, or
+/// [`Error::Transport`] when the header cannot be written.
+pub fn connect_tcp_split(address: &str, codec: CodecKind) -> Result<SplitConnection> {
+    let socket = std::net::TcpStream::connect(address)?;
+    socket.set_nodelay(true)?;
+    let read_socket = socket.try_clone()?;
+    let close = ConnectionClose(socket.try_clone()?);
+    let write = Framed::new(Box::new(socket) as Box<dyn ReadWrite>, codec, true)?;
+    let read = Framed::new(Box::new(read_socket) as Box<dyn ReadWrite>, codec, false)?;
+    Ok(SplitConnection { read, write, close })
+}
+
+/// A handle that shuts a split connection down, unblocking its reader.
+#[derive(Debug)]
+pub struct ConnectionClose(std::net::TcpStream);
+
+impl ConnectionClose {
+    /// Shuts the connection down in both directions.
+    pub fn close(&self) {
+        let _ = self.0.shutdown(std::net::Shutdown::Both);
+    }
+}
+
 /// Dials `address` and applies the MTProxy layer selected by `secret`.
 ///
 /// Unlike [`connect_tcp`], this selects FakeTLS for an `ee` secret and derives
