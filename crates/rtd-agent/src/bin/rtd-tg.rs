@@ -10,8 +10,9 @@ use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
-    AuthSentCode, DocumentAttribute, InputChannel, InputPeer, InputPrivacyKey, InputPrivacyRule,
-    InputReplyTo, InputUser, SendMessageAction,
+    AuthSentCode, DocumentAttribute, InputChannel, InputGroupCall, InputPeer, InputPhoneCall,
+    InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputUser, PhoneCallDiscardReason,
+    SendMessageAction,
 };
 
 fn main() -> ExitCode {
@@ -108,6 +109,9 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("resolve-link") => resolve_link(&args[1..]),
         Some("catch-up") => catch_up(&args[1..]),
         Some("export") => export(&args[1..]),
+        Some("discard-call") => discard_call(&args[1..]),
+        Some("group-leave") => group_leave(&args[1..]),
+        Some("group-join") => group_join(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -1030,6 +1034,72 @@ fn export(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `discard-call <call-id> <access-hash> <duration> [--busy]`.
+fn discard_call(args: &[String]) -> Result<(), Error> {
+    let id = positional_at(args, 0)
+        .ok_or("usage: rtd-tg discard-call <id> <hash> <duration>")?
+        .parse::<i64>()?;
+    let access_hash = positional_at(args, 1)
+        .ok_or("usage: rtd-tg discard-call <id> <hash> <duration>")?
+        .parse::<i64>()?;
+    let duration = positional_at(args, 2)
+        .ok_or("usage: rtd-tg discard-call <id> <hash> <duration>")?
+        .parse::<i32>()?;
+    let reason = if has_flag(args, "--busy") {
+        PhoneCallDiscardReason::PhoneCallDiscardReasonBusy
+    } else {
+        PhoneCallDiscardReason::PhoneCallDiscardReasonHangup
+    };
+    let mut account = connect()?;
+    let peer = InputPhoneCall { id, access_hash };
+    print_object(&ops::discard_call(
+        &mut account,
+        peer,
+        duration,
+        reason,
+        false,
+    )?);
+    Ok(())
+}
+
+/// `group-leave <call-id> <access-hash> <source>`.
+fn group_leave(args: &[String]) -> Result<(), Error> {
+    let id = positional_at(args, 0)
+        .ok_or("usage: rtd-tg group-leave <id> <hash> <source>")?
+        .parse::<i64>()?;
+    let access_hash = positional_at(args, 1)
+        .ok_or("usage: rtd-tg group-leave <id> <hash> <source>")?
+        .parse::<i64>()?;
+    let source = positional_at(args, 2)
+        .ok_or("usage: rtd-tg group-leave <id> <hash> <source>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let call = InputGroupCall::InputGroupCall { id, access_hash };
+    print_object(&ops::leave_group_call(&mut account, call, source)?);
+    Ok(())
+}
+
+/// `group-join <call-id> <access-hash> <params-json> [--muted]`.
+fn group_join(args: &[String]) -> Result<(), Error> {
+    let id = positional_at(args, 0)
+        .ok_or("usage: rtd-tg group-join <id> <hash> <params>")?
+        .parse::<i64>()?;
+    let access_hash = positional_at(args, 1)
+        .ok_or("usage: rtd-tg group-join <id> <hash> <params>")?
+        .parse::<i64>()?;
+    let params = positional_at(args, 2).ok_or("usage: rtd-tg group-join <id> <hash> <params>")?;
+    let mut account = connect()?;
+    let call = InputGroupCall::InputGroupCall { id, access_hash };
+    print_object(&ops::join_group_call(
+        &mut account,
+        call,
+        InputPeer::InputPeerSelf,
+        params,
+        has_flag(args, "--muted"),
+    )?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -1187,6 +1257,11 @@ fn print_help() {
     println!("Digests:");
     println!("  catch-up                        Fetch missed updates since the cursor");
     println!("  export <peer> <path> [--limit N]  Export a transcript");
+    println!();
+    println!("Calls:");
+    println!("  discard-call <id> <hash> <duration> [--busy]");
+    println!("  group-join <id> <hash> <params> [--muted]");
+    println!("  group-leave <id> <hash> <source>");
     println!();
     println!("  config / version / help");
 }

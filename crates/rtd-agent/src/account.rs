@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use rtd_client::calls::DhConfig;
 use rtd_client::dcs::{Resolver as _, StaticResolver, migrate_target};
 use rtd_client::storage::{FileStorage, Storage};
 use rtd_client::uploader::Uploader;
@@ -421,6 +422,61 @@ impl Account {
                 Err(error) => return Err(error),
             }
         }
+    }
+
+    /// Fetches the call DH configuration (`messages.getDhConfig`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    pub fn fetch_dh_config(&mut self) -> Result<(DhConfig, Vec<u8>)> {
+        rtd_client::calls::fetch_dh_config(&mut self.home)
+            .map_err(|error| -> Error { Box::new(error) })
+    }
+
+    /// Places a call (`phone.requestCall`), committing to `g_a_hash`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    pub fn request_call(
+        &mut self,
+        user: rtd_tg::InputUser,
+        random_id: i32,
+        g_a_hash: Vec<u8>,
+        video: bool,
+    ) -> Result<rtd_tg::PhonePhoneCall> {
+        rtd_client::calls::request_call(&mut self.home, user, random_id, g_a_hash, video)
+            .map_err(|error| -> Error { Box::new(error) })
+    }
+
+    /// Accepts an incoming call (`phone.acceptCall`) with `g_b`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    pub fn accept_call(
+        &mut self,
+        peer: rtd_tg::InputPhoneCall,
+        g_b: Vec<u8>,
+    ) -> Result<rtd_tg::PhonePhoneCall> {
+        rtd_client::calls::accept_call(&mut self.home, peer, g_b)
+            .map_err(|error| -> Error { Box::new(error) })
+    }
+
+    /// Confirms a call's shared key (`phone.confirmCall`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    pub fn confirm_call(
+        &mut self,
+        peer: rtd_tg::InputPhoneCall,
+        g_a: Vec<u8>,
+        key_fingerprint: i64,
+    ) -> Result<rtd_tg::PhonePhoneCall> {
+        rtd_client::calls::confirm_call(&mut self.home, peer, g_a, key_fingerprint)
+            .map_err(|error| -> Error { Box::new(error) })
     }
 
     /// Returns the client for `dc`, exporting/importing authorization on demand.

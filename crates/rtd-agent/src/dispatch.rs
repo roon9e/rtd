@@ -6,7 +6,9 @@
 
 use serde_json::Value;
 
-use rtd_tg::{InputChannel, InputPeer, InputUser};
+use rtd_tg::{
+    InputChannel, InputGroupCall, InputPeer, InputPhoneCall, InputUser, PhoneCallDiscardReason,
+};
 
 use crate::ops::{self, Invoker};
 
@@ -392,6 +394,49 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             i32_arg(args, "qts", 0),
             i32_arg(args, "date", 0),
         )),
+        "phone.discardCall" => {
+            let peer = InputPhoneCall {
+                id: i64_arg(args, "call_id", 0),
+                access_hash: i64_arg(args, "access_hash", 0),
+            };
+            let reason = if bool_arg(args, "busy") {
+                PhoneCallDiscardReason::PhoneCallDiscardReasonBusy
+            } else {
+                PhoneCallDiscardReason::PhoneCallDiscardReasonHangup
+            };
+            call0(ops::discard_call(
+                invoker,
+                peer,
+                i32_arg(args, "duration", 0),
+                reason,
+                bool_arg(args, "video"),
+            ))
+        }
+        "phone.leaveGroupCall" => {
+            let call = InputGroupCall::InputGroupCall {
+                id: i64_arg(args, "call_id", 0),
+                access_hash: i64_arg(args, "access_hash", 0),
+            };
+            call0(ops::leave_group_call(
+                invoker,
+                call,
+                i32_arg(args, "source", 0),
+            ))
+        }
+        "phone.joinGroupCall" => {
+            let call = InputGroupCall::InputGroupCall {
+                id: i64_arg(args, "call_id", 0),
+                access_hash: i64_arg(args, "access_hash", 0),
+            };
+            let params = str_arg(args, "params")?;
+            call0(ops::join_group_call(
+                invoker,
+                call,
+                InputPeer::InputPeerSelf,
+                &params,
+                bool_arg(args, "muted"),
+            ))
+        }
         other => Err(format!("tool {other:?} is not dispatched")),
     }
 }

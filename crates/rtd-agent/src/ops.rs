@@ -37,6 +37,10 @@ use rtd_tg::{
     MessagesMarkDialogUnread,
 };
 use rtd_tg::{
+    DataJSON, InputGroupCall, InputPhoneCall, PhoneCallDiscardReason, PhoneDiscardCall,
+    PhoneJoinGroupCall, PhoneLeaveGroupCall,
+};
+use rtd_tg::{
     MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
 };
 use rtd_tg::{
@@ -1095,6 +1099,71 @@ pub fn get_difference(invoker: &mut impl Invoker, pts: i32, qts: i32, date: i32)
     )))
 }
 
+/// Discards or ends a call (`phone.discardCall`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn discard_call(
+    invoker: &mut impl Invoker,
+    peer: InputPhoneCall,
+    duration: i32,
+    reason: PhoneCallDiscardReason,
+    video: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::PhoneDiscardCall(Box::new(PhoneDiscardCall {
+        flags: 0,
+        video,
+        peer: Box::new(peer),
+        duration,
+        reason: Box::new(reason),
+        connection_id: 0,
+    })))
+}
+
+/// Leaves a group call (`phone.leaveGroupCall`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn leave_group_call(
+    invoker: &mut impl Invoker,
+    call: InputGroupCall,
+    source: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::PhoneLeaveGroupCall(Box::new(PhoneLeaveGroupCall {
+        call: Box::new(call),
+        source,
+    })))
+}
+
+/// Joins a group call (`phone.joinGroupCall`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn join_group_call(
+    invoker: &mut impl Invoker,
+    call: InputGroupCall,
+    join_as: InputPeer,
+    params: &str,
+    muted: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::PhoneJoinGroupCall(Box::new(PhoneJoinGroupCall {
+        flags: 0,
+        muted,
+        video_stopped: false,
+        call: Box::new(call),
+        join_as: Box::new(join_as),
+        invite_hash: None,
+        public_key: None,
+        block: None,
+        params: Box::new(DataJSON {
+            data: params.to_owned(),
+        }),
+    })))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -1469,6 +1538,21 @@ pub fn registry() -> &'static [OpSpec] {
             name: "updates.getDifference",
             description: "Fetch updates since a cursor",
             kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "phone.discardCall",
+            description: "End a call",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "phone.joinGroupCall",
+            description: "Join a group call",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "phone.leaveGroupCall",
+            description: "Leave a group call",
+            kind: OpKind::Write,
         },
     ]
 }

@@ -113,8 +113,8 @@
 
 ## 15. Calls (M14)
 
-- [ ] 15.1 Implement place/answer/confirm/discard one-to-one calls on top of `rtd-client::calls`; verify each invocation
-- [ ] 15.2 Implement group-call join/leave and participant listing; verify each invocation
+- [x] 15.1 Wire place/accept/confirm via `Account::{fetch_dh_config,request_call,accept_call,confirm_call}` and `phone.discardCall`; verify the built `Method` (call setup state persistence deferred)
+- [x] 15.2 Implement group-call join/leave (`phone.joinGroupCall`/`leaveGroupCall`); verify each invocation (participant listing deferred)
 - [ ] 15.3 Document call commands; verify the documented example matches CLI help
 
 ## 16. Hardening and release (M15)
