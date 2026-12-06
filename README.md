@@ -60,7 +60,7 @@ Tooling:
 | `rtd-codegen` | the multi-layer TL code generator (tool) |
 | `rtd-layerhooks`, `rtd-layerhooks-registry` | hand-written per-layer conversion hooks |
 | `rtd` | facade re-exporting the public surface |
-| `fuzz` | `cargo-fuzz` targets (standalone, not a workspace member) |
+| `fuzz` | `cargo-fuzz` targets (standalone, not a workspace member; nightly toolchain) |
 
 Applications:
 

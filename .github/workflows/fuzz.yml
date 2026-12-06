@@ -2,18 +2,22 @@ name: fuzz
 
 # Bounded fuzzing is deliberately *not* a required check: it runs on a nightly
 # toolchain for a fixed wall-clock budget and never blocks a merge. It lives
-# outside `ci.yml` so a fuzz failure cannot mask the required gates.
+# outside `ci.yml` so a fuzz failure cannot mask the required gates; a failure
+# still fails this scheduled run and opens or updates a tracking issue rather
+# than passing silently.
 on:
   workflow_dispatch:
   schedule:
     # Nightly at 04:00 UTC.
     - cron: "0 4 * * *"
 
+permissions:
+  contents: read
+
 jobs:
   fuzz:
     name: fuzz ${{ matrix.target }}
     runs-on: ubuntu-latest
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -36,3 +40,29 @@ jobs:
       - name: Run ${{ matrix.target }} for a bounded time
         working-directory: fuzz
         run: cargo fuzz run ${{ matrix.target }} -- -max_total_time=90 -rss_limit_mb=2048
+
+  # A failed fuzz run must not pass silently: surface it in the tracker. One job
+  # handles this so the two matrix targets cannot open two issues.
+  notify:
+    name: notify on failure
+    needs: fuzz
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="nightly fuzz run failed"
+          body="The nightly fuzz run failed. See $RUN_URL"
+          repo="$GITHUB_REPOSITORY"
+          existing=$(gh issue list --repo "$repo" --state open \
+            --search "in:title $title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$repo" --body "$body"
+          else
+            gh issue create --repo "$repo" --title "$title" --body "$body"
+          fi

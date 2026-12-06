@@ -1,0 +1,7 @@
+# The fuzz crate is standalone and needs the nightly toolchain: cargo-fuzz builds
+# with nightly-only `-Z` flags (e.g. `-Zsanitizer=address`). The repository root
+# pins stable, and rustup walks up from the working directory, so without this
+# file `cargo fuzz` would select stable and fail to build. Keeping the override
+# here scopes nightly to the fuzz crate only.
+[toolchain]
+channel = "nightly"
