@@ -193,6 +193,13 @@ Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
 - [x] 23.12 **Remaining families**: the `tl.call` + `tl.methods`/`tl.describe` path reaches every canonical method (payment forms, premium subscriptions, admin filters, …); typed shortcuts stay for the common operations
 - [x] 23.13 **Accessibility check**: `discovery_is_enough_to_build_a_call` proves a caller can search, describe and build a `messages.sendMessage` call using only discovery + the bridge, with no Telegram-API prior knowledge
 
+## 24. Wallet and gift sending (M22)
+
+- [x] 24.1 Wallet reads: `wallet.getState` and `wallet.getTransactions` (inbound/outbound) as ops, CLI (`wallet`, `wallet-tx`) and MCP tools; verify `wallet_get_state_builds_the_method` and `wallet_get_transactions_builds_the_method`
+- [x] 24.2 Send GRAM/TON: `wallet.sendTransfer` (caller supplies the signed external-message body) as op, CLI (`send-gram`) and MCP tool; verify `wallet_send_transfer_builds_the_method`
+- [x] 24.3 Buy+send gifts: `payments.checkCanSendGift`, `payments.sendGift` (getPaymentForm→sendStarsForm with `inputInvoiceStarGift`) and `payments.sendGiftResale` (unique/NFT via `inputInvoiceStarGiftResale`); CLI (`check-gift`, `send-gift`, `send-gift-resale`) and MCP tools; verify `check_can_send_gift_builds_the_method` and `send_star_gift_fetches_the_payment_form`
+- [x] 24.4 Events: `updateWalletState`/`updateStarsBalance`/`messageActionGramTransfer` and the rest are already forwarded as `notifications/rtd/update`, so a 3rd-party script owns the receive-GRAM→send-gift policy (this crate is the capability layer only)
+
 ## Workflow follow-up
 
 - Sync the delta specs into `openspec/specs/` (new `agent-cli`, `agent-mcp`; updated `secret-chats`) and archive the change after review.

@@ -134,6 +134,12 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("transfer-gift") => transfer_gift(&args[1..]),
         Some("display-gift") => display_gift(&args[1..]),
         Some("delete-gift") => delete_gift(&args[1..]),
+        Some("wallet") => wallet(),
+        Some("wallet-tx") => wallet_tx(&args[1..]),
+        Some("send-gram") => send_gram(&args[1..]),
+        Some("check-gift") => check_gift(&args[1..]),
+        Some("send-gift") => send_gift(&args[1..]),
+        Some("send-gift-resale") => send_gift_resale(&args[1..]),
         Some("invoke") => invoke(&args[1..]),
         Some("call") => call(&args[1..]),
         Some("methods") => methods(&args[1..]),
@@ -1701,6 +1707,95 @@ fn delete_gift(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `wallet` — read the internal wallet state.
+fn wallet() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::wallet_get_state(&mut account)?);
+    Ok(())
+}
+
+/// `wallet-tx [--inbound] [--outbound] [--limit N]`.
+fn wallet_tx(args: &[String]) -> Result<(), Error> {
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    print_object(&ops::wallet_get_transactions(
+        &mut account,
+        has_flag(args, "--inbound"),
+        has_flag(args, "--outbound"),
+        "",
+        limit,
+    )?);
+    Ok(())
+}
+
+/// `send-gram <user> <data-base64>` — send GRAM/TON from the internal wallet.
+fn send_gram(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-gram <user> <data-base64>";
+    let target = first_positional(args).ok_or(usage)?;
+    let data = rtd_client::json::base64_decode(positional_at(args, 1).ok_or(usage)?)
+        .ok_or("data must be base64")?;
+    let random_id = flag(args, "--random-id")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or_else(|| now_unix().wrapping_mul(1000));
+    let mut account = connect()?;
+    let user = input_user(&mut account, target)?;
+    print_object(&ops::wallet_send_transfer(
+        &mut account,
+        user,
+        random_id,
+        data,
+    )?);
+    Ok(())
+}
+
+/// `check-gift <gift-id>`.
+fn check_gift(args: &[String]) -> Result<(), Error> {
+    let gift_id = first_positional(args)
+        .ok_or("usage: rtd-tg check-gift <gift-id>")?
+        .parse::<i64>()?;
+    let mut account = connect()?;
+    print_object(&ops::check_can_send_gift(&mut account, gift_id)?);
+    Ok(())
+}
+
+/// `send-gift <peer> <gift-id> [--message M] [--hide-name] [--upgrade]`.
+fn send_gift(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-gift <peer> <gift-id> [--message M] [--hide-name] [--upgrade]";
+    let target = first_positional(args).ok_or(usage)?;
+    let gift_id = positional_at(args, 1).ok_or(usage)?.parse::<i64>()?;
+    let message = flag(args, "--message");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_star_gift(
+        &mut account,
+        peer,
+        gift_id,
+        message,
+        has_flag(args, "--hide-name"),
+        has_flag(args, "--upgrade"),
+    )?);
+    Ok(())
+}
+
+/// `send-gift-resale <slug> <to> [--message M] [--ton] [--show-name]`.
+fn send_gift_resale(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-gift-resale <slug> <to> [--message M] [--ton] [--show-name]";
+    let slug = first_positional(args).ok_or(usage)?;
+    let to_target = positional_at(args, 1).ok_or(usage)?;
+    let message = flag(args, "--message");
+    let mut account = connect()?;
+    let to = input_peer(&mut account, to_target)?;
+    print_object(&ops::send_star_gift_resale(
+        &mut account,
+        slug,
+        to,
+        message,
+        has_flag(args, "--ton"),
+        has_flag(args, "--show-name"),
+    )?);
+    Ok(())
+}
+
 /// `invoke '<{"@type":...,"body":...}>'`.
 fn invoke(args: &[String]) -> Result<(), Error> {
     let text = first_positional(args).ok_or("usage: rtd-tg invoke '<method-json>'")?;
@@ -2857,6 +2952,11 @@ fn print_help() {
     println!("  transfer-gift <slug> <to>       Transfer a gift");
     println!("  display-gift <slug> [--peer P]  Display a unique gift");
     println!("  delete-gift <slug>              Delete a gift");
+    println!(
+        "  check-gift <gift-id> | send-gift <peer> <gift-id> [--message M] [--hide-name] [--upgrade]"
+    );
+    println!("  send-gift-resale <slug> <to> [--message M] [--ton] [--show-name]");
+    println!("  wallet | wallet-tx [--inbound] [--outbound] | send-gram <user> <data-base64>");
     println!();
     println!("More:");
     println!("  call <method> ['<params-json>']  Invoke any method from named JSON");

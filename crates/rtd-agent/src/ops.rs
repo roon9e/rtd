@@ -80,6 +80,10 @@ use rtd_tg::{
 };
 use rtd_tg::{InputGeoPoint, Poll, PollAnswer, TextWithEntities};
 use rtd_tg::{
+    InputInvoice, PaymentsCheckCanSendGift, PaymentsGetPaymentForm, PaymentsPaymentForm,
+    PaymentsSendStarsForm, WalletGetState, WalletGetTransactions, WalletSendTransfer,
+};
+use rtd_tg::{
     InputSavedStarGift, PaymentsConvertStarGift, PaymentsDeleteStarGift, PaymentsDisplayStarGift,
     PaymentsSaveStarGift, PaymentsTransferStarGift, PaymentsUpgradeStarGift,
 };
@@ -2267,6 +2271,161 @@ pub fn delete_star_gift(
     )))
 }
 
+/// Reads the internal Telegram wallet state (`wallet.getState`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn wallet_get_state(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::WalletGetState(Box::new(WalletGetState)))
+}
+
+/// Lists internal-wallet transactions (`wallet.getTransactions`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn wallet_get_transactions(
+    invoker: &mut impl Invoker,
+    inbound: bool,
+    outbound: bool,
+    offset: &str,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::WalletGetTransactions(Box::new(
+        WalletGetTransactions {
+            flags: 0,
+            inbound,
+            outbound,
+            offset: offset.to_owned(),
+            limit,
+        },
+    )))
+}
+
+/// Sends GRAM/TON from the internal wallet (`wallet.sendTransfer`).
+///
+/// `data` is the signed external-message body produced by the caller (the
+/// wallet signs locally).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn wallet_send_transfer(
+    invoker: &mut impl Invoker,
+    user: InputUser,
+    random_id: i64,
+    data: Vec<u8>,
+) -> Result<Object> {
+    invoker.invoke(Method::WalletSendTransfer(Box::new(WalletSendTransfer {
+        flags: 0,
+        data_normal: data,
+        data_gasless: None,
+        user_id: Box::new(user),
+        random_id,
+    })))
+}
+
+/// Checks whether a gift can be sent (`payments.checkCanSendGift`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn check_can_send_gift(invoker: &mut impl Invoker, gift_id: i64) -> Result<Object> {
+    invoker.invoke(Method::PaymentsCheckCanSendGift(Box::new(
+        PaymentsCheckCanSendGift { gift_id },
+    )))
+}
+
+/// Buys and sends a star gift (`payments.getPaymentForm` + `payments.sendStarsForm`).
+///
+/// # Errors
+///
+/// Returns the invoker's error, or when the payment form carries no `form_id`.
+pub fn send_star_gift(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    gift_id: i64,
+    message: Option<&str>,
+    hide_name: bool,
+    include_upgrade: bool,
+) -> Result<Object> {
+    let invoice = InputInvoice::InputInvoiceStarGift {
+        flags: 0,
+        hide_name,
+        include_upgrade,
+        peer: Box::new(peer),
+        gift_id,
+        message: message.map(text_with_entities),
+    };
+    send_stars_invoice(invoker, invoice)
+}
+
+/// Buys a resale unique (NFT) gift and sends it (`messages.getPaymentForm` +
+/// `payments.sendStarsForm`).
+///
+/// # Errors
+///
+/// Returns the invoker's error, or when the payment form carries no `form_id`.
+pub fn send_star_gift_resale(
+    invoker: &mut impl Invoker,
+    slug: &str,
+    to: InputPeer,
+    message: Option<&str>,
+    ton: bool,
+    show_name: bool,
+) -> Result<Object> {
+    let invoice = InputInvoice::InputInvoiceStarGiftResale {
+        flags: 0,
+        ton,
+        show_name,
+        slug: slug.to_owned(),
+        to_id: Box::new(to),
+        message: message.map(text_with_entities),
+    };
+    send_stars_invoice(invoker, invoice)
+}
+
+/// Fetches the payment form for `invoice`, then pays it with `sendStarsForm`.
+fn send_stars_invoice(invoker: &mut impl Invoker, invoice: InputInvoice) -> Result<Object> {
+    let form = invoker.invoke(Method::PaymentsGetPaymentForm(Box::new(
+        PaymentsGetPaymentForm {
+            flags: 0,
+            invoice: Box::new(invoice.clone()),
+            theme_params: None,
+        },
+    )))?;
+    let form_id = payment_form_id(&form).ok_or_else(|| {
+        rtd_client::Error::Unexpected("payments.getPaymentForm returned no form".to_owned())
+    })?;
+    invoker.invoke(Method::PaymentsSendStarsForm(Box::new(
+        PaymentsSendStarsForm {
+            form_id,
+            invoice: Box::new(invoice),
+        },
+    )))
+}
+
+/// Extracts the `form_id` from a `payments.PaymentForm`.
+fn payment_form_id(object: &Object) -> Option<i64> {
+    match object {
+        Object::PaymentsPaymentForm(form) => match form.as_ref() {
+            PaymentsPaymentForm::PaymentForm { form_id, .. }
+            | PaymentsPaymentForm::PaymentFormStarGift { form_id, .. }
+            | PaymentsPaymentForm::PaymentFormStars { form_id, .. } => Some(*form_id),
+        },
+        _ => None,
+    }
+}
+
+/// Wraps `text` as `TextWithEntities`.
+fn text_with_entities(text: &str) -> Box<TextWithEntities> {
+    Box::new(TextWithEntities {
+        text: text.to_owned(),
+        entities: Vec::new(),
+    })
+}
+
 /// Requests a secret chat (`messages.requestEncryption`) with `g_a`.
 ///
 /// # Errors
@@ -3696,6 +3855,36 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Destructive,
         },
         OpSpec {
+            name: "wallet.getState",
+            description: "Read the internal wallet state",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "wallet.getTransactions",
+            description: "List internal-wallet transactions",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "wallet.sendTransfer",
+            description: "Send GRAM/TON from the internal wallet",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "payments.checkCanSendGift",
+            description: "Check whether a gift can be sent",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "payments.sendGift",
+            description: "Buy and send a star gift",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "payments.sendGiftResale",
+            description: "Buy and send a resale unique (NFT) gift",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "messages.requestEncryption",
             description: "Request a secret chat",
             kind: OpKind::Write,
@@ -4964,6 +5153,59 @@ mod tests {
             fake.seen,
             Some(Method::MessagesSendEncryptedFile(_))
         ));
+    }
+
+    #[test]
+    fn wallet_get_state_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::wallet_get_state(&mut fake).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::WalletGetState(_))));
+    }
+
+    #[test]
+    fn wallet_get_transactions_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::wallet_get_transactions(&mut fake, true, false, "", 10).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::WalletGetTransactions(_))));
+    }
+
+    #[test]
+    fn wallet_send_transfer_builds_the_method() {
+        use rtd_tg::{InputUser, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::wallet_send_transfer(&mut fake, InputUser::InputUserSelf, 1, vec![1, 2, 3])
+            .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::WalletSendTransfer(_))));
+    }
+
+    #[test]
+    fn check_can_send_gift_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::check_can_send_gift(&mut fake, 7).expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::PaymentsCheckCanSendGift(_))
+        ));
+    }
+
+    #[test]
+    fn send_star_gift_fetches_the_payment_form() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        // The fake answers every call with `Bool`, so the flow stops after
+        // requesting the payment form (there is no `form_id` to pay).
+        let result =
+            super::send_star_gift(&mut fake, InputPeer::InputPeerSelf, 7, None, false, false);
+        assert!(result.is_err());
+        assert!(matches!(fake.seen, Some(Method::PaymentsGetPaymentForm(_))));
     }
 
     #[test]

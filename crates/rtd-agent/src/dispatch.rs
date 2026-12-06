@@ -554,6 +554,51 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             let gift = saved_gift(args)?;
             call0(ops::delete_star_gift(invoker, gift))
         }
+        "wallet.getState" => call0(ops::wallet_get_state(invoker)),
+        "wallet.getTransactions" => call0(ops::wallet_get_transactions(
+            invoker,
+            bool_arg(args, "inbound"),
+            bool_arg(args, "outbound"),
+            &opt_str(args, "offset").unwrap_or_default(),
+            i32_arg(args, "limit", 20),
+        )),
+        "wallet.sendTransfer" => {
+            let user = user(args, "user", invoker)?;
+            let data = rtd_client::json::base64_decode(&str_arg(args, "data")?)
+                .ok_or("data must be base64")?;
+            call0(ops::wallet_send_transfer(
+                invoker,
+                user,
+                i64_arg(args, "random_id", 0),
+                data,
+            ))
+        }
+        "payments.checkCanSendGift" => call0(ops::check_can_send_gift(
+            invoker,
+            i64_arg(args, "gift_id", 0),
+        )),
+        "payments.sendGift" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_star_gift(
+                invoker,
+                peer,
+                i64_arg(args, "gift_id", 0),
+                opt_str(args, "message").as_deref(),
+                bool_arg(args, "hide_name"),
+                bool_arg(args, "include_upgrade"),
+            ))
+        }
+        "payments.sendGiftResale" => {
+            let to = peer(args, "peer", invoker)?;
+            call0(ops::send_star_gift_resale(
+                invoker,
+                &str_arg(args, "slug")?,
+                to,
+                opt_str(args, "message").as_deref(),
+                bool_arg(args, "ton"),
+                bool_arg(args, "show_name"),
+            ))
+        }
         "messages.getPollResults" => {
             let peer = peer(args, "peer", invoker)?;
             call0(ops::get_poll_results(
