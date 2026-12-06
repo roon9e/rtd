@@ -20,7 +20,8 @@ operation layer, so scripts and AI agents can act on an account's behalf.
   (dialogs, history incl. forum topics, search, drafts, pinned, unread), messaging (send with
   topic/reply/schedule/repeat/silent/effects, edit, delete, forward, reactions, polls), media
   I/O (upload/download/stream, thumbnails, file-ids), chats and admin, contacts and profile,
-  forums/topics management, stories, bots/inline, business, digests, secret chats and calls.
+  forums/topics management, stories, bots/inline, business, digests, gifts and NFT gifts,
+  secret chats and calls.
 - **Push and session health**: wire the client's background-receive path so updates/subscriptions
   are delivered without a pending call, plus multi-salt refresh.
 - Library reach-ins where behavior is not yet exposed: background-receive wiring, `FILE_MIGRATE`

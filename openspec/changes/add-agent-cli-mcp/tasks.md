@@ -119,11 +119,20 @@
 
 ## 16. Hardening and release (M15)
 
+- [x] 16.0 Wire `tools/call` to the runtime: `dispatch` maps each tool name to its operation and resolves peer arguments, and the MCP bin holds the runtime; verify `tools_call_dispatches_an_operation` and a piped session
 - [ ] 16.1 Add `--human` rendering and finalize the JSON schemas; verify snapshot tests for human and JSON output
 - [ ] 16.2 Add batch operations with dry-run and confirm, and destructive MCP annotations; verify a dry-run changes no state and annotations are listed
 - [ ] 16.3 Add end-to-end MCP stdio tests (initialize, list, call, notification) with no network; verify they pass in WSL
 - [ ] 16.4 Run the full workspace gate and generation-freshness check; verify fmt, clippy `-D warnings`, `test --workspace --locked` and `rtd-codegen verify` are green
 - [ ] 16.5 Finalize crate README and CHANGELOG and tag a release; verify the published artifacts
+
+## 17. Gifts and NFT gifts (M16)
+
+- [ ] 17.1 Implement the gift catalog (`payments.getStarGifts`) and options (`payments.getStarsGiftOptions`); verify each built `Method`
+- [ ] 17.2 Implement saved gifts (`payments.getSavedStarGifts`, `getSavedStarGift`) and toggles (`saveStarGift`, notifications/pinned-to-top); verify each invocation
+- [ ] 17.3 Implement unique (NFT) gifts: `getUniqueStarGift`, `getUniqueStarGiftValueInfo`, `getStarGiftCollections`, and resale/auction reads (`getResaleStarGifts`, `getStarGiftActiveAuctions`); verify each invocation
+- [ ] 17.4 Implement gift mutations: `convertStarGift`, `transferStarGift`, `upgradeStarGift`, craft/display/delete, and on-chain offer accept/decline; verify each invocation
+- [ ] 17.5 Add gifts as CLI commands and MCP tools; verify the documented list command runs as written
 
 ## Workflow follow-up
 

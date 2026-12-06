@@ -2,21 +2,22 @@
 //!
 //! Implements the subset of MCP the agent client needs: `initialize`,
 //! `tools/list`, `tools/call`, `ping` and the `notifications/initialized`
-//! notification. [`handle`] is pure, so the protocol can be exercised without a
-//! subprocess; the `rtd-tgmcp` binary wraps it over standard input/output.
+//! notification. [`handle`] performs an operation through an [`Invoker`], so a
+//! tool call runs against the live runtime (or a fake in tests).
 
 use serde_json::{Value, json};
 
-use crate::ops::{self, OpKind};
+use crate::dispatch;
+use crate::ops::{self, Invoker, OpKind};
 
 /// The MCP protocol version this server speaks.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 
-/// Handles one JSON-RPC message.
+/// Handles one JSON-RPC message, dispatching `tools/call` through `invoker`.
 ///
 /// Returns a response value for requests and `None` for notifications.
 #[must_use]
-pub fn handle(request: &Value) -> Option<Value> {
+pub fn handle(request: &Value, invoker: &mut impl Invoker) -> Option<Value> {
     let id = request.get("id").cloned();
     let method = request
         .get("method")
@@ -27,7 +28,7 @@ pub fn handle(request: &Value) -> Option<Value> {
         "notifications/initialized" => None,
         "ping" => id.map(|id| success(Some(id), json!({}))),
         "tools/list" => id.map(|id| success(Some(id), json!({ "tools": tools() }))),
-        "tools/call" => id.map(|id| success(Some(id), call(request))),
+        "tools/call" => id.map(|id| success(Some(id), call(request, invoker))),
         other => id.map(|id| error(Some(id), -32601, &format!("method not found: {other}"))),
     }
 }
@@ -74,18 +75,25 @@ fn tools() -> Vec<Value> {
 }
 
 /// Handles a `tools/call` request.
-fn call(request: &Value) -> Value {
+fn call(request: &Value, invoker: &mut impl Invoker) -> Value {
     let name = request
         .pointer("/params/name")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    json!({
-        "isError": true,
-        "content": [{
-            "type": "text",
-            "text": format!("operation {name:?} is unavailable: no account is connected yet"),
-        }]
-    })
+    let arguments = request
+        .pointer("/params/arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    match dispatch::call(name, &arguments, invoker) {
+        Ok(text) => json!({
+            "isError": false,
+            "content": [{ "type": "text", "text": text }]
+        }),
+        Err(message) => json!({
+            "isError": true,
+            "content": [{ "type": "text", "text": message }]
+        }),
+    }
 }
 
 #[cfg(test)]
@@ -93,11 +101,26 @@ mod tests {
     use serde_json::json;
 
     use super::{PROTOCOL_VERSION, handle};
+    use crate::ops::Invoker;
+
+    /// A fake invoker returning a `boolTrue`.
+    struct Fake;
+
+    impl Invoker for Fake {
+        fn invoke(&mut self, _method: rtd_tg::Method) -> rtd_client::Result<rtd_tg::Object> {
+            Ok(rtd_tg::Object::Bool(Box::new(rtd_tg::Bool::BoolTrue)))
+        }
+    }
+
+    fn handle_with(request: &serde_json::Value) -> Option<serde_json::Value> {
+        let mut fake = Fake;
+        handle(request, &mut fake)
+    }
 
     #[test]
     fn initialize_reports_protocol_and_tools_capability() {
         let request = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} });
-        let response = handle(&request).expect("response");
+        let response = handle_with(&request).expect("response");
         assert_eq!(response["result"]["protocolVersion"], PROTOCOL_VERSION);
         assert!(response["result"]["capabilities"]["tools"].is_object());
     }
@@ -105,21 +128,49 @@ mod tests {
     #[test]
     fn tools_list_includes_the_registry() {
         let request = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" });
-        let response = handle(&request).expect("response");
+        let response = handle_with(&request).expect("response");
         let tools = response["result"]["tools"].as_array().expect("tools");
         assert!(tools.iter().any(|tool| tool["name"] == "help.getConfig"));
     }
 
     #[test]
+    fn tools_call_dispatches_an_operation() {
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": { "name": "help.getConfig", "arguments": {} }
+        });
+        let response = handle_with(&request).expect("response");
+        assert_eq!(response["result"]["isError"], false);
+        let text = response["result"]["content"][0]["text"]
+            .as_str()
+            .expect("text");
+        assert!(text.contains("boolTrue"), "unexpected text: {text}");
+    }
+
+    #[test]
+    fn unknown_tool_is_an_error_result() {
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": { "name": "nope", "arguments": {} }
+        });
+        let response = handle_with(&request).expect("response");
+        assert_eq!(response["result"]["isError"], true);
+    }
+
+    #[test]
     fn initialized_notification_has_no_reply() {
         let request = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-        assert!(handle(&request).is_none());
+        assert!(handle_with(&request).is_none());
     }
 
     #[test]
     fn unknown_method_is_an_error() {
-        let request = json!({ "jsonrpc": "2.0", "id": 3, "method": "nope" });
-        let response = handle(&request).expect("response");
+        let request = json!({ "jsonrpc": "2.0", "id": 5, "method": "nope" });
+        let response = handle_with(&request).expect("response");
         assert_eq!(response["error"]["code"], -32601);
     }
 }

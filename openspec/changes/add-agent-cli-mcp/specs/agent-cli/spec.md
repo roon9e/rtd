@@ -229,3 +229,20 @@ and SHALL reuse a stable message identifier so a retried send is not duplicated.
 #### Scenario: Dry run performs no mutation
 - **WHEN** a mutating command is invoked as a dry run
 - **THEN** no state is changed and the intended action is reported
+
+### Requirement: Gifts and NFT gifts
+
+The CLI SHALL list the gift catalog and the account's saved gifts, read unique (NFT) gift
+details and collections, and perform gift actions such as save, convert, transfer and upgrade.
+
+#### Scenario: Saved gifts are listed
+- **WHEN** saved gifts are requested
+- **THEN** the account's owned gifts are returned
+
+#### Scenario: A unique gift is read
+- **WHEN** a unique gift is requested by its slug and id
+- **THEN** its details and value information are returned
+
+#### Scenario: A gift is transferred
+- **WHEN** a saved gift is transferred to a peer
+- **THEN** the transfer request is sent

@@ -1,0 +1,600 @@
+//! Maps MCP tool names to operations.
+//!
+//! Each registered tool is dispatched here: the JSON arguments are parsed into
+//! the operation's parameters, peer arguments are resolved to `InputPeer`s, and
+//! the result is rendered as JSON text.
+
+use serde_json::Value;
+
+use rtd_tg::{InputChannel, InputPeer, InputUser};
+
+use crate::ops::{self, Invoker};
+
+/// Dispatches a `tools/call`, returning the result as JSON text.
+///
+/// # Errors
+///
+/// Returns a human-readable message when the tool is unknown, its arguments are
+/// invalid, or the operation fails.
+pub fn call(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
+    let object = run(tool, args, invoker)?;
+    Ok(rtd_client::json::format(&object))
+}
+
+/// Runs the operation named `tool`, returning its result object.
+fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::Object, String> {
+    match tool {
+        "help.getConfig" => call0(ops::get_config(invoker)),
+        "auth.logOut" => call0(ops::log_out(invoker)),
+        "account.getAuthorizations" => call0(ops::get_authorizations(invoker)),
+        "account.resetAuthorization" => {
+            call0(ops::reset_authorization(invoker, i64_arg(args, "hash", 0)))
+        }
+        "account.getPrivacy" => {
+            let key = privacy_key(&str_arg(args, "key")?)?;
+            call0(ops::get_privacy(invoker, key))
+        }
+        "account.setPrivacy" => {
+            let key = privacy_key(&str_arg(args, "key")?)?;
+            let rules = vec![privacy_rule(&str_arg(args, "rule")?)?];
+            call0(ops::set_privacy(invoker, key, rules))
+        }
+        "messages.getDialogs" => call0(ops::get_dialogs(invoker, i32_arg(args, "limit", 20))),
+        "messages.getHistory" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_history(invoker, peer, i32_arg(args, "limit", 20)))
+        }
+        "messages.getReplies" => {
+            let peer = peer(args, "peer", invoker)?;
+            let topic = i32_arg(args, "topic", 0);
+            call0(ops::get_replies(
+                invoker,
+                peer,
+                topic,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.getForumTopics" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_forum_topics(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.search" => {
+            let peer = peer(args, "peer", invoker)?;
+            let query = str_arg(args, "query")?;
+            call0(ops::search(
+                invoker,
+                peer,
+                &query,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.searchGlobal" => {
+            let query = str_arg(args, "query")?;
+            call0(ops::search_global(
+                invoker,
+                &query,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.getUnreadMentions" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_unread_mentions(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "messages.getMessagesViews" => {
+            let peer = peer(args, "peer", invoker)?;
+            let ids = vec_i32(args, "ids")?;
+            call0(ops::get_messages_views(invoker, peer, ids))
+        }
+        "messages.getMessages" => call0(ops::get_messages(invoker, vec_i32(args, "ids")?)),
+        "messages.sendMessage" => {
+            let peer = peer(args, "peer", invoker)?;
+            let text = str_arg(args, "text")?;
+            let options = ops::SendOptions {
+                silent: bool_arg(args, "silent"),
+                no_webpage: bool_arg(args, "no_webpage"),
+                schedule_date: opt_i32(args, "schedule"),
+                reply_to: reply_to(opt_i32(args, "topic"), opt_i32(args, "reply")),
+            };
+            call0(ops::send_text(invoker, peer, &text, options))
+        }
+        "messages.editMessage" => {
+            let peer = peer(args, "peer", invoker)?;
+            let id = i32_arg(args, "id", 0);
+            let text = str_arg(args, "text")?;
+            call0(ops::edit_message(invoker, peer, id, &text))
+        }
+        "messages.deleteMessages" => {
+            let ids = vec_i32(args, "ids")?;
+            call0(ops::delete_messages(invoker, ids, bool_arg(args, "revoke")))
+        }
+        "messages.forwardMessages" => {
+            let from = peer(args, "from", invoker)?;
+            let to = peer(args, "to", invoker)?;
+            let ids = vec_i32(args, "ids")?;
+            call0(ops::forward_messages(invoker, from, to, ids))
+        }
+        "messages.readHistory" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::read_history(invoker, peer, i32_arg(args, "max_id", 0)))
+        }
+        "messages.updatePinnedMessage" => {
+            let peer = peer(args, "peer", invoker)?;
+            let id = i32_arg(args, "id", 0);
+            call0(ops::update_pinned_message(
+                invoker,
+                peer,
+                id,
+                bool_arg(args, "unpin"),
+            ))
+        }
+        "messages.setTyping" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::set_typing(invoker, peer, typing_action(args)))
+        }
+        "messages.saveDraft" => {
+            let peer = peer(args, "peer", invoker)?;
+            let text = str_arg(args, "text")?;
+            call0(ops::save_draft(invoker, peer, &text))
+        }
+        "messages.sendReaction" => {
+            let peer = peer(args, "peer", invoker)?;
+            let msg_id = i32_arg(args, "msg_id", 0);
+            let emoticon = str_arg(args, "emoticon")?;
+            call0(ops::send_reaction(invoker, peer, msg_id, &emoticon))
+        }
+        "messages.createChat" => {
+            let title = str_arg(args, "title")?;
+            let users = users_arg(args, "users", invoker)?;
+            call0(ops::create_group(invoker, &title, users))
+        }
+        "channels.createChannel" => {
+            let title = str_arg(args, "title")?;
+            let about = opt_str(args, "about").unwrap_or_default();
+            let broadcast = bool_arg(args, "broadcast");
+            let megagroup = bool_arg(args, "megagroup") || !broadcast;
+            let forum = bool_arg(args, "forum");
+            call0(ops::create_channel(
+                invoker, &title, &about, broadcast, megagroup, forum,
+            ))
+        }
+        "channels.joinChannel" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::join_channel(invoker, channel))
+        }
+        "channels.leaveChannel" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::leave_channel(invoker, channel))
+        }
+        "channels.deleteChannel" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::delete_channel(invoker, channel))
+        }
+        "channels.editTitle" => {
+            let channel = channel(args, "peer", invoker)?;
+            let title = str_arg(args, "title")?;
+            call0(ops::edit_channel_title(invoker, channel, &title))
+        }
+        "channels.editAdmin" => {
+            let channel = channel(args, "peer", invoker)?;
+            let user = user(args, "user", invoker)?;
+            call0(ops::edit_admin(
+                invoker,
+                channel,
+                user,
+                bool_arg(args, "full"),
+                opt_str(args, "rank"),
+            ))
+        }
+        "channels.editBanned" => {
+            let channel = channel(args, "peer", invoker)?;
+            let participant = peer(args, "user", invoker)?;
+            call0(ops::edit_banned(
+                invoker,
+                channel,
+                participant,
+                bool_arg(args, "banned"),
+                i32_arg(args, "until", 0),
+            ))
+        }
+        "channels.getParticipants" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::get_participants(
+                invoker,
+                channel,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "channels.getAdminLog" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::get_admin_log(
+                invoker,
+                channel,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "channels.toggleSlowMode" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::toggle_slow_mode(
+                invoker,
+                channel,
+                i32_arg(args, "seconds", 0),
+            ))
+        }
+        "channels.toggleForum" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::toggle_forum(
+                invoker,
+                channel,
+                bool_arg(args, "enabled"),
+            ))
+        }
+        "messages.deleteHistory" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::delete_history(
+                invoker,
+                peer,
+                i32_arg(args, "max_id", 0),
+                bool_arg(args, "revoke"),
+            ))
+        }
+        "messages.markDialogUnread" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::mark_dialog_unread(
+                invoker,
+                peer,
+                bool_arg(args, "unread"),
+            ))
+        }
+        "folders.editPeerFolders" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::edit_peer_folders(
+                invoker,
+                peer,
+                i32_arg(args, "folder_id", 0),
+            ))
+        }
+        "contacts.getContacts" => call0(ops::get_contacts(invoker, i64_arg(args, "hash", 0))),
+        "contacts.search" => {
+            let query = str_arg(args, "query")?;
+            call0(ops::search_contacts(
+                invoker,
+                &query,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "contacts.addContact" => {
+            let user = user(args, "user", invoker)?;
+            let first = opt_str(args, "first").unwrap_or_default();
+            let last = opt_str(args, "last").unwrap_or_default();
+            let phone = opt_str(args, "phone").unwrap_or_default();
+            call0(ops::add_contact(invoker, user, &first, &last, &phone))
+        }
+        "contacts.deleteContacts" => {
+            let users = users_arg(args, "users", invoker)?;
+            call0(ops::delete_contacts(invoker, users))
+        }
+        "contacts.block" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::block(invoker, peer))
+        }
+        "contacts.unblock" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::unblock(invoker, peer))
+        }
+        "messages.getCommonChats" => {
+            let user = user(args, "user", invoker)?;
+            call0(ops::get_common_chats(
+                invoker,
+                user,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "account.updateProfile" => call0(ops::update_profile(
+            invoker,
+            opt_str(args, "first"),
+            opt_str(args, "last"),
+            opt_str(args, "about"),
+        )),
+        "account.updateUsername" => {
+            let username = str_arg(args, "username")?;
+            call0(ops::update_username(invoker, &username))
+        }
+        "messages.createForumTopic" => {
+            let peer = peer(args, "peer", invoker)?;
+            let title = str_arg(args, "title")?;
+            call0(ops::create_topic(
+                invoker,
+                peer,
+                &title,
+                opt_i64(args, "emoji"),
+            ))
+        }
+        "messages.editForumTopic" => {
+            let peer = peer(args, "peer", invoker)?;
+            let topic_id = i32_arg(args, "topic_id", 0);
+            call0(ops::edit_topic(
+                invoker,
+                peer,
+                topic_id,
+                opt_str(args, "title"),
+                opt_bool(args, "closed"),
+            ))
+        }
+        "messages.updatePinnedForumTopic" => {
+            let peer = peer(args, "peer", invoker)?;
+            let topic_id = i32_arg(args, "topic_id", 0);
+            call0(ops::pin_topic(
+                invoker,
+                peer,
+                topic_id,
+                bool_arg(args, "pinned"),
+            ))
+        }
+        "stories.getPeerStories" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_peer_stories(invoker, peer))
+        }
+        "stories.getStoriesArchive" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_stories_archive(
+                invoker,
+                peer,
+                i32_arg(args, "limit", 20),
+            ))
+        }
+        "stories.readStories" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::read_stories(invoker, peer, i32_arg(args, "max_id", 0)))
+        }
+        "stories.sendReaction" => {
+            let peer = peer(args, "peer", invoker)?;
+            let story_id = i32_arg(args, "story_id", 0);
+            let emoticon = str_arg(args, "emoticon")?;
+            call0(ops::react_story(invoker, peer, story_id, &emoticon))
+        }
+        "messages.getInlineBotResults" => {
+            let bot = user(args, "bot", invoker)?;
+            let query = str_arg(args, "query")?;
+            let peer = InputPeer::InputPeerSelf;
+            call0(ops::inline_query(invoker, bot, peer, &query))
+        }
+        "messages.sendInlineBotResult" => {
+            let peer = peer(args, "peer", invoker)?;
+            let query_id = i64_arg(args, "query_id", 0);
+            let id = str_arg(args, "id")?;
+            call0(ops::send_inline_result(invoker, peer, query_id, &id))
+        }
+        "messages.getBotCallbackAnswer" => {
+            let peer = peer(args, "peer", invoker)?;
+            let msg_id = i32_arg(args, "msg_id", 0);
+            call0(ops::request_callback_answer(invoker, peer, msg_id, None))
+        }
+        "account.getConnectedBots" => call0(ops::get_connected_bots(invoker)),
+        "messages.getQuickReplies" => {
+            call0(ops::get_quick_replies(invoker, i64_arg(args, "hash", 0)))
+        }
+        "account.getBusinessChatLinks" => call0(ops::get_business_chat_links(invoker)),
+        "account.resolveBusinessChatLink" => {
+            let slug = str_arg(args, "slug")?;
+            call0(ops::resolve_business_chat_link(invoker, &slug))
+        }
+        "updates.getDifference" => call0(ops::get_difference(
+            invoker,
+            i32_arg(args, "pts", 0),
+            i32_arg(args, "qts", 0),
+            i32_arg(args, "date", 0),
+        )),
+        other => Err(format!("tool {other:?} is not dispatched")),
+    }
+}
+
+/// Maps an operation result to the dispatch error type.
+fn call0(result: rtd_client::Result<rtd_tg::Object>) -> Result<rtd_tg::Object, String> {
+    result.map_err(|error| error.to_string())
+}
+
+/// Resolves a peer argument (`me`, `@username`, or a `t.me` link).
+fn peer(args: &Value, key: &str, invoker: &mut impl Invoker) -> Result<InputPeer, String> {
+    let target = str_arg(args, key)?;
+    if target == "me" || target == "self" {
+        return Ok(InputPeer::InputPeerSelf);
+    }
+    let username = target.strip_prefix('@').unwrap_or(&target);
+    let username = username
+        .strip_prefix("https://t.me/")
+        .or_else(|| username.strip_prefix("t.me/"))
+        .unwrap_or(username);
+    ops::resolve_username(invoker, username).map_err(|error| error.to_string())
+}
+
+/// Resolves a channel argument.
+fn channel(args: &Value, key: &str, invoker: &mut impl Invoker) -> Result<InputChannel, String> {
+    match peer(args, key, invoker)? {
+        InputPeer::InputPeerChannel {
+            channel_id,
+            access_hash,
+        } => Ok(InputChannel::InputChannel {
+            channel_id,
+            access_hash,
+        }),
+        _ => Err("peer is not a channel".to_owned()),
+    }
+}
+
+/// Resolves a user argument.
+fn user(args: &Value, key: &str, invoker: &mut impl Invoker) -> Result<InputUser, String> {
+    match peer(args, key, invoker)? {
+        InputPeer::InputPeerUser {
+            user_id,
+            access_hash,
+        } => Ok(InputUser::InputUser {
+            user_id,
+            access_hash,
+        }),
+        _ => Err("peer is not a user".to_owned()),
+    }
+}
+
+/// Resolves an array of usernames into users.
+fn users_arg(
+    args: &Value,
+    key: &str,
+    invoker: &mut impl Invoker,
+) -> Result<Vec<InputUser>, String> {
+    let values = args
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("missing array {key}"))?;
+    let mut users = Vec::with_capacity(values.len());
+    for value in values {
+        let target = value
+            .as_str()
+            .ok_or_else(|| format!("{key} must be an array of strings"))?;
+        let username = target.strip_prefix('@').unwrap_or(target);
+        match peer_target(username, invoker)? {
+            InputPeer::InputPeerUser {
+                user_id,
+                access_hash,
+            } => users.push(InputUser::InputUser {
+                user_id,
+                access_hash,
+            }),
+            _ => return Err("not a user".to_owned()),
+        }
+    }
+    Ok(users)
+}
+
+/// Resolves a peer target string.
+fn peer_target(target: &str, invoker: &mut impl Invoker) -> Result<InputPeer, String> {
+    if target == "me" || target == "self" {
+        return Ok(InputPeer::InputPeerSelf);
+    }
+    let username = target.strip_prefix('@').unwrap_or(target);
+    ops::resolve_username(invoker, username).map_err(|error| error.to_string())
+}
+
+/// Builds a reply/topic target from optional ids.
+fn reply_to(topic: Option<i32>, reply: Option<i32>) -> Option<rtd_tg::InputReplyTo> {
+    if topic.is_none() && reply.is_none() {
+        return None;
+    }
+    Some(rtd_tg::InputReplyTo::InputReplyToMessage {
+        flags: 0,
+        reply_to_msg_id: reply.unwrap_or(0),
+        top_msg_id: topic,
+        reply_to_peer_id: None,
+        quote_text: None,
+        quote_entities: None,
+        quote_offset: None,
+        monoforum_peer_id: None,
+        todo_item_id: None,
+        poll_option: None,
+        quote_rich: None,
+    })
+}
+
+/// Parses a typing action name.
+fn typing_action(args: &Value) -> rtd_tg::SendMessageAction {
+    match opt_str(args, "action").as_deref() {
+        Some("cancel") => rtd_tg::SendMessageAction::SendMessageCancelAction,
+        _ => rtd_tg::SendMessageAction::SendMessageTypingAction,
+    }
+}
+
+/// Parses a privacy key name.
+fn privacy_key(name: &str) -> Result<rtd_tg::InputPrivacyKey, String> {
+    Ok(match name {
+        "status" => rtd_tg::InputPrivacyKey::InputPrivacyKeyStatusTimestamp,
+        "profile_photo" => rtd_tg::InputPrivacyKey::InputPrivacyKeyProfilePhoto,
+        "phone_number" => rtd_tg::InputPrivacyKey::InputPrivacyKeyPhoneNumber,
+        "call" => rtd_tg::InputPrivacyKey::InputPrivacyKeyPhoneCall,
+        "forwards" => rtd_tg::InputPrivacyKey::InputPrivacyKeyForwards,
+        "chat_invite" => rtd_tg::InputPrivacyKey::InputPrivacyKeyChatInvite,
+        "voice_messages" => rtd_tg::InputPrivacyKey::InputPrivacyKeyVoiceMessages,
+        "about" => rtd_tg::InputPrivacyKey::InputPrivacyKeyAbout,
+        "added_by_phone" => rtd_tg::InputPrivacyKey::InputPrivacyKeyAddedByPhone,
+        other => return Err(format!("unknown privacy key {other:?}")),
+    })
+}
+
+/// Parses a privacy rule name.
+fn privacy_rule(name: &str) -> Result<rtd_tg::InputPrivacyRule, String> {
+    Ok(match name {
+        "allow_all" => rtd_tg::InputPrivacyRule::InputPrivacyValueAllowAll,
+        "allow_contacts" => rtd_tg::InputPrivacyRule::InputPrivacyValueAllowContacts,
+        "disallow_all" => rtd_tg::InputPrivacyRule::InputPrivacyValueDisallowAll,
+        "disallow_contacts" => rtd_tg::InputPrivacyRule::InputPrivacyValueDisallowContacts,
+        other => return Err(format!("unknown privacy rule {other:?}")),
+    })
+}
+
+/// Returns a required string argument.
+fn str_arg(args: &Value, key: &str) -> Result<String, String> {
+    args.get(key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("missing string {key}"))
+}
+
+/// Returns an optional string argument.
+fn opt_str(args: &Value, key: &str) -> Option<String> {
+    args.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+/// Returns an optional boolean argument.
+fn opt_bool(args: &Value, key: &str) -> Option<bool> {
+    args.get(key).and_then(Value::as_bool)
+}
+
+/// Returns a boolean argument, defaulting to false.
+fn bool_arg(args: &Value, key: &str) -> bool {
+    opt_bool(args, key).unwrap_or(false)
+}
+
+/// Returns an optional 32-bit integer argument.
+fn opt_i32(args: &Value, key: &str) -> Option<i32> {
+    args.get(key)
+        .and_then(Value::as_i64)
+        .and_then(|value| i32::try_from(value).ok())
+}
+
+/// Returns a 32-bit integer argument, or `default`.
+fn i32_arg(args: &Value, key: &str, default: i32) -> i32 {
+    opt_i32(args, key).unwrap_or(default)
+}
+
+/// Returns a 64-bit integer argument, or `default`.
+fn i64_arg(args: &Value, key: &str, default: i64) -> i64 {
+    args.get(key).and_then(Value::as_i64).unwrap_or(default)
+}
+
+/// Returns an optional 64-bit integer argument.
+fn opt_i64(args: &Value, key: &str) -> Option<i64> {
+    args.get(key).and_then(Value::as_i64)
+}
+
+/// Returns an array of 32-bit integers.
+fn vec_i32(args: &Value, key: &str) -> Result<Vec<i32>, String> {
+    let values = args
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("missing array {key}"))?;
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_i64()
+                .and_then(|value| i32::try_from(value).ok())
+                .ok_or_else(|| format!("{key} must be an array of integers"))
+        })
+        .collect()
+}
