@@ -3500,6 +3500,11 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "messages.records",
+            description: "Read a peer's history as curated JSON records",
+            kind: OpKind::Read,
+        },
+        OpSpec {
             name: "messages.getReplies",
             description: "Read a forum topic's messages",
             kind: OpKind::Read,

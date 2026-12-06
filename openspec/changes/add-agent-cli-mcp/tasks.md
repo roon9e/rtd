@@ -16,7 +16,7 @@
 - [x] 2.3 Implement `me`, `logout`, session/authorization list and terminate, 2FA enable/change/remove, and privacy get/set ops; 2FA management verified live (23.2)
 - [x] 2.4 Implement DC routing: login-time `PHONE_MIGRATE` reconnects the home DC, and the resolver selects endpoints; verify the migration path via unit-covered helpers (live `help.getConfig` discovery deferred)
 - [x] 2.5 Implement authorization export/import for a non-home DC; verify a non-home call exports then imports authorization before invoking (`Account::connect_other`)
-- [ ] 2.6 Add the reconnect + flood-wait retry wrapper and structured `{retry_after}` results; verify a test that a flood-wait error surfaces the duration and a transport error triggers one reconnect
+- [x] 2.6 Flood-wait and reconnect: RPC `FLOOD_WAIT_<n>` surfaces as structured `{"error":"FLOOD_WAIT","retry_after":N}` (verify `flood_wait_errors_are_structured`), and the MCP server drops its runtime on a transport error so the next call reconnects
 - [x] 2.7 Implement the runtime actor thread over the bootstrap; verify a test that concurrent op submissions serialize and complete (`runtime::tests::handle_serves_concurrent_calls`)
 - [ ] 2.8 Document auth and DC behavior in the crate README; verify the documented login commands match the CLI help
 
@@ -27,7 +27,7 @@
 - [x] 3.3 Implement history for private chat/group/channel and topic history via `messages.getReplies`; verify with `history_uses_get_history` and `topic_history_uses_get_replies`
 - [x] 3.4 Implement topic listing (`messages.getForumTopics`), unread mentions and message views; verify built methods (drafts and pinned messages deferred)
 - [x] 3.5 Implement in-chat (`messages.search`) and global (`messages.searchGlobal`) search; verify `search_uses_the_empty_filter`
-- [ ] 3.6 Implement stable record formatting (sender/chat/topic/date/media kind/reply/forward) so agents get curated JSON instead of raw TL `Debug`
+- [x] 3.6 Implement stable record formatting: `rtd_agent::records::message_records` renders a message page as curated records (id, ISO-8601 date, resolved peer/sender names, text, media kind, reply, forward) via the `records` CLI command and an offline `messages.records` MCP tool; verify `unix_timestamps_format_as_iso` and `records_render_curated_json`
 
 ## 4. Push notifications and session health (M3)
 

@@ -56,6 +56,9 @@
 - Internal wallet and gift sending: `wallet.getState`/`getTransactions`/`sendTransfer` and
   `payments.checkCanSendGift`/`sendGift`/`sendGiftResale` (a third-party script composes the
   receive-GRAM → send-gift policy from these plus the forwarded updates).
+- Robustness and records: flood-wait errors surface as structured `{"retry_after":N}`, the MCP
+  server reconnects after a transport error, and `records`/`messages.records` render curated
+  message JSON (id, ISO-8601 date, names, media kind, reply, forward).
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

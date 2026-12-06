@@ -56,6 +56,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("resolve") => resolve(&args[1..]),
         Some("dialogs") => dialogs(&args[1..]),
         Some("history") => history(&args[1..]),
+        Some("records") => records(&args[1..]),
         Some("topics") => topics(&args[1..]),
         Some("search") => search(&args[1..]),
         Some("search-global") => search_global(&args[1..]),
@@ -553,6 +554,20 @@ fn history(args: &[String]) -> Result<(), Error> {
         None => ops::get_history(&mut account, peer, limit)?,
     };
     print_object(&object);
+    Ok(())
+}
+
+/// `records <peer> [--limit N]` — read history as curated JSON records.
+fn records(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg records <peer> [--limit N]")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::get_history(&mut account, peer, limit)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&rtd_agent::records::message_records(&object))?
+    );
     Ok(())
 }
 
@@ -2852,6 +2867,7 @@ fn print_help() {
     println!("  resolve <peer>                  Resolve a peer");
     println!("  dialogs [--limit N]             List dialogs");
     println!("  history <peer> [--topic ID] [--limit N]");
+    println!("  records <peer> [--limit N]      Curated message records");
     println!("  topics <peer> [--limit N]       List forum topics");
     println!("  search <peer> <query> [--limit N]");
     println!("  search-global <query> [--limit N]");

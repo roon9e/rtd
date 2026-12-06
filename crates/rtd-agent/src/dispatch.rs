@@ -21,14 +21,49 @@ use crate::ops::{self, Invoker};
 /// Returns a human-readable message when the tool is unknown, its arguments are
 /// invalid, or the operation fails.
 pub fn call(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
+    dispatch(tool, args, invoker).map_err(structured_error)
+}
+
+/// Runs one tool, returning its JSON text.
+fn dispatch(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
     if let Some(text) = local_tool(tool, args)? {
         return Ok(text);
     }
     if tool == "tl.call" {
         return tl_call(args, invoker);
     }
+    if tool == "messages.records" {
+        let peer = peer(args, "peer", invoker)?;
+        let limit = i32_arg(args, "limit", 20);
+        let object = ops::get_history(invoker, peer, limit).map_err(|error| error.to_string())?;
+        return serde_json::to_string_pretty(&crate::records::message_records(&object))
+            .map_err(|error| error.to_string());
+    }
     let object = run(tool, args, invoker)?;
     Ok(rtd_client::json::format(&object))
+}
+
+/// Renders a flood-wait error as structured JSON carrying its `retry_after`.
+fn structured_error(message: String) -> String {
+    match flood_wait_seconds(&message) {
+        Some(retry_after) => serde_json::json!({
+            "error": "FLOOD_WAIT",
+            "retry_after": retry_after,
+            "message": message,
+        })
+        .to_string(),
+        None => message,
+    }
+}
+
+/// Parses a `FLOOD_WAIT_<seconds>` retry duration from an error message.
+fn flood_wait_seconds(message: &str) -> Option<u32> {
+    let rest = message.split("FLOOD_WAIT_").nth(1)?;
+    rest.chars()
+        .take_while(char::is_ascii_digit)
+        .collect::<String>()
+        .parse()
+        .ok()
 }
 
 /// Invokes an arbitrary method from named JSON, rendering a named-JSON result
@@ -1571,5 +1606,28 @@ mod tests {
             "random_id": 1,
         });
         assert!(rtd_json::decode_method(&value).is_ok());
+    }
+
+    #[test]
+    fn flood_wait_errors_are_structured() {
+        assert_eq!(
+            super::flood_wait_seconds("rpc error 420: FLOOD_WAIT_12"),
+            Some(12)
+        );
+        assert_eq!(super::flood_wait_seconds("nope"), None);
+        let text = super::structured_error("rpc error 420: FLOOD_WAIT_12".to_owned());
+        assert!(text.contains("\"retry_after\":12"), "{text}");
+    }
+
+    #[test]
+    fn records_render_curated_json() {
+        let mut fake = Fake { seen: None };
+        let text = super::call(
+            "messages.records",
+            &json!({"peer": "me", "limit": 3}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        assert_eq!(text.trim(), "[]");
     }
 }

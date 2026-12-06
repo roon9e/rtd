@@ -1,0 +1,245 @@
+//! Curated, stable record formatting for agents.
+//!
+//! Raw TL objects exposed through the generic bridge are faithful but verbose.
+//! This module renders the common read results (message pages) as small, stable
+//! JSON records — identified by `id`, ISO-8601 `date`, resolved peer/sender
+//! names, media kind, reply and forward — so a caller does not have to parse
+//! nested constructors.
+
+use std::collections::HashMap;
+
+use serde_json::{Map, Value, json};
+
+use rtd_tg::{
+    Chat, Message, MessageFwdHeader, MessageMedia, MessageReplyHeader, MessagesMessages, Object,
+    Peer, User,
+};
+
+/// Renders a `messages.getHistory`/`search`/etc. result as curated records.
+#[must_use]
+pub fn message_records(object: &Object) -> Value {
+    let Object::MessagesMessages(page) = object else {
+        return Value::Array(Vec::new());
+    };
+    let (messages, chats, users) = match page.as_ref() {
+        MessagesMessages::Messages {
+            messages,
+            chats,
+            users,
+            ..
+        }
+        | MessagesMessages::MessagesSlice {
+            messages,
+            chats,
+            users,
+            ..
+        }
+        | MessagesMessages::ChannelMessages {
+            messages,
+            chats,
+            users,
+            ..
+        } => (messages, chats, users),
+        MessagesMessages::MessagesNotModified { .. } => return Value::Array(Vec::new()),
+    };
+    let names = names(chats, users);
+    Value::Array(
+        messages
+            .iter()
+            .map(|message| message_record(message, &names))
+            .collect(),
+    )
+}
+
+/// Builds one curated message record.
+fn message_record(message: &Message, names: &HashMap<i64, String>) -> Value {
+    let Message::Message {
+        id,
+        date,
+        message: text,
+        peer_id,
+        from_id,
+        media,
+        reply_to,
+        fwd_from,
+        ..
+    } = message
+    else {
+        return Value::Null;
+    };
+    let peer_id = peer_number(peer_id);
+    let from_id = from_id.as_deref().map(peer_number);
+    let mut record = Map::new();
+    record.insert("id".to_owned(), json!(id));
+    record.insert("date".to_owned(), json!(date));
+    record.insert("date_iso".to_owned(), json!(unix_to_iso(i64::from(*date))));
+    record.insert("peer_id".to_owned(), json!(peer_id));
+    record.insert(
+        "peer".to_owned(),
+        json!(names.get(&peer_id).cloned().unwrap_or_default()),
+    );
+    record.insert("from_id".to_owned(), json!(from_id));
+    record.insert(
+        "from".to_owned(),
+        json!(
+            from_id
+                .and_then(|id| names.get(&id).cloned())
+                .unwrap_or_default()
+        ),
+    );
+    record.insert("text".to_owned(), json!(text));
+    record.insert(
+        "media".to_owned(),
+        json!(media.as_deref().map(media_kind).unwrap_or_default()),
+    );
+    record.insert(
+        "reply".to_owned(),
+        reply_to.as_deref().map(reply_record).unwrap_or(Value::Null),
+    );
+    record.insert(
+        "forward".to_owned(),
+        fwd_from
+            .as_deref()
+            .map(|header| forward_record(header, names))
+            .unwrap_or(Value::Null),
+    );
+    Value::Object(record)
+}
+
+/// Renders a reply header.
+fn reply_record(header: &MessageReplyHeader) -> Value {
+    match header {
+        MessageReplyHeader::MessageReplyHeader {
+            reply_to_msg_id,
+            reply_to_top_id,
+            ..
+        } => json!({ "msg_id": reply_to_msg_id, "top_msg_id": reply_to_top_id }),
+        MessageReplyHeader::MessageReplyStoryHeader { story_id, .. } => {
+            json!({ "story_id": story_id })
+        }
+    }
+}
+
+/// Renders a forward header.
+fn forward_record(header: &MessageFwdHeader, names: &HashMap<i64, String>) -> Value {
+    let from_id = header.from_id.as_deref().map(peer_number);
+    let from = from_id
+        .and_then(|id| names.get(&id).cloned())
+        .or_else(|| header.from_name.clone())
+        .unwrap_or_default();
+    json!({
+        "from_id": from_id,
+        "from": from,
+        "date": header.date,
+        "post_author": header.post_author,
+    })
+}
+
+/// Returns the numeric id of a peer.
+fn peer_number(peer: &Peer) -> i64 {
+    match peer {
+        Peer::PeerUser { user_id } => *user_id,
+        Peer::PeerChat { chat_id } => *chat_id,
+        Peer::PeerChannel { channel_id } => *channel_id,
+    }
+}
+
+/// Maps a media object to a short kind string.
+fn media_kind(media: &MessageMedia) -> &'static str {
+    match media {
+        MessageMedia::MessageMediaEmpty => "",
+        MessageMedia::MessageMediaPhoto { .. } => "photo",
+        MessageMedia::MessageMediaDocument { .. } => "document",
+        MessageMedia::MessageMediaWebPage { .. } => "webpage",
+        MessageMedia::MessageMediaPoll { .. } => "poll",
+        MessageMedia::MessageMediaGeo { .. } | MessageMedia::MessageMediaGeoLive { .. } => "geo",
+        MessageMedia::MessageMediaVenue { .. } => "venue",
+        MessageMedia::MessageMediaContact { .. } => "contact",
+        MessageMedia::MessageMediaDice { .. } => "dice",
+        MessageMedia::MessageMediaGame { .. } => "game",
+        MessageMedia::MessageMediaInvoice { .. } => "invoice",
+        MessageMedia::MessageMediaStory { .. } => "story",
+        MessageMedia::MessageMediaPaidMedia { .. } => "paid_media",
+        _ => "other",
+    }
+}
+
+/// Builds a peer-id to display-name map from chats and users.
+fn names(chats: &[Chat], users: &[User]) -> HashMap<i64, String> {
+    let mut names = HashMap::new();
+    for user in users {
+        if let User::User {
+            id,
+            first_name,
+            last_name,
+            ..
+        } = user
+        {
+            let name = format!(
+                "{} {}",
+                first_name.as_deref().unwrap_or(""),
+                last_name.as_deref().unwrap_or("")
+            );
+            names.insert(*id, name.trim().to_owned());
+        }
+    }
+    for chat in chats {
+        let (id, title) = match chat {
+            Chat::Chat { id, title, .. }
+            | Chat::Channel { id, title, .. }
+            | Chat::ChatForbidden { id, title }
+            | Chat::ChannelForbidden { id, title, .. } => (*id, title.clone()),
+            _ => continue,
+        };
+        names.insert(id, title);
+    }
+    names
+}
+
+/// Formats a Unix timestamp as `YYYY-MM-DDThh:mm:ssZ`.
+#[must_use]
+pub fn unix_to_iso(seconds: i64) -> String {
+    let days = seconds.div_euclid(86_400);
+    let secs = seconds.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        secs / 3600,
+        (secs % 3600) / 60,
+        secs % 60
+    )
+}
+
+/// Converts days since the Unix epoch to a civil `(year, month, day)`.
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let days = days + 719_468;
+    let era = days.div_euclid(146_097);
+    let doe = days.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{message_records, unix_to_iso};
+
+    #[test]
+    fn unix_timestamps_format_as_iso() {
+        assert_eq!(unix_to_iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(unix_to_iso(1_000_000_000), "2001-09-09T01:46:40Z");
+        assert_eq!(unix_to_iso(1_700_000_000), "2023-11-14T22:13:20Z");
+    }
+
+    #[test]
+    fn non_message_pages_render_as_an_empty_list() {
+        let object = rtd_tg::Object::Bool(Box::new(rtd_tg::Bool::BoolTrue));
+        assert_eq!(message_records(&object), json!([]));
+    }
+}

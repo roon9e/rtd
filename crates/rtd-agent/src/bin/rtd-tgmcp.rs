@@ -78,7 +78,21 @@ impl Client {
 
 impl Invoker for Client {
     fn invoke(&mut self, method: rtd_tg::Method) -> rtd_client::Result<rtd_tg::Object> {
-        self.ensure()?.invoke(method)
+        let mut handle = self.ensure()?;
+        match handle.invoke(method) {
+            Ok(object) => Ok(object),
+            Err(error) => {
+                // A non-RPC (transport/decode) error means the connection is
+                // unusable; drop the runtime so the next call reconnects.
+                if !matches!(error, rtd_client::Error::Rpc(_)) {
+                    self.handle = None;
+                    self._runtime = None;
+                    self.attempted = false;
+                    self.notified = false;
+                }
+                Err(error)
+            }
+        }
     }
 }
 
