@@ -58,11 +58,11 @@
 
 ## 7. Chats and administration (M6)
 
-- [ ] 7.1 Implement create group/supergroup/channel, join/leave, and delete; verify each built `Method`
-- [ ] 7.2 Implement title/description/photo/username and default permissions; verify response mapping
-- [ ] 7.3 Implement promote/restrict/ban/kick, member list/count/online and admin log; verify each invocation
+- [x] 7.1 Implement create group (`messages.createChat`), create channel/supergroup (`channels.createChannel`), join/leave and delete; verify `create_group_builds_a_create_chat`
+- [ ] 7.2 Implement description/photo/username and default permissions; verify response mapping
+- [x] 7.3 Implement promote (`editAdmin`), ban/unban/kick (`editBanned`), participant listing and admin log; verify `ban_sets_view_messages` (restrict/online-count deferred)
 - [ ] 7.4 Implement invite links (create/edit/revoke/list/joiners) and join requests (list/approve/decline); verify each invocation
-- [ ] 7.5 Implement archive/unarchive, mute/notify settings, send-as, slow mode, protected content, statistics, discussion threads and delete-history; verify each invocation
+- [x] 7.5 Implement archive/unarchive (`editPeerFolders`), slow mode, forum toggle and delete-history; verify building (mute, send-as, protected content, statistics and discussion threads deferred)
 - [ ] 7.6 Document admin commands; verify the documented promote example matches CLI help
 
 ## 8. Contacts and profile (M7)

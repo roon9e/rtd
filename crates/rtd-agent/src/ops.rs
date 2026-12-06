@@ -17,6 +17,14 @@ use rtd_tg::{
     MessagesSearchGlobal, MessagesSendReaction, MessagesSetTyping, MessagesUpdatePinnedMessage,
     Method, Object, Peer, Reaction, SendMessageAction, User,
 };
+use rtd_tg::{
+    ChannelParticipantsFilter, ChannelsCreateChannel, ChannelsDeleteChannel, ChannelsEditAdmin,
+    ChannelsEditBanned, ChannelsEditTitle, ChannelsGetAdminLog, ChannelsGetParticipants,
+    ChannelsJoinChannel, ChannelsLeaveChannel, ChannelsToggleForum, ChannelsToggleSlowMode,
+    ChatAdminRights, ChatBannedRights, FoldersEditPeerFolders, InputChannel, InputDialogPeer,
+    InputFolderPeer, InputUser, MessagesCreateChat, MessagesDeleteHistory,
+    MessagesMarkDialogUnread,
+};
 
 /// Options for a text send.
 #[derive(Debug, Clone, Default)]
@@ -279,6 +287,350 @@ pub fn send_reaction(
     )))
 }
 
+/// Creates a basic group (`messages.createChat`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn create_group(
+    invoker: &mut impl Invoker,
+    title: &str,
+    users: Vec<InputUser>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesCreateChat(Box::new(MessagesCreateChat {
+        flags: 0,
+        users,
+        title: title.to_owned(),
+        ttl_period: None,
+    })))
+}
+
+/// Creates a broadcast channel or megagroup (`channels.createChannel`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn create_channel(
+    invoker: &mut impl Invoker,
+    title: &str,
+    about: &str,
+    broadcast: bool,
+    megagroup: bool,
+    forum: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsCreateChannel(Box::new(
+        ChannelsCreateChannel {
+            flags: 0,
+            broadcast,
+            megagroup,
+            for_import: false,
+            forum,
+            title: title.to_owned(),
+            about: about.to_owned(),
+            geo_point: None,
+            address: None,
+            ttl_period: None,
+        },
+    )))
+}
+
+/// Joins a channel or supergroup (`channels.joinChannel`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn join_channel(invoker: &mut impl Invoker, channel: InputChannel) -> Result<Object> {
+    invoker.invoke(Method::ChannelsJoinChannel(Box::new(ChannelsJoinChannel {
+        flags: 0,
+        for_news: false,
+        channel: Box::new(channel),
+    })))
+}
+
+/// Leaves a channel or supergroup (`channels.leaveChannel`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn leave_channel(invoker: &mut impl Invoker, channel: InputChannel) -> Result<Object> {
+    invoker.invoke(Method::ChannelsLeaveChannel(Box::new(
+        ChannelsLeaveChannel {
+            channel: Box::new(channel),
+        },
+    )))
+}
+
+/// Deletes a channel or supergroup (`channels.deleteChannel`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_channel(invoker: &mut impl Invoker, channel: InputChannel) -> Result<Object> {
+    invoker.invoke(Method::ChannelsDeleteChannel(Box::new(
+        ChannelsDeleteChannel {
+            channel: Box::new(channel),
+        },
+    )))
+}
+
+/// Sets a channel's title (`channels.editTitle`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_channel_title(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    title: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsEditTitle(Box::new(ChannelsEditTitle {
+        channel: Box::new(channel),
+        title: title.to_owned(),
+    })))
+}
+
+/// Promotes or demotes an admin (`channels.editAdmin`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_admin(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    user_id: InputUser,
+    full: bool,
+    rank: Option<String>,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsEditAdmin(Box::new(ChannelsEditAdmin {
+        flags: 0,
+        channel: Box::new(channel),
+        user_id: Box::new(user_id),
+        admin_rights: Box::new(admin_rights(full)),
+        rank,
+    })))
+}
+
+/// Bans or unbans a participant (`channels.editBanned`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_banned(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    participant: InputPeer,
+    banned: bool,
+    until_date: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsEditBanned(Box::new(ChannelsEditBanned {
+        channel: Box::new(channel),
+        participant: Box::new(participant),
+        banned_rights: Box::new(banned_rights(banned, until_date)),
+    })))
+}
+
+/// Lists a channel's recent participants (`channels.getParticipants`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_participants(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsGetParticipants(Box::new(
+        ChannelsGetParticipants {
+            channel: Box::new(channel),
+            filter: Box::new(ChannelParticipantsFilter::ChannelParticipantsRecent),
+            offset: 0,
+            limit,
+            hash: 0,
+        },
+    )))
+}
+
+/// Reads a channel's admin log (`channels.getAdminLog`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_admin_log(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsGetAdminLog(Box::new(ChannelsGetAdminLog {
+        flags: 0,
+        channel: Box::new(channel),
+        q: String::new(),
+        events_filter: None,
+        admins: None,
+        max_id: 0,
+        min_id: 0,
+        limit,
+    })))
+}
+
+/// Sets a channel's slow mode (`channels.toggleSlowMode`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn toggle_slow_mode(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    seconds: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsToggleSlowMode(Box::new(
+        ChannelsToggleSlowMode {
+            channel: Box::new(channel),
+            seconds,
+        },
+    )))
+}
+
+/// Enables or disables a group's forum mode (`channels.toggleForum`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn toggle_forum(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    enabled: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsToggleForum(Box::new(ChannelsToggleForum {
+        channel: Box::new(channel),
+        enabled,
+        tabs: false,
+        sidebar: false,
+    })))
+}
+
+/// Deletes a peer's history (`messages.deleteHistory`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_history(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    max_id: i32,
+    revoke: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesDeleteHistory(Box::new(
+        MessagesDeleteHistory {
+            flags: 0,
+            just_clear: false,
+            revoke,
+            peer: Box::new(peer),
+            max_id,
+            min_date: None,
+            max_date: None,
+        },
+    )))
+}
+
+/// Marks a dialog read or unread (`messages.markDialogUnread`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn mark_dialog_unread(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    unread: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesMarkDialogUnread(Box::new(
+        MessagesMarkDialogUnread {
+            flags: 0,
+            unread,
+            parent_peer: None,
+            peer: Box::new(InputDialogPeer::InputDialogPeer {
+                peer: Box::new(peer),
+            }),
+        },
+    )))
+}
+
+/// Moves a peer into a folder (`folders.editPeerFolders`), e.g. the archive.
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_peer_folders(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    folder_id: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::FoldersEditPeerFolders(Box::new(
+        FoldersEditPeerFolders {
+            folder_peers: vec![InputFolderPeer {
+                peer: Box::new(peer),
+                folder_id,
+            }],
+        },
+    )))
+}
+
+/// Returns full or empty admin rights.
+fn admin_rights(full: bool) -> ChatAdminRights {
+    ChatAdminRights {
+        flags: 0,
+        change_info: full,
+        post_messages: full,
+        edit_messages: full,
+        delete_messages: full,
+        ban_users: full,
+        invite_users: full,
+        pin_messages: full,
+        add_admins: false,
+        anonymous: false,
+        manage_call: full,
+        other: false,
+        manage_topics: full,
+        post_stories: full,
+        edit_stories: full,
+        delete_stories: full,
+        manage_direct_messages: full,
+        manage_ranks: false,
+        manage_linked_peers: false,
+        manage_welcome_messages: false,
+    }
+}
+
+/// Returns banned rights that kick/ban (`banned`) or lift the restriction.
+fn banned_rights(banned: bool, until_date: i32) -> ChatBannedRights {
+    ChatBannedRights {
+        flags: 0,
+        view_messages: banned,
+        send_messages: false,
+        send_media: false,
+        send_stickers: false,
+        send_gifs: false,
+        send_games: false,
+        send_inline: false,
+        embed_links: false,
+        send_polls: false,
+        change_info: false,
+        invite_users: false,
+        pin_messages: false,
+        manage_topics: false,
+        send_photos: false,
+        send_videos: false,
+        send_roundvideos: false,
+        send_audios: false,
+        send_voices: false,
+        send_docs: false,
+        send_plain: false,
+        edit_rank: false,
+        send_reactions: false,
+        manage_linked_peers: false,
+        until_date,
+    }
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -452,6 +804,81 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "messages.sendReaction",
             description: "React to a message",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.createChat",
+            description: "Create a basic group",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.createChannel",
+            description: "Create a channel or supergroup",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.joinChannel",
+            description: "Join a channel or supergroup",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.leaveChannel",
+            description: "Leave a channel or supergroup",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.deleteChannel",
+            description: "Delete a channel or supergroup",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "channels.editTitle",
+            description: "Rename a channel or supergroup",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.editAdmin",
+            description: "Promote or demote an admin",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.editBanned",
+            description: "Ban or unban a participant",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "channels.getParticipants",
+            description: "List a channel's participants",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "channels.getAdminLog",
+            description: "Read a channel's admin log",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "channels.toggleSlowMode",
+            description: "Set a channel's slow mode",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "channels.toggleForum",
+            description: "Enable or disable forum mode",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.deleteHistory",
+            description: "Clear a peer's history",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "messages.markDialogUnread",
+            description: "Mark a dialog read or unread",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "folders.editPeerFolders",
+            description: "Move a peer to a folder",
             kind: OpKind::Write,
         },
     ]
@@ -879,6 +1306,30 @@ mod tests {
                 }
             }
             _ => panic!("expected messages.sendReaction"),
+        }
+    }
+
+    #[test]
+    fn create_group_builds_a_create_chat() {
+        let mut fake = Fake { seen: None };
+        let _ = super::create_group(&mut fake, "g", Vec::new()).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesCreateChat(_))));
+    }
+
+    #[test]
+    fn ban_sets_view_messages() {
+        let mut fake = Fake { seen: None };
+        let channel = rtd_tg::InputChannel::InputChannel {
+            channel_id: 1,
+            access_hash: 2,
+        };
+        let _ = super::edit_banned(&mut fake, channel, InputPeer::InputPeerSelf, true, 0)
+            .expect("invoke");
+        match fake.seen {
+            Some(Method::ChannelsEditBanned(request)) => {
+                assert!(request.banned_rights.view_messages);
+            }
+            _ => panic!("expected channels.editBanned"),
         }
     }
 

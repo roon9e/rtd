@@ -10,7 +10,8 @@ use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
-    AuthSentCode, DocumentAttribute, InputPeer, InputPrivacyKey, InputReplyTo, SendMessageAction,
+    AuthSentCode, DocumentAttribute, InputChannel, InputPeer, InputPrivacyKey, InputReplyTo,
+    InputUser, SendMessageAction,
 };
 
 fn main() -> ExitCode {
@@ -64,6 +65,20 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("unpin") => pin(&args[1..], true),
         Some("send-file") => send_file(&args[1..]),
         Some("download-media") => download_media(&args[1..]),
+        Some("join") => join(&args[1..]),
+        Some("leave") => leave(&args[1..]),
+        Some("participants") => participants(&args[1..]),
+        Some("admin-log") => admin_log(&args[1..]),
+        Some("create-group") => create_group(&args[1..]),
+        Some("create-channel") => create_channel(&args[1..]),
+        Some("kick") => kick(&args[1..], true),
+        Some("unban") => kick(&args[1..], false),
+        Some("promote") => promote(&args[1..]),
+        Some("slow-mode") => slow_mode(&args[1..]),
+        Some("forum") => forum(&args[1..]),
+        Some("delete-history") => delete_history(&args[1..]),
+        Some("archive") => edit_folder(&args[1..], 1),
+        Some("unarchive") => edit_folder(&args[1..], 0),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -482,6 +497,177 @@ fn mime_of(name: &str) -> &'static str {
     }
 }
 
+/// Returns an [`InputChannel`] for `target`.
+fn input_channel(account: &mut Account, target: &str) -> Result<InputChannel, Error> {
+    match input_peer(account, target)? {
+        InputPeer::InputPeerChannel {
+            channel_id,
+            access_hash,
+        } => Ok(InputChannel::InputChannel {
+            channel_id,
+            access_hash,
+        }),
+        _ => Err("peer is not a channel or supergroup".into()),
+    }
+}
+
+/// Returns an [`InputUser`] for `target`.
+fn input_user(account: &mut Account, target: &str) -> Result<InputUser, Error> {
+    match input_peer(account, target)? {
+        InputPeer::InputPeerUser {
+            user_id,
+            access_hash,
+        } => Ok(InputUser::InputUser {
+            user_id,
+            access_hash,
+        }),
+        _ => Err("peer is not a user".into()),
+    }
+}
+
+/// `join <channel>`.
+fn join(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg join <channel>")?;
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, target)?;
+    print_object(&ops::join_channel(&mut account, channel)?);
+    Ok(())
+}
+
+/// `leave <channel>`.
+fn leave(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg leave <channel>")?;
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, target)?;
+    print_object(&ops::leave_channel(&mut account, channel)?);
+    Ok(())
+}
+
+/// `participants <channel> [--limit N]`.
+fn participants(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg participants <channel>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, target)?;
+    print_object(&ops::get_participants(&mut account, channel, limit)?);
+    Ok(())
+}
+
+/// `admin-log <channel> [--limit N]`.
+fn admin_log(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg admin-log <channel>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, target)?;
+    print_object(&ops::get_admin_log(&mut account, channel, limit)?);
+    Ok(())
+}
+
+/// `create-group <title> <user>...`.
+fn create_group(args: &[String]) -> Result<(), Error> {
+    let title = first_positional(args).ok_or("usage: rtd-tg create-group <title> <user>...")?;
+    let mut account = connect()?;
+    let mut users = Vec::new();
+    for target in args.iter().filter(|arg| !arg.starts_with("--")).skip(1) {
+        users.push(input_user(&mut account, target)?);
+    }
+    print_object(&ops::create_group(&mut account, title, users)?);
+    Ok(())
+}
+
+/// `create-channel <title> [--about A] [--broadcast] [--megagroup] [--forum]`.
+fn create_channel(args: &[String]) -> Result<(), Error> {
+    let title = first_positional(args).ok_or("usage: rtd-tg create-channel <title> [--about A]")?;
+    let about = flag(args, "--about").unwrap_or("");
+    let broadcast = has_flag(args, "--broadcast");
+    let megagroup = has_flag(args, "--megagroup") || !broadcast;
+    let forum = has_flag(args, "--forum");
+    let mut account = connect()?;
+    print_object(&ops::create_channel(
+        &mut account,
+        title,
+        about,
+        broadcast,
+        megagroup,
+        forum,
+    )?);
+    Ok(())
+}
+
+/// `kick|unban <channel> <user>`.
+fn kick(args: &[String], banned: bool) -> Result<(), Error> {
+    let channel_target = first_positional(args).ok_or("usage: rtd-tg kick <channel> <user>")?;
+    let user_target = positional_at(args, 1).ok_or("usage: rtd-tg kick <channel> <user>")?;
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, channel_target)?;
+    let participant = input_peer(&mut account, user_target)?;
+    print_object(&ops::edit_banned(
+        &mut account,
+        channel,
+        participant,
+        banned,
+        0,
+    )?);
+    Ok(())
+}
+
+/// `promote <channel> <user> [--rank R]`.
+fn promote(args: &[String]) -> Result<(), Error> {
+    let channel_target = first_positional(args).ok_or("usage: rtd-tg promote <channel> <user>")?;
+    let user_target = positional_at(args, 1).ok_or("usage: rtd-tg promote <channel> <user>")?;
+    let rank = flag(args, "--rank").map(str::to_owned);
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, channel_target)?;
+    let user = input_user(&mut account, user_target)?;
+    print_object(&ops::edit_admin(&mut account, channel, user, true, rank)?);
+    Ok(())
+}
+
+/// `slow-mode <channel> <seconds>`.
+fn slow_mode(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg slow-mode <channel> <seconds>")?;
+    let seconds = positional_at(args, 1)
+        .ok_or("usage: rtd-tg slow-mode <channel> <seconds>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, target)?;
+    print_object(&ops::toggle_slow_mode(&mut account, channel, seconds)?);
+    Ok(())
+}
+
+/// `forum <channel> on|off`.
+fn forum(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg forum <channel> on|off")?;
+    let enabled = matches!(positional_at(args, 1), Some("on" | "enable" | "true"));
+    let mut account = connect()?;
+    let channel = input_channel(&mut account, target)?;
+    print_object(&ops::toggle_forum(&mut account, channel, enabled)?);
+    Ok(())
+}
+
+/// `delete-history <peer> [--revoke]`.
+fn delete_history(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg delete-history <peer> [--revoke]")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::delete_history(
+        &mut account,
+        peer,
+        0,
+        has_flag(args, "--revoke"),
+    )?);
+    Ok(())
+}
+
+/// `archive|unarchive <peer>`.
+fn edit_folder(args: &[String], folder_id: i32) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg archive <peer>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::edit_peer_folders(&mut account, peer, folder_id)?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -588,6 +774,19 @@ fn print_help() {
     println!("  pin|unpin <peer> <id>           Pin or unpin a message");
     println!("  send-file <peer> <path> [--caption C]");
     println!("  download-media <msg-id> <path>");
+    println!();
+    println!("Chats:");
+    println!("  join <channel> / leave <channel>");
+    println!("  create-group <title> <user>...   Create a basic group");
+    println!("  create-channel <title> [--about A] [--broadcast|--megagroup|--forum]");
+    println!("  participants <channel> [--limit N]");
+    println!("  admin-log <channel> [--limit N]");
+    println!("  kick|unban <channel> <user>      Ban or unban a member");
+    println!("  promote <channel> <user> [--rank R]");
+    println!("  slow-mode <channel> <seconds>");
+    println!("  forum <channel> on|off");
+    println!("  delete-history <peer> [--revoke]");
+    println!("  archive|unarchive <peer>");
     println!();
     println!("  config / version / help");
 }
