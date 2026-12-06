@@ -21,6 +21,9 @@ fn main() -> ExitCode {
     if args.iter().any(|arg| arg == "--human") {
         HUMAN.store(true, Ordering::Relaxed);
     }
+    if args.iter().any(|arg| arg == "--dry-run") {
+        DRY_RUN.store(true, Ordering::Relaxed);
+    }
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -329,6 +332,12 @@ fn mentions(args: &[String]) -> Result<(), Error> {
 fn send(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg send <peer> <text>")?;
     let text = positional_at(args, 1).ok_or("usage: rtd-tg send <peer> <text>")?;
+    if dry_run(
+        "messages.sendMessage",
+        serde_json::json!({ "peer": target, "text": text }),
+    ) {
+        return Ok(());
+    }
     let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
     let reply = flag(args, "--reply").and_then(|value| value.parse::<i32>().ok());
     let options = SendOptions {
@@ -372,6 +381,9 @@ fn edit(args: &[String]) -> Result<(), Error> {
 /// `delete <id>... [--revoke]`.
 fn delete(args: &[String]) -> Result<(), Error> {
     let ids = id_list(args, 0)?;
+    if dry_run("messages.deleteMessages", serde_json::json!({ "ids": ids })) {
+        return Ok(());
+    }
     let mut account = connect()?;
     let object = ops::delete_messages(&mut account, ids, has_flag(args, "--revoke"))?;
     print_object(&object);
@@ -1164,6 +1176,22 @@ fn gift_collections(args: &[String]) -> Result<(), Error> {
 
 /// Whether `--human` rendering is enabled.
 static HUMAN: AtomicBool = AtomicBool::new(false);
+
+/// Whether `--dry-run` is enabled.
+static DRY_RUN: AtomicBool = AtomicBool::new(false);
+
+/// Reports a dry-run action and returns whether to skip the mutation.
+fn dry_run(action: &str, detail: serde_json::Value) -> bool {
+    if DRY_RUN.load(Ordering::Relaxed) {
+        println!(
+            "{}",
+            serde_json::json!({ "dryRun": true, "action": action, "detail": detail })
+        );
+        true
+    } else {
+        false
+    }
+}
 
 /// Builds a saved-gift reference from a slug or `--msg-id`.
 fn saved_gift(args: &[String]) -> Result<InputSavedStarGift, Error> {

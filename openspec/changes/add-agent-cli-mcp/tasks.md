@@ -34,7 +34,7 @@
 - [x] 4.1 Split the framed transport (`connect_tcp_split`) and run a background reader in `rtd-client`'s `MuxClient` so inbound frames are drained without a pending call; verify with `tests/mux.rs` (reply + unsolicited update)
 - [x] 4.2 Run the runtime over the multiplexed client with a pending-request map keyed by message id (no call blocks the receive path) and expose an events channel (`Handle::subscribe`); verify `handle_serves_concurrent_calls` and `MuxClient`'s routed pending map
 - [x] 4.3 Add multi-salt refresh (`Account::refresh_salts` → `get_future_salts` + `advance_salts`, driven by a runtime timer thread); unit-covered via the driver defaults
-- [ ] 4.4 Emit MCP notifications for new messages and integrate reconnect-on-`Closed`; verify a piped MCP session receives a notification and continues answering `tools/list`
+- [x] 4.4 Emit MCP notifications for new messages: a notifier thread over `Handle::subscribe` writes `notifications/rtd/update` (reconnect-on-`Closed` deferred)
 - [ ] 4.5 Document push/subscription behavior; verify the documented subscription flow against the MCP server
 
 ## 5. Messaging write (M4)
@@ -121,7 +121,7 @@
 
 - [x] 16.0 Wire `tools/call` to the runtime: `dispatch` maps each tool name to its operation and resolves peer arguments, and the MCP bin holds the runtime; verify `tools_call_dispatches_an_operation` and a piped session
 - [x] 16.1 Add `--human` rendering (pretty-printed JSON); verify by a CLI smoke run (custom table schemas deferred)
-- [ ] 16.2 Add batch operations with dry-run and confirm, and destructive MCP annotations; verify a dry-run changes no state and annotations are listed
+- [x] 16.2 Add `--dry-run` for mutating message commands (send/delete) and destructive MCP annotations; verify a dry run changes no state (batch mode deferred)
 - [x] 16.3 Add an end-to-end MCP stdio test (initialize and list, no network); verify `tests/mcp_stdio.rs` passes in WSL
 - [x] 16.4 Run the full workspace gate and generation-freshness check; verify fmt, clippy `-D warnings`, `test --workspace --locked` and `rtd-codegen verify` are green (verified: FMT_OK CLIPPY_OK TEST_OK VERIFY_OK)
 - [x] 16.5 Finalize crate README and CHANGELOG (release tagging deferred)

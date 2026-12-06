@@ -2,34 +2,47 @@
 //!
 //! Reads one JSON-RPC message per line and writes at most one response per
 //! request. The runtime connects lazily on the first `tools/call`, so
-//! `initialize` and `tools/list` work without a network; if the connection
-//! fails, tool calls report an error.
+//! `initialize` and `tools/list` work without a network. Once connected, a
+//! background thread forwards unsolicited updates as MCP notifications.
 
 use std::io::{self, BufRead, Write};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
 use rtd_agent::account::{Credentials, DEFAULT_DC};
 use rtd_agent::config::Config;
 use rtd_agent::ops::Invoker;
 use rtd_agent::runtime::{Handle, Runtime};
-use serde_json::Value;
+use serde_json::{Value, json};
+use tokio::sync::broadcast::error::TryRecvError;
+
+/// The shared standard-output writer.
+type Out = Arc<Mutex<io::Stdout>>;
 
 /// The server's lazily-connected client.
 struct Client {
+    /// The shared output stream for responses and notifications.
+    out: Out,
     /// Kept alive so the runtime thread keeps serving.
     _runtime: Option<Runtime>,
     /// The operation handle, once connected.
     handle: Option<Handle>,
     /// Whether a connection has been attempted.
     attempted: bool,
+    /// Whether the notifier thread has been started.
+    notified: bool,
 }
 
 impl Client {
     /// Creates a not-yet-connected client.
-    fn new() -> Self {
+    fn new(out: Out) -> Self {
         Self {
+            out,
             _runtime: None,
             handle: None,
             attempted: false,
+            notified: false,
         }
     }
 
@@ -47,7 +60,12 @@ impl Client {
                 Err(error) => eprintln!("rtd-tgmcp: not connected: {error}"),
             }
         }
-        self.handle.clone().ok_or(rtd_client::Error::Closed)
+        let handle = self.handle.clone().ok_or(rtd_client::Error::Closed)?;
+        if !self.notified {
+            self.notified = true;
+            spawn_notifier(handle.subscribe(), Arc::clone(&self.out));
+        }
+        Ok(handle)
     }
 }
 
@@ -58,9 +76,9 @@ impl Invoker for Client {
 }
 
 fn main() {
-    let mut client = Client::new();
+    let out: Out = Arc::new(Mutex::new(io::stdout()));
+    let mut client = Client::new(Arc::clone(&out));
     let stdin = io::stdin();
-    let mut stdout = io::stdout().lock();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
         let trimmed = line.trim();
@@ -71,10 +89,47 @@ fn main() {
             continue;
         };
         if let Some(response) = rtd_agent::mcp::handle(&request, &mut client) {
+            let mut stdout = out
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if writeln!(stdout, "{response}").is_err() {
                 break;
             }
             let _ = stdout.flush();
         }
     }
+}
+
+/// Forwards unsolicited updates as MCP notifications until the channel closes.
+fn spawn_notifier(mut receiver: tokio::sync::broadcast::Receiver<rtd_tg::Updates>, out: Out) {
+    thread::spawn(move || {
+        loop {
+            match receiver.try_recv() {
+                Ok(updates) => {
+                    let value = update_value(updates);
+                    let notification = json!({
+                        "jsonrpc": "2.0",
+                        "method": "notifications/rtd/update",
+                        "params": { "update": value }
+                    });
+                    let mut stdout = out
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if writeln!(stdout, "{notification}").is_err() {
+                        break;
+                    }
+                    let _ = stdout.flush();
+                }
+                Err(TryRecvError::Empty) => thread::sleep(Duration::from_millis(200)),
+                Err(TryRecvError::Lagged(_)) => continue,
+                Err(TryRecvError::Closed) => break,
+            }
+        }
+    });
+}
+
+/// Renders an update envelope as JSON.
+fn update_value(updates: rtd_tg::Updates) -> Value {
+    let text = rtd_client::json::format(&rtd_tg::Object::Updates(Box::new(updates)));
+    serde_json::from_str(&text).unwrap_or(Value::String(text))
 }
