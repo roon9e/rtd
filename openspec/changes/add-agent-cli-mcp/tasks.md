@@ -106,6 +106,13 @@
 
 ## 14. Secret chats (M13)
 
+> **Blocked (deliberate):** the exact end-to-end key derivation and message cipher
+> (`msg_key`/AES key+IV schedule, IGE, padding, file crypto) must be verified against protocol
+> vectors. None exist in-tree, `core.telegram.org/api/end-to-end` is unreachable from this
+> environment, and the reference repos (`td`, `gramsrv`) do not implement secret-chat message
+> crypto. Shipping plausible-but-unverified crypto would be a security bug, so this milestone is
+> intentionally not implemented until vectors are available.
+
 - [ ] 14.1 Add key agreement and fingerprint bookkeeping (request/accept, shared-key derivation; reject mismatched fingerprint) in `rtd-client`; verify against crypto test vectors
 - [ ] 14.2 Implement encrypted text and service send/receive (`sendEncrypted`/`sendEncryptedService`, typing, read, TTL); verify a round-trip test through the duplex harness
 - [ ] 14.3 Implement encrypted file send/receive with per-file key encryption; verify a round-trip decryption test
