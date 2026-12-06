@@ -8,8 +8,8 @@ use std::process::ExitCode;
 use rtd_agent::Error;
 use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
-use rtd_agent::ops;
-use rtd_tg::{AuthSentCode, InputPeer, InputPrivacyKey};
+use rtd_agent::ops::{self, SendOptions};
+use rtd_tg::{AuthSentCode, InputPeer, InputPrivacyKey, InputReplyTo, SendMessageAction};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -49,6 +49,17 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("search") => search(&args[1..]),
         Some("search-global") => search_global(&args[1..]),
         Some("mentions") => mentions(&args[1..]),
+        Some("send") => send(&args[1..]),
+        Some("dice") => dice(&args[1..]),
+        Some("edit") => edit(&args[1..]),
+        Some("delete") => delete(&args[1..]),
+        Some("forward") => forward(&args[1..]),
+        Some("react") => react(&args[1..]),
+        Some("read") => read(&args[1..]),
+        Some("typing") => typing(&args[1..]),
+        Some("draft") => draft(&args[1..]),
+        Some("pin") => pin(&args[1..], false),
+        Some("unpin") => pin(&args[1..], true),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -172,7 +183,7 @@ fn privacy(args: &[String]) -> Result<(), Error> {
 
 /// `resolve <peer>`.
 fn resolve(args: &[String]) -> Result<(), Error> {
-    let target = args.first().ok_or("usage: rtd-tg resolve <peer>")?;
+    let target = first_positional(args).ok_or("usage: rtd-tg resolve <peer>")?;
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
     println!("{}", serde_json::json!({ "peer": format!("{peer:?}") }));
@@ -190,10 +201,7 @@ fn dialogs(args: &[String]) -> Result<(), Error> {
 
 /// `history <peer> [--topic ID] [--limit N]`.
 fn history(args: &[String]) -> Result<(), Error> {
-    let target = args
-        .first()
-        .filter(|arg| !arg.starts_with("--"))
-        .ok_or("usage: rtd-tg history <peer> [--topic ID] [--limit N]")?;
+    let target = first_positional(args).ok_or("usage: rtd-tg history <peer> [--topic ID]")?;
     let limit = limit(args, 20);
     let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
     let mut account = connect()?;
@@ -208,10 +216,7 @@ fn history(args: &[String]) -> Result<(), Error> {
 
 /// `topics <peer> [--limit N]`.
 fn topics(args: &[String]) -> Result<(), Error> {
-    let target = args
-        .first()
-        .filter(|arg| !arg.starts_with("--"))
-        .ok_or("usage: rtd-tg topics <peer> [--limit N]")?;
+    let target = first_positional(args).ok_or("usage: rtd-tg topics <peer> [--limit N]")?;
     let limit = limit(args, 20);
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
@@ -222,14 +227,8 @@ fn topics(args: &[String]) -> Result<(), Error> {
 
 /// `search <peer> <query> [--limit N]`.
 fn search(args: &[String]) -> Result<(), Error> {
-    let target = args
-        .first()
-        .filter(|arg| !arg.starts_with("--"))
-        .ok_or("usage: rtd-tg search <peer> <query>")?;
-    let query = args
-        .get(1)
-        .filter(|arg| !arg.starts_with("--"))
-        .ok_or("usage: rtd-tg search <peer> <query>")?;
+    let target = first_positional(args).ok_or("usage: rtd-tg search <peer> <query>")?;
+    let query = positional_at(args, 1).ok_or("usage: rtd-tg search <peer> <query>")?;
     let limit = limit(args, 20);
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
@@ -240,10 +239,7 @@ fn search(args: &[String]) -> Result<(), Error> {
 
 /// `search-global <query> [--limit N]`.
 fn search_global(args: &[String]) -> Result<(), Error> {
-    let query = args
-        .first()
-        .filter(|arg| !arg.starts_with("--"))
-        .ok_or("usage: rtd-tg search-global <query>")?;
+    let query = first_positional(args).ok_or("usage: rtd-tg search-global <query>")?;
     let limit = limit(args, 20);
     let mut account = connect()?;
     let object = ops::search_global(&mut account, query, limit)?;
@@ -253,16 +249,164 @@ fn search_global(args: &[String]) -> Result<(), Error> {
 
 /// `mentions <peer> [--limit N]`.
 fn mentions(args: &[String]) -> Result<(), Error> {
-    let target = args
-        .first()
-        .filter(|arg| !arg.starts_with("--"))
-        .ok_or("usage: rtd-tg mentions <peer> [--limit N]")?;
+    let target = first_positional(args).ok_or("usage: rtd-tg mentions <peer> [--limit N]")?;
     let limit = limit(args, 20);
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
     let object = ops::get_unread_mentions(&mut account, peer, limit)?;
     print_object(&object);
     Ok(())
+}
+
+/// `send <peer> <text> [--topic ID] [--reply ID] [--schedule TS] [--silent]`.
+fn send(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg send <peer> <text>")?;
+    let text = positional_at(args, 1).ok_or("usage: rtd-tg send <peer> <text>")?;
+    let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
+    let reply = flag(args, "--reply").and_then(|value| value.parse::<i32>().ok());
+    let options = SendOptions {
+        silent: has_flag(args, "--silent"),
+        no_webpage: has_flag(args, "--no-webpage"),
+        schedule_date: flag(args, "--schedule").and_then(|value| value.parse::<i32>().ok()),
+        reply_to: reply_to(topic, reply),
+    };
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::send_text(&mut account, peer, text, options)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `dice <peer> <emoji>`.
+fn dice(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg dice <peer> <emoji>")?;
+    let emoticon = positional_at(args, 1).ok_or("usage: rtd-tg dice <peer> <emoji>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::send_dice(&mut account, peer, emoticon)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `edit <peer> <id> <text>`.
+fn edit(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg edit <peer> <id> <text>")?;
+    let id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg edit <peer> <id> <text>")?
+        .parse::<i32>()?;
+    let text = positional_at(args, 2).ok_or("usage: rtd-tg edit <peer> <id> <text>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::edit_message(&mut account, peer, id, text)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `delete <id>... [--revoke]`.
+fn delete(args: &[String]) -> Result<(), Error> {
+    let ids = id_list(args, 0)?;
+    let mut account = connect()?;
+    let object = ops::delete_messages(&mut account, ids, has_flag(args, "--revoke"))?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `forward <from> <to> <id>...`.
+fn forward(args: &[String]) -> Result<(), Error> {
+    let from = first_positional(args).ok_or("usage: rtd-tg forward <from> <to> <id>...")?;
+    let to = positional_at(args, 1).ok_or("usage: rtd-tg forward <from> <to> <id>...")?;
+    let ids = id_list(args, 2)?;
+    let mut account = connect()?;
+    let from_peer = input_peer(&mut account, from)?;
+    let to_peer = input_peer(&mut account, to)?;
+    let object = ops::forward_messages(&mut account, from_peer, to_peer, ids)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `react <peer> <msg-id> <emoji>`.
+fn react(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg react <peer> <msg-id> <emoji>")?;
+    let msg_id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg react <peer> <msg-id> <emoji>")?
+        .parse::<i32>()?;
+    let emoticon = positional_at(args, 2).ok_or("usage: rtd-tg react <peer> <msg-id> <emoji>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::send_reaction(&mut account, peer, msg_id, emoticon)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `read <peer> [--max-id N]`.
+fn read(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg read <peer> [--max-id N]")?;
+    let max_id = flag(args, "--max-id")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::read_history(&mut account, peer, max_id)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `typing <peer> [--action typing|cancel]`.
+fn typing(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg typing <peer> [--action typing]")?;
+    let action = match flag(args, "--action").unwrap_or("typing") {
+        "cancel" => SendMessageAction::SendMessageCancelAction,
+        _ => SendMessageAction::SendMessageTypingAction,
+    };
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::set_typing(&mut account, peer, action)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `draft <peer> <text>`.
+fn draft(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg draft <peer> <text>")?;
+    let text = positional_at(args, 1).ok_or("usage: rtd-tg draft <peer> <text>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::save_draft(&mut account, peer, text)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `pin|unpin <peer> <id>`.
+fn pin(args: &[String], unpin: bool) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg pin <peer> <id>")?;
+    let id = positional_at(args, 1)
+        .ok_or("usage: rtd-tg pin <peer> <id>")?
+        .parse::<i32>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::update_pinned_message(&mut account, peer, id, unpin)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// Builds a reply/topic target, if either is set.
+fn reply_to(topic: Option<i32>, reply: Option<i32>) -> Option<InputReplyTo> {
+    if topic.is_none() && reply.is_none() {
+        return None;
+    }
+    Some(InputReplyTo::InputReplyToMessage {
+        flags: 0,
+        reply_to_msg_id: reply.unwrap_or(0),
+        top_msg_id: topic,
+        reply_to_peer_id: None,
+        quote_text: None,
+        quote_entities: None,
+        quote_offset: None,
+        monoforum_peer_id: None,
+        todo_item_id: None,
+        poll_option: None,
+        quote_rich: None,
+    })
 }
 
 /// Prints an object as JSON.
@@ -286,12 +430,39 @@ fn privacy_key(name: &str) -> Option<InputPrivacyKey> {
     })
 }
 
+/// Returns the first non-flag positional argument.
+fn first_positional(args: &[String]) -> Option<&str> {
+    positional_at(args, 0)
+}
+
+/// Returns the `index`-th non-flag positional argument.
+fn positional_at(args: &[String], index: usize) -> Option<&str> {
+    args.iter()
+        .filter(|arg| !arg.starts_with("--"))
+        .nth(index)
+        .map(String::as_str)
+}
+
+/// Parses the non-flag arguments from `start` as a list of ids.
+fn id_list(args: &[String], start: usize) -> Result<Vec<i32>, Error> {
+    args.iter()
+        .filter(|arg| !arg.starts_with("--"))
+        .skip(start)
+        .map(|arg| arg.parse::<i32>().map_err(Into::into))
+        .collect()
+}
+
 /// Returns the value of `--name`, if present.
 fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter()
         .position(|arg| arg == name)
         .and_then(|index| args.get(index + 1))
         .map(String::as_str)
+}
+
+/// Reports whether the boolean flag `--name` is present.
+fn has_flag(args: &[String], name: &str) -> bool {
+    args.iter().any(|arg| arg == name)
 }
 
 /// Returns the value of `--name`, or an error when it is missing.
@@ -318,8 +489,7 @@ fn print_help() {
     println!("  login sendcode --phone P        Send a login code");
     println!("  login code --phone P --hash H --code C [--password PW]");
     println!("  login bot --token T             Authorize a bot");
-    println!("  me                              Show the account's own user");
-    println!("  logout                          Log out and delete the session");
+    println!("  me / logout                     Show self / log out");
     println!("  sessions [revoke --hash H]      List or terminate authorizations");
     println!("  privacy get --key K             Read a privacy setting");
     println!();
@@ -330,7 +500,19 @@ fn print_help() {
     println!("  topics <peer> [--limit N]       List forum topics");
     println!("  search <peer> <query> [--limit N]");
     println!("  search-global <query> [--limit N]");
-    println!("  mentions <peer> [--limit N]     Unread mentions");
+    println!("  mentions <peer> [--limit N]");
+    println!();
+    println!("Write:");
+    println!("  send <peer> <text> [--topic ID] [--reply ID] [--schedule TS] [--silent]");
+    println!("  dice <peer> <emoji>             Send a dice");
+    println!("  edit <peer> <id> <text>         Edit a message");
+    println!("  delete <id>... [--revoke]       Delete messages");
+    println!("  forward <from> <to> <id>...     Forward messages");
+    println!("  react <peer> <msg-id> <emoji>   React to a message");
+    println!("  read <peer> [--max-id N]        Mark history read");
+    println!("  typing <peer> [--action typing|cancel]");
+    println!("  draft <peer> <text>             Save a draft");
+    println!("  pin|unpin <peer> <id>           Pin or unpin a message");
     println!();
     println!("  config / version / help");
 }

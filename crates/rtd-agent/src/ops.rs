@@ -6,13 +6,257 @@
 //! render that description (a subcommand or an MCP tool), so they cannot drift.
 
 use rtd_client::Result;
+use rtd_client::message::{RequestBuilder, build_send_media, dice_media};
 use rtd_tg::{
     AccountGetAuthorizations, AccountGetPrivacy, AccountResetAuthorization, AccountSetPrivacy,
     AuthLogOut, Chat, ContactsResolveUsername, HelpGetConfig, InputPeer, InputPrivacyKey,
-    InputPrivacyRule, MessagesFilter, MessagesGetDialogs, MessagesGetForumTopics,
-    MessagesGetHistory, MessagesGetMessagesViews, MessagesGetReplies, MessagesGetUnreadMentions,
-    MessagesSearch, MessagesSearchGlobal, Method, Object, Peer, User,
+    InputPrivacyRule, InputReplyTo, MessagesDeleteMessages, MessagesEditMessage, MessagesFilter,
+    MessagesForwardMessages, MessagesGetDialogs, MessagesGetForumTopics, MessagesGetHistory,
+    MessagesGetMessagesViews, MessagesGetReplies, MessagesGetUnreadMentions, MessagesReadHistory,
+    MessagesSaveDraft, MessagesSearch, MessagesSearchGlobal, MessagesSendReaction,
+    MessagesSetTyping, MessagesUpdatePinnedMessage, Method, Object, Peer, Reaction,
+    SendMessageAction, User,
 };
+
+/// Options for a text send.
+#[derive(Debug, Clone, Default)]
+pub struct SendOptions {
+    /// Sends without a notification sound.
+    pub silent: bool,
+    /// Disables the link preview.
+    pub no_webpage: bool,
+    /// Schedules the send for a Unix timestamp.
+    pub schedule_date: Option<i32>,
+    /// Replies to a message or posts into a forum topic.
+    pub reply_to: Option<InputReplyTo>,
+}
+
+/// Builds a `messages.sendMessage` request with `options`.
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_text(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    text: &str,
+    options: SendOptions,
+) -> Result<Object> {
+    let mut builder = RequestBuilder::new(peer, text);
+    if options.silent {
+        builder = builder.silent();
+    }
+    if options.no_webpage {
+        builder = builder.no_webpage();
+    }
+    if let Some(date) = options.schedule_date {
+        builder = builder.schedule_date(date);
+    }
+    if let Some(reply_to) = options.reply_to {
+        builder = builder.reply_to(reply_to);
+    }
+    invoker.invoke(builder.build())
+}
+
+/// Sends a dice with `emoticon` (`messages.sendMedia`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_dice(invoker: &mut impl Invoker, peer: InputPeer, emoticon: &str) -> Result<Object> {
+    invoker.invoke(build_send_media(peer, dice_media(emoticon), ""))
+}
+
+/// Edits message `id` to `text` (`messages.editMessage`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_message(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+    text: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesEditMessage(Box::new(MessagesEditMessage {
+        flags: 0,
+        no_webpage: false,
+        invert_media: false,
+        peer: Box::new(peer),
+        id,
+        message: Some(text.to_owned()),
+        media: None,
+        reply_markup: None,
+        entities: None,
+        schedule_date: None,
+        schedule_repeat_period: None,
+        quick_reply_shortcut_id: None,
+        rich_message: None,
+    })))
+}
+
+/// Deletes messages `ids`, optionally for everyone (`messages.deleteMessages`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_messages(invoker: &mut impl Invoker, ids: Vec<i32>, revoke: bool) -> Result<Object> {
+    invoker.invoke(Method::MessagesDeleteMessages(Box::new(
+        MessagesDeleteMessages {
+            flags: if revoke { 1 } else { 0 },
+            revoke,
+            id: ids,
+        },
+    )))
+}
+
+/// Forwards messages `ids` from `from` to `to` (`messages.forwardMessages`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn forward_messages(
+    invoker: &mut impl Invoker,
+    from: InputPeer,
+    to: InputPeer,
+    ids: Vec<i32>,
+) -> Result<Object> {
+    let random_id = ids.iter().map(|_| random_id()).collect();
+    invoker.invoke(Method::MessagesForwardMessages(Box::new(
+        MessagesForwardMessages {
+            flags: 0,
+            silent: false,
+            background: false,
+            with_my_score: false,
+            drop_author: false,
+            drop_media_captions: false,
+            noforwards: false,
+            allow_paid_floodskip: false,
+            from_ephemeral: false,
+            from_peer: Box::new(from),
+            id: ids,
+            random_id,
+            to_peer: Box::new(to),
+            top_msg_id: None,
+            reply_to: None,
+            schedule_date: None,
+            schedule_repeat_period: None,
+            send_as: None,
+            quick_reply_shortcut: None,
+            effect: None,
+            video_timestamp: None,
+            allow_paid_stars: None,
+            suggested_post: None,
+        },
+    )))
+}
+
+/// Marks a peer's history read up to `max_id` (`messages.readHistory`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn read_history(invoker: &mut impl Invoker, peer: InputPeer, max_id: i32) -> Result<Object> {
+    invoker.invoke(Method::MessagesReadHistory(Box::new(MessagesReadHistory {
+        peer: Box::new(peer),
+        max_id,
+    })))
+}
+
+/// Pins or unpins message `id` (`messages.updatePinnedMessage`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_pinned_message(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+    unpin: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesUpdatePinnedMessage(Box::new(
+        MessagesUpdatePinnedMessage {
+            flags: 0,
+            silent: false,
+            unpin,
+            pm_oneside: false,
+            peer: Box::new(peer),
+            id,
+        },
+    )))
+}
+
+/// Sets the typing action for `peer` (`messages.setTyping`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn set_typing(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    action: SendMessageAction,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSetTyping(Box::new(MessagesSetTyping {
+        flags: 0,
+        peer: Box::new(peer),
+        top_msg_id: None,
+        action: Box::new(action),
+    })))
+}
+
+/// Saves a text draft for `peer` (`messages.saveDraft`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn save_draft(invoker: &mut impl Invoker, peer: InputPeer, text: &str) -> Result<Object> {
+    invoker.invoke(Method::MessagesSaveDraft(Box::new(MessagesSaveDraft {
+        flags: 0,
+        no_webpage: false,
+        invert_media: false,
+        reply_to: None,
+        peer: Box::new(peer),
+        message: text.to_owned(),
+        entities: None,
+        media: None,
+        effect: None,
+        suggested_post: None,
+        rich_message: None,
+    })))
+}
+
+/// Sends an emoji reaction to message `msg_id` (`messages.sendReaction`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_reaction(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    msg_id: i32,
+    emoticon: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesSendReaction(Box::new(
+        MessagesSendReaction {
+            flags: 0,
+            big: false,
+            add_to_recent: false,
+            peer: Box::new(peer),
+            msg_id,
+            reaction: Some(vec![Reaction::ReactionEmoji {
+                emoticon: emoticon.to_owned(),
+            }]),
+        },
+    )))
+}
+
+/// Returns a random non-zero message identifier.
+fn random_id() -> i64 {
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(&rtd_crypto::random_bytes(8));
+    let id = i64::from_le_bytes(bytes);
+    if id == 0 { 1 } else { id }
+}
 
 /// A sink for canonical-layer method invocations.
 ///
@@ -125,6 +369,56 @@ pub fn registry() -> &'static [OpSpec] {
             name: "messages.getMessagesViews",
             description: "Read message view counts",
             kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.sendMessage",
+            description: "Send a text message",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendMedia",
+            description: "Send dice or other media",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.editMessage",
+            description: "Edit a message's text",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.deleteMessages",
+            description: "Delete messages",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "messages.forwardMessages",
+            description: "Forward messages",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.readHistory",
+            description: "Mark a peer's history read",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.updatePinnedMessage",
+            description: "Pin or unpin a message",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.setTyping",
+            description: "Send a typing action",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.saveDraft",
+            description: "Save a text draft",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendReaction",
+            description: "React to a message",
+            kind: OpKind::Write,
         },
     ]
 }
@@ -503,6 +797,54 @@ mod tests {
                 ));
             }
             _ => panic!("expected messages.search"),
+        }
+    }
+
+    #[test]
+    fn send_text_builds_a_send_message() {
+        let mut fake = Fake { seen: None };
+        let _ = super::send_text(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            "hi",
+            super::SendOptions::default(),
+        )
+        .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMessage(_))));
+    }
+
+    #[test]
+    fn delete_messages_sets_revoke() {
+        let mut fake = Fake { seen: None };
+        let _ = super::delete_messages(&mut fake, vec![1, 2], true).expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesDeleteMessages(request)) => {
+                assert!(request.revoke);
+                assert_eq!(request.id.len(), 2);
+            }
+            _ => panic!("expected messages.deleteMessages"),
+        }
+    }
+
+    #[test]
+    fn reaction_carries_the_emoji() {
+        let mut fake = Fake { seen: None };
+        let _ = super::send_reaction(&mut fake, InputPeer::InputPeerSelf, 5, "\u{1F44D}")
+            .expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesSendReaction(request)) => {
+                match request
+                    .reaction
+                    .as_ref()
+                    .and_then(|reactions| reactions.first())
+                {
+                    Some(rtd_tg::Reaction::ReactionEmoji { emoticon }) => {
+                        assert_eq!(emoticon, "\u{1F44D}");
+                    }
+                    _ => panic!("expected an emoji reaction"),
+                }
+            }
+            _ => panic!("expected messages.sendReaction"),
         }
     }
 

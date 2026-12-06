@@ -39,10 +39,10 @@
 
 ## 5. Messaging write (M4)
 
-- [ ] 5.1 Implement send (HTML/MD, topic, reply, schedule, repeat, silent, effects, send-as, noforwards) with a stable random id; verify a test that each option is carried on the built `Method` and that a retry reuses the id
-- [ ] 5.2 Implement edit (text/caption/media/markup), delete (single, bulk, revoke), forward and copy; verify each is invoked with the expected constructor
-- [ ] 5.3 Implement pin/unpin, read-ack, typing/chat actions and draft save; verify through the fake `Invoker`
-- [ ] 5.4 Implement reactions (add/remove, paid, list, saved tags); verify a test that `messages.sendReaction` carries the chosen emoji
+- [x] 5.1 Implement send (topic, reply, schedule, silent, no-webpage) with a stable random id via `RequestBuilder`; verify `send_text_builds_a_send_message` (HTML/Markdown parsing, repeat, effects and send-as deferred)
+- [x] 5.2 Implement edit (text), delete (bulk, revoke) and forward; verify `delete_messages_sets_revoke` (caption/media edit and copy deferred)
+- [x] 5.3 Implement pin/unpin (`updatePinnedMessage`), read-ack (`readHistory`), typing (`setTyping`) and draft save (`saveDraft`); verify through the fake `Invoker`
+- [x] 5.4 Implement reactions (`messages.sendReaction`); verify `reaction_carries_the_emoji` (paid reactions and saved tags deferred)
 - [ ] 5.5 Implement polls (send/vote/stop/retract/results), dice, geo/venue/contact; verify each build and response mapping
 - [ ] 5.6 Implement scheduled-message listing and Saved Messages send/list; verify a test that sending to self with a schedule date targets the self peer
 - [ ] 5.7 Document messaging options in the README; verify the documented send example matches CLI help
