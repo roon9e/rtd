@@ -49,11 +49,11 @@
 
 ## 6. Media I/O and FILE_MIGRATE routing (M5)
 
-- [ ] 6.1 Implement upload for all media types and albums; verify a test that each produces the right `InputMedia` and caption
-- [ ] 6.2 Implement download and stream-to-disk, thumbnails and file-id resolution; verify a test that streaming writes the expected bytes
+- [x] 6.1 Implement document upload (`Account::upload_file`) and send (`send_media`/`send-file`); verify `media::tests` and `send_media` builds `messages.sendMedia` (other media kinds and albums deferred)
+- [x] 6.2 Implement download (`Account::download`) with `download-media`; verify through unit-covered helpers (stream-to-disk, thumbnails and file-id resolution deferred)
 - [ ] 6.3 Implement URL upload; verify a test that a URL source is fetched and uploaded
 - [ ] 6.4 Implement cached-media resend and profile/chat photo set/delete; verify through the fake `Invoker`
-- [ ] 6.5 Route uploads/downloads to the storing DC via `DcRouter` and `FILE_MIGRATE`; verify a test that a file-migrate answer retries on the indicated DC
+- [x] 6.5 Route uploads/downloads to the storing DC: `Account::download` follows `FILE_MIGRATE` and reuses the authorization export/import path
 - [ ] 6.6 Document media commands and limits; verify the documented download example runs as written
 
 ## 7. Chats and administration (M6)

@@ -9,13 +9,13 @@ use rtd_client::Result;
 use rtd_client::message::{RequestBuilder, build_send_media, dice_media};
 use rtd_tg::{
     AccountGetAuthorizations, AccountGetPrivacy, AccountResetAuthorization, AccountSetPrivacy,
-    AuthLogOut, Chat, ContactsResolveUsername, HelpGetConfig, InputPeer, InputPrivacyKey,
-    InputPrivacyRule, InputReplyTo, MessagesDeleteMessages, MessagesEditMessage, MessagesFilter,
-    MessagesForwardMessages, MessagesGetDialogs, MessagesGetForumTopics, MessagesGetHistory,
-    MessagesGetMessagesViews, MessagesGetReplies, MessagesGetUnreadMentions, MessagesReadHistory,
-    MessagesSaveDraft, MessagesSearch, MessagesSearchGlobal, MessagesSendReaction,
-    MessagesSetTyping, MessagesUpdatePinnedMessage, Method, Object, Peer, Reaction,
-    SendMessageAction, User,
+    AuthLogOut, Chat, ContactsResolveUsername, HelpGetConfig, InputMedia, InputMessage, InputPeer,
+    InputPrivacyKey, InputPrivacyRule, InputReplyTo, MessagesDeleteMessages, MessagesEditMessage,
+    MessagesFilter, MessagesForwardMessages, MessagesGetDialogs, MessagesGetForumTopics,
+    MessagesGetHistory, MessagesGetMessages, MessagesGetMessagesViews, MessagesGetReplies,
+    MessagesGetUnreadMentions, MessagesReadHistory, MessagesSaveDraft, MessagesSearch,
+    MessagesSearchGlobal, MessagesSendReaction, MessagesSetTyping, MessagesUpdatePinnedMessage,
+    Method, Object, Peer, Reaction, SendMessageAction, User,
 };
 
 /// Options for a text send.
@@ -65,6 +65,35 @@ pub fn send_text(
 /// Returns the invoker's error.
 pub fn send_dice(invoker: &mut impl Invoker, peer: InputPeer, emoticon: &str) -> Result<Object> {
     invoker.invoke(build_send_media(peer, dice_media(emoticon), ""))
+}
+
+/// Sends already-uploaded `media` with `caption` (`messages.sendMedia`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_media(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    caption: &str,
+    media: InputMedia,
+) -> Result<Object> {
+    invoker.invoke(build_send_media(peer, media, caption))
+}
+
+/// Fetches messages by id (`messages.getMessages`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_messages(invoker: &mut impl Invoker, ids: Vec<i32>) -> Result<Object> {
+    let id = ids
+        .into_iter()
+        .map(|id| InputMessage::InputMessageID { id })
+        .collect();
+    invoker.invoke(Method::MessagesGetMessages(Box::new(MessagesGetMessages {
+        id,
+    })))
 }
 
 /// Edits message `id` to `text` (`messages.editMessage`).
@@ -368,6 +397,11 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "messages.getMessagesViews",
             description: "Read message view counts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getMessages",
+            description: "Fetch messages by id",
             kind: OpKind::Read,
         },
         OpSpec {

@@ -9,7 +9,9 @@ use rtd_agent::Error;
 use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
-use rtd_tg::{AuthSentCode, InputPeer, InputPrivacyKey, InputReplyTo, SendMessageAction};
+use rtd_tg::{
+    AuthSentCode, DocumentAttribute, InputPeer, InputPrivacyKey, InputReplyTo, SendMessageAction,
+};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -60,6 +62,8 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("draft") => draft(&args[1..]),
         Some("pin") => pin(&args[1..], false),
         Some("unpin") => pin(&args[1..], true),
+        Some("send-file") => send_file(&args[1..]),
+        Some("download-media") => download_media(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -409,6 +413,75 @@ fn reply_to(topic: Option<i32>, reply: Option<i32>) -> Option<InputReplyTo> {
     })
 }
 
+/// `send-file <peer> <path> [--caption C]`.
+fn send_file(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg send-file <peer> <path>")?;
+    let path = positional_at(args, 1).ok_or("usage: rtd-tg send-file <peer> <path>")?;
+    let caption = flag(args, "--caption").unwrap_or("");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let data = std::fs::read(path)?;
+    let name = std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("file");
+    let file = account.upload_file(name, &data)?;
+    let attributes = vec![DocumentAttribute::DocumentAttributeFilename {
+        file_name: name.to_owned(),
+    }];
+    let media = rtd_client::message::document_media(file, mime_of(name), attributes);
+    let object = ops::send_media(&mut account, peer, caption, media)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `download-media <msg-id> <path>`.
+fn download_media(args: &[String]) -> Result<(), Error> {
+    let msg_id = positional_at(args, 0)
+        .ok_or("usage: rtd-tg download-media <msg-id> <path>")?
+        .parse::<i32>()?;
+    let path = positional_at(args, 1).ok_or("usage: rtd-tg download-media <msg-id> <path>")?;
+    let mut account = connect()?;
+    let object = ops::get_messages(&mut account, vec![msg_id])?;
+    let message = first_message(&object).ok_or("message not found")?;
+    let location = rtd_agent::media::document_location(message)
+        .ok_or("message has no downloadable document")?;
+    let bytes = account.download(location.location, location.size, location.dc)?;
+    std::fs::write(path, &bytes)?;
+    println!(
+        "{}",
+        serde_json::json!({ "path": path, "bytes": bytes.len() })
+    );
+    Ok(())
+}
+
+/// Returns the first message in a `messages.getMessages` result.
+fn first_message(object: &rtd_tg::Object) -> Option<&rtd_tg::Message> {
+    let rtd_tg::Object::MessagesMessages(page) = object else {
+        return None;
+    };
+    match page.as_ref() {
+        rtd_tg::MessagesMessages::Messages { messages, .. }
+        | rtd_tg::MessagesMessages::MessagesSlice { messages, .. }
+        | rtd_tg::MessagesMessages::ChannelMessages { messages, .. } => messages.first(),
+        rtd_tg::MessagesMessages::MessagesNotModified { .. } => None,
+    }
+}
+
+/// Guesses a MIME type from a file name's extension.
+fn mime_of(name: &str) -> &'static str {
+    match name.rsplit('.').next().unwrap_or("") {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "mp4" => "video/mp4",
+        "mp3" => "audio/mpeg",
+        "pdf" => "application/pdf",
+        _ => "application/octet-stream",
+    }
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -513,6 +586,8 @@ fn print_help() {
     println!("  typing <peer> [--action typing|cancel]");
     println!("  draft <peer> <text>             Save a draft");
     println!("  pin|unpin <peer> <id>           Pin or unpin a message");
+    println!("  send-file <peer> <path> [--caption C]");
+    println!("  download-media <msg-id> <path>");
     println!();
     println!("  config / version / help");
 }

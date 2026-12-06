@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use rtd_client::dcs::{Resolver as _, StaticResolver, migrate_target};
 use rtd_client::storage::{FileStorage, Storage};
+use rtd_client::uploader::Uploader;
 use rtd_client::{
     Client, ClientSession, InitParams, MuxClient, SplitConnection, TcpTransport, connect_tcp,
     connect_tcp_split,
@@ -21,7 +22,10 @@ use rtd_crypto::rsa::RsaPublicKey;
 use rtd_crypto::{Key, random_bytes};
 use rtd_exchange::ClientConfig;
 use rtd_proto::CodecKind;
-use rtd_tg::{AuthAuthorization, AuthSentCode, CodeSettings, Method, Object, Updates, User};
+use rtd_tg::{
+    AuthAuthorization, AuthSentCode, CodeSettings, InputFile, InputFileLocation, Method, Object,
+    Updates, UploadFile, UploadGetFile, User,
+};
 use rtd_util::{Clock, SystemClock};
 
 use crate::ops::Invoker;
@@ -201,6 +205,88 @@ impl Account {
             .unwrap_or(0);
         self.home.advance_salts(now);
         Ok(())
+    }
+
+    /// Uploads `data` under `name`, returning the file reference to send.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    pub fn upload_file(&mut self, name: &str, data: &[u8]) -> Result<InputFile> {
+        Uploader::new()
+            .upload(&mut self.home, name, data)
+            .map_err(|error| -> Error { Box::new(error) })
+    }
+
+    /// Downloads `size` bytes of `location` from datacenter `dc`, following
+    /// `FILE_MIGRATE`.
+    ///
+    /// Requests use the client-compatible chunk ladder, because the server
+    /// rejects an unaligned `limit` with `LIMIT_INVALID`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, RPC or decode error, or an error for an unsupported
+    /// CDN redirect.
+    pub fn download(
+        &mut self,
+        location: InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> Result<Vec<u8>> {
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        let part = chunk_size(size);
+        let mut dc = dc;
+        'route: loop {
+            let client = self
+                .client_for(dc)
+                .map_err(|error| -> Error { Box::new(error) })?;
+            let mut out: Vec<u8> = Vec::with_capacity(size.min(64 << 20));
+            let mut offset: i64 = 0;
+            while out.len() < size {
+                let query = Method::UploadGetFile(Box::new(UploadGetFile {
+                    flags: 0,
+                    precise: false,
+                    cdn_supported: false,
+                    location: Box::new(location.clone()),
+                    offset,
+                    limit: part,
+                }));
+                match client.invoke(query) {
+                    Ok(Object::UploadFile(file)) => match *file {
+                        UploadFile::File { bytes, .. } => {
+                            if bytes.is_empty() {
+                                break;
+                            }
+                            offset += bytes.len() as i64;
+                            out.extend_from_slice(&bytes);
+                        }
+                        UploadFile::FileCdnRedirect { .. } => {
+                            return Err("upload.getFile returned a CDN redirect".into());
+                        }
+                    },
+                    Err(rtd_client::Error::Rpc(error)) => {
+                        if let Some(target) = migrate_target(&error) {
+                            dc = target;
+                            continue 'route;
+                        }
+                        return Err(rtd_client::Error::Rpc(error).into());
+                    }
+                    Err(error) => return Err(error.into()),
+                    Ok(other) => {
+                        return Err(format!(
+                            "upload.getFile returned unexpected constructor {:#010x}",
+                            other.type_id()
+                        )
+                        .into());
+                    }
+                }
+            }
+            out.truncate(size);
+            return Ok(out);
+        }
     }
 
     /// Sends a login code, following a phone migration to the account's DC.
@@ -501,6 +587,17 @@ fn default_settings() -> CodeSettings {
         token: None,
         app_sandbox: None,
     }
+}
+
+/// Returns the largest valid chunk size not exceeding `size` (4 KiB … 512 KiB).
+fn chunk_size(size: usize) -> i32 {
+    const UNIT: usize = 4 << 10;
+    const MAX: usize = 512 << 10;
+    let mut part = UNIT;
+    while part < MAX && part < size {
+        part <<= 1;
+    }
+    i32::try_from(part).unwrap_or(MAX as i32)
 }
 
 /// Returns the first non-empty environment variable among `keys`.
