@@ -79,6 +79,15 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("delete-history") => delete_history(&args[1..]),
         Some("archive") => edit_folder(&args[1..], 1),
         Some("unarchive") => edit_folder(&args[1..], 0),
+        Some("contacts") => contacts(&args[1..]),
+        Some("search-contacts") => search_contacts(&args[1..]),
+        Some("add-contact") => add_contact(&args[1..]),
+        Some("delete-contact") => delete_contact(&args[1..]),
+        Some("block") => block(&args[1..]),
+        Some("unblock") => unblock(&args[1..]),
+        Some("common-chats") => common_chats(&args[1..]),
+        Some("set-profile") => set_profile(&args[1..]),
+        Some("set-username") => set_username(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -668,6 +677,94 @@ fn edit_folder(args: &[String], folder_id: i32) -> Result<(), Error> {
     Ok(())
 }
 
+/// `contacts [--hash H]`.
+fn contacts(args: &[String]) -> Result<(), Error> {
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::get_contacts(&mut account, hash)?);
+    Ok(())
+}
+
+/// `search-contacts <query> [--limit N]`.
+fn search_contacts(args: &[String]) -> Result<(), Error> {
+    let query = first_positional(args).ok_or("usage: rtd-tg search-contacts <query>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    print_object(&ops::search_contacts(&mut account, query, limit)?);
+    Ok(())
+}
+
+/// `add-contact <user> [--first F] [--last L] [--phone P]`.
+fn add_contact(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg add-contact <user>")?;
+    let first = flag(args, "--first").unwrap_or("");
+    let last = flag(args, "--last").unwrap_or("");
+    let phone = flag(args, "--phone").unwrap_or("");
+    let mut account = connect()?;
+    let user = input_user(&mut account, target)?;
+    print_object(&ops::add_contact(&mut account, user, first, last, phone)?);
+    Ok(())
+}
+
+/// `delete-contact <user>...`.
+fn delete_contact(args: &[String]) -> Result<(), Error> {
+    let mut account = connect()?;
+    let mut ids = Vec::new();
+    for target in args.iter().filter(|arg| !arg.starts_with("--")) {
+        ids.push(input_user(&mut account, target)?);
+    }
+    print_object(&ops::delete_contacts(&mut account, ids)?);
+    Ok(())
+}
+
+/// `block <peer>`.
+fn block(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg block <peer>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::block(&mut account, peer)?);
+    Ok(())
+}
+
+/// `unblock <peer>`.
+fn unblock(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg unblock <peer>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::unblock(&mut account, peer)?);
+    Ok(())
+}
+
+/// `common-chats <user> [--limit N]`.
+fn common_chats(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg common-chats <user>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let user = input_user(&mut account, target)?;
+    print_object(&ops::get_common_chats(&mut account, user, limit)?);
+    Ok(())
+}
+
+/// `set-profile [--first F] [--last L] [--about A]`.
+fn set_profile(args: &[String]) -> Result<(), Error> {
+    let first = flag(args, "--first").map(str::to_owned);
+    let last = flag(args, "--last").map(str::to_owned);
+    let about = flag(args, "--about").map(str::to_owned);
+    let mut account = connect()?;
+    print_object(&ops::update_profile(&mut account, first, last, about)?);
+    Ok(())
+}
+
+/// `set-username <username>`.
+fn set_username(args: &[String]) -> Result<(), Error> {
+    let username = first_positional(args).ok_or("usage: rtd-tg set-username <username>")?;
+    let mut account = connect()?;
+    print_object(&ops::update_username(&mut account, username)?);
+    Ok(())
+}
+
 /// Prints an object as JSON.
 fn print_object(object: &rtd_tg::Object) {
     println!("{}", rtd_client::json::format(object));
@@ -787,6 +884,16 @@ fn print_help() {
     println!("  forum <channel> on|off");
     println!("  delete-history <peer> [--revoke]");
     println!("  archive|unarchive <peer>");
+    println!();
+    println!("Contacts:");
+    println!("  contacts [--hash H]");
+    println!("  search-contacts <query> [--limit N]");
+    println!("  add-contact <user> [--first F] [--last L] [--phone P]");
+    println!("  delete-contact <user>...");
+    println!("  block|unblock <peer>");
+    println!("  common-chats <user> [--limit N]");
+    println!("  set-profile [--first F] [--last L] [--about A]");
+    println!("  set-username <username>");
     println!();
     println!("  config / version / help");
 }

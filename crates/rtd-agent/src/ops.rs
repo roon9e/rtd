@@ -18,6 +18,11 @@ use rtd_tg::{
     Method, Object, Peer, Reaction, SendMessageAction, User,
 };
 use rtd_tg::{
+    AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
+    ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
+    MessagesGetCommonChats,
+};
+use rtd_tg::{
     ChannelParticipantsFilter, ChannelsCreateChannel, ChannelsDeleteChannel, ChannelsEditAdmin,
     ChannelsEditBanned, ChannelsEditTitle, ChannelsGetAdminLog, ChannelsGetParticipants,
     ChannelsJoinChannel, ChannelsLeaveChannel, ChannelsToggleForum, ChannelsToggleSlowMode,
@@ -631,6 +636,141 @@ fn banned_rights(banned: bool, until_date: i32) -> ChatBannedRights {
     }
 }
 
+/// Lists the account's contacts (`contacts.getContacts`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_contacts(invoker: &mut impl Invoker, hash: i64) -> Result<Object> {
+    invoker.invoke(Method::ContactsGetContacts(Box::new(ContactsGetContacts {
+        hash,
+    })))
+}
+
+/// Searches contacts by name (`contacts.search`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn search_contacts(invoker: &mut impl Invoker, query: &str, limit: i32) -> Result<Object> {
+    invoker.invoke(Method::ContactsSearch(Box::new(ContactsSearch {
+        flags: 0,
+        broadcasts: false,
+        bots: false,
+        q: query.to_owned(),
+        limit,
+    })))
+}
+
+/// Adds a user as a contact (`contacts.addContact`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn add_contact(
+    invoker: &mut impl Invoker,
+    id: InputUser,
+    first_name: &str,
+    last_name: &str,
+    phone: &str,
+) -> Result<Object> {
+    invoker.invoke(Method::ContactsAddContact(Box::new(ContactsAddContact {
+        flags: 0,
+        add_phone_privacy_exception: false,
+        id: Box::new(id),
+        first_name: first_name.to_owned(),
+        last_name: last_name.to_owned(),
+        phone: phone.to_owned(),
+        note: None,
+    })))
+}
+
+/// Deletes contacts (`contacts.deleteContacts`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_contacts(invoker: &mut impl Invoker, ids: Vec<InputUser>) -> Result<Object> {
+    invoker.invoke(Method::ContactsDeleteContacts(Box::new(
+        ContactsDeleteContacts { id: ids },
+    )))
+}
+
+/// Blocks a peer (`contacts.block`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn block(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::ContactsBlock(Box::new(ContactsBlock {
+        flags: 0,
+        my_stories_from: false,
+        id: Box::new(peer),
+    })))
+}
+
+/// Unblocks a peer (`contacts.unblock`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn unblock(invoker: &mut impl Invoker, peer: InputPeer) -> Result<Object> {
+    invoker.invoke(Method::ContactsUnblock(Box::new(ContactsUnblock {
+        flags: 0,
+        my_stories_from: false,
+        id: Box::new(peer),
+    })))
+}
+
+/// Lists common chats with a user (`messages.getCommonChats`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_common_chats(invoker: &mut impl Invoker, user: InputUser, limit: i32) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetCommonChats(Box::new(
+        MessagesGetCommonChats {
+            user_id: Box::new(user),
+            max_id: 0,
+            limit,
+        },
+    )))
+}
+
+/// Updates the account's profile (`account.updateProfile`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_profile(
+    invoker: &mut impl Invoker,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    about: Option<String>,
+) -> Result<Object> {
+    invoker.invoke(Method::AccountUpdateProfile(Box::new(
+        AccountUpdateProfile {
+            flags: 0,
+            first_name,
+            last_name,
+            about,
+        },
+    )))
+}
+
+/// Sets the account's username (`account.updateUsername`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_username(invoker: &mut impl Invoker, username: &str) -> Result<Object> {
+    invoker.invoke(Method::AccountUpdateUsername(Box::new(
+        AccountUpdateUsername {
+            username: username.to_owned(),
+        },
+    )))
+}
+
 /// Returns a random non-zero message identifier.
 fn random_id() -> i64 {
     let mut bytes = [0u8; 8];
@@ -879,6 +1019,51 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "folders.editPeerFolders",
             description: "Move a peer to a folder",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "contacts.getContacts",
+            description: "List contacts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "contacts.search",
+            description: "Search contacts",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "contacts.addContact",
+            description: "Add a contact",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "contacts.deleteContacts",
+            description: "Delete contacts",
+            kind: OpKind::Destructive,
+        },
+        OpSpec {
+            name: "contacts.block",
+            description: "Block a peer",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "contacts.unblock",
+            description: "Unblock a peer",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getCommonChats",
+            description: "List common chats with a user",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "account.updateProfile",
+            description: "Update the account profile",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.updateUsername",
+            description: "Set the account username",
             kind: OpKind::Write,
         },
     ]

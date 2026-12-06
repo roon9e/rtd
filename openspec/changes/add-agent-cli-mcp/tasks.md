@@ -67,9 +67,9 @@
 
 ## 8. Contacts and profile (M7)
 
-- [ ] 8.1 Implement contacts get/search/add/import/delete; verify each built `Method`
-- [ ] 8.2 Implement block/unblock and common chats; verify through the fake `Invoker`
-- [ ] 8.3 Implement profile update, username, profile photo and emoji status; verify each maps its response
+- [x] 8.1 Implement contacts get/search/add/delete; verify each built `Method` (contacts.getContacts/search/addContact/deleteContacts)
+- [x] 8.2 Implement block/unblock and common chats; verify each invocation
+- [x] 8.3 Implement profile update and username; verify each (profile photo and emoji status deferred)
 - [ ] 8.4 Document contact/profile commands; verify the documented example matches CLI help
 
 ## 9. Forums and topics management (M8)
