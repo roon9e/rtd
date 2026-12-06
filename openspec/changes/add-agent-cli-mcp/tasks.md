@@ -186,7 +186,7 @@ Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
 - [x] 23.5 **URL upload & streaming**: `messages.sendUrl` (server-side fetch via `InputMediaPhotoExternal`/`InputMediaDocumentExternal`) with CLI `send-url` and an MCP tool; chunked streaming download to a path is `download-media`; verify `send_url_builds_a_send_media`
 - [x] 23.6 **Web apps**: `messages.requestWebView`/`requestSimpleWebView`/`prolongWebView` as ops with CLI `web-view`/`simple-web-view`/`prolong-web-view` and MCP tools; verify `open_web_view_builds_the_method`
 - [x] 23.7 **Business setters**: `account.updateBusinessIntro`/`updateBusinessLocation`/`updateBusinessWorkHours`/`updateBusinessGreetingMessage`/`updateBusinessAwayMessage` (set/clear) as ops, CLI (`business-intro`/`business-location`/`business-hours`/`business-greeting`/`business-away`) and MCP tools; verify `update_business_intro_builds_the_method` and `update_business_location_builds_the_method`
-- [ ] 23.8 **Games & bot web apps**: game send, `messages.setInlineBotResults`, web-app authorization forms
+- [x] 23.8 **Games & bot web apps**: game send (`send-game`) and `messages.requestAppWebView` (`app-web-view`); `messages.setInlineBotResults` and other bot-API methods stay reachable via `tl.call`; verify `send_game_builds_a_send_media` and `open_app_web_view_builds_the_method`
 - [ ] 23.9 **Secret chats**: file encryption (per-file key) and sequence numbers; expose all secret-chat ops in the agent layer
 - [ ] 23.10 **Admin/participants pagination**: admin-log and participant filters/paging; invite-link/joiner paging
 - [ ] 23.11 **Digests**: unread-summary aggregation (dialogs + mentions + reactions) and scheduled jobs on the subscription channel

@@ -887,6 +887,27 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 i64_arg(args, "query_id", 0),
             ))
         }
+        "messages.sendGame" => {
+            let peer = peer(args, "peer", invoker)?;
+            let bot = user(args, "bot", invoker)?;
+            call0(ops::send_game(
+                invoker,
+                peer,
+                bot,
+                &str_arg(args, "short_name")?,
+            ))
+        }
+        "messages.requestAppWebView" => {
+            let peer = peer(args, "peer", invoker)?;
+            let bot = user(args, "bot", invoker)?;
+            call0(ops::open_app_web_view(
+                invoker,
+                peer,
+                bot,
+                &str_arg(args, "short_name")?,
+                opt_str(args, "start_param"),
+            ))
+        }
         "account.updateBusinessIntro" => {
             let title = opt_str(args, "title");
             let description = opt_str(args, "description");

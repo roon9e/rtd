@@ -73,6 +73,7 @@ use rtd_tg::{
     DataJSON, InputGroupCall, InputPhoneCall, PhoneCallDiscardReason, PhoneDiscardCall,
     PhoneJoinGroupCall, PhoneLeaveGroupCall,
 };
+use rtd_tg::{InputBotApp, MessagesRequestAppWebView};
 use rtd_tg::{
     InputEncryptedChat, MessagesAcceptEncryption, MessagesRequestEncryption, MessagesSendEncrypted,
     MessagesSendEncryptedService,
@@ -806,6 +807,51 @@ fn default_business_recipients() -> InputBusinessRecipients {
         exclude_selected: false,
         users: None,
     }
+}
+
+/// Sends a bot game (`messages.sendMedia` with a game).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_game(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    bot: InputUser,
+    short_name: &str,
+) -> Result<Object> {
+    let media = rtd_client::message::game_media(bot, short_name);
+    invoker.invoke(build_send_media(peer, media, ""))
+}
+
+/// Opens a bot mini-app (`messages.requestAppWebView`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn open_app_web_view(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    bot: InputUser,
+    short_name: &str,
+    start_param: Option<String>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesRequestAppWebView(Box::new(
+        MessagesRequestAppWebView {
+            flags: 0,
+            write_allowed: false,
+            compact: false,
+            fullscreen: false,
+            peer: Box::new(peer),
+            app: Box::new(InputBotApp::InputBotAppShortName {
+                bot_id: Box::new(bot),
+                short_name: short_name.to_owned(),
+            }),
+            start_param,
+            theme_params: None,
+            platform: "web".to_owned(),
+        },
+    )))
 }
 
 /// Reads the server app configuration (`help.getAppConfig`).
@@ -3900,6 +3946,16 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.sendGame",
+            description: "Send a bot game",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.requestAppWebView",
+            description: "Open a bot mini-app",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "account.updateBusinessIntro",
             description: "Set or clear the business intro",
             kind: OpKind::Write,
@@ -4528,6 +4584,40 @@ mod tests {
         assert!(matches!(
             fake.seen,
             Some(Method::AccountUpdateBusinessLocation(_))
+        ));
+    }
+
+    #[test]
+    fn send_game_builds_a_send_media() {
+        use rtd_tg::{InputPeer, InputUser, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::send_game(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            InputUser::InputUserSelf,
+            "game",
+        )
+        .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    #[test]
+    fn open_app_web_view_builds_the_method() {
+        use rtd_tg::{InputPeer, InputUser, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::open_app_web_view(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            InputUser::InputUserSelf,
+            "app",
+            None,
+        )
+        .expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::MessagesRequestAppWebView(_))
         ));
     }
 

@@ -170,6 +170,8 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("business-hours") => business_hours(&args[1..]),
         Some("business-greeting") => business_greeting(&args[1..]),
         Some("business-away") => business_away(&args[1..]),
+        Some("send-game") => send_game(&args[1..]),
+        Some("app-web-view") => app_web_view(&args[1..]),
         Some("chat-about") => chat_about(&args[1..]),
         Some("password") => password(),
         Some("password-settings") => password_settings(),
@@ -2156,6 +2158,39 @@ fn business_away(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `send-game <peer> <bot> <short-name>`.
+fn send_game(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-game <peer> <bot> <short-name>";
+    let target = first_positional(args).ok_or(usage)?;
+    let bot_target = positional_at(args, 1).ok_or(usage)?;
+    let short_name = positional_at(args, 2).ok_or(usage)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let bot = input_user(&mut account, bot_target)?;
+    print_object(&ops::send_game(&mut account, peer, bot, short_name)?);
+    Ok(())
+}
+
+/// `app-web-view <peer> <bot> <short-name> [--start S]`.
+fn app_web_view(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg app-web-view <peer> <bot> <short-name> [--start S]";
+    let target = first_positional(args).ok_or(usage)?;
+    let bot_target = positional_at(args, 1).ok_or(usage)?;
+    let short_name = positional_at(args, 2).ok_or(usage)?;
+    let start = flag(args, "--start").map(str::to_owned);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let bot = input_user(&mut account, bot_target)?;
+    print_object(&ops::open_app_web_view(
+        &mut account,
+        peer,
+        bot,
+        short_name,
+        start,
+    )?);
+    Ok(())
+}
+
 /// `chat-about <peer> <about>`.
 fn chat_about(args: &[String]) -> Result<(), Error> {
     let usage = "usage: rtd-tg chat-about <peer> <about>";
@@ -2670,6 +2705,7 @@ fn print_help() {
     println!(
         "  web-view <peer> <bot> [--url U] [--start S] | simple-web-view <bot> | prolong-web-view <peer> <bot> <qid>"
     );
+    println!("  send-game <peer> <bot> <short-name> | app-web-view <peer> <bot> <short-name>");
     println!();
     println!("Business:");
     println!("  business-bots                   List connected business bots");

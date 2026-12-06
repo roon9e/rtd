@@ -47,6 +47,8 @@
   (`web-view`/`simple-web-view`/`prolong-web-view`).
 - Business setters: intro, location, work hours, greeting and away message
   (`account.updateBusiness*`).
+- Games and mini-apps: `messages.sendGame` (`send-game`) and `messages.requestAppWebView`
+  (`app-web-view`).
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/
