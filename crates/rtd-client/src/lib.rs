@@ -36,6 +36,7 @@ pub mod peers;
 pub mod pool;
 pub mod qr;
 pub mod rich;
+pub mod secret;
 pub mod session;
 pub mod storage;
 pub mod takeout;
@@ -117,6 +118,7 @@ pub use qr::{LoginToken, drive_login, login_url};
 pub use rich::RichMessage;
 #[cfg(feature = "ntp")]
 pub use rtd_util::NtpClock;
+pub use secret::SecretChat;
 pub use session::{ClientSession, SaltStore, SessionData};
 pub use storage::{FileStorage, ImportedSession, MemoryStorage, Storage, decode_telethon};
 pub use takeout::TakeoutConfig;
