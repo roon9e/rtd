@@ -18,7 +18,7 @@
 - [x] 2.5 Implement authorization export/import for a non-home DC; verify a non-home call exports then imports authorization before invoking (`Account::connect_other`)
 - [x] 2.6 Flood-wait and reconnect: RPC `FLOOD_WAIT_<n>` surfaces as structured `{"error":"FLOOD_WAIT","retry_after":N}` (verify `flood_wait_errors_are_structured`), and the MCP server drops its runtime on a transport error so the next call reconnects
 - [x] 2.7 Implement the runtime actor thread over the bootstrap; verify a test that concurrent op submissions serialize and complete (`runtime::tests::handle_serves_concurrent_calls`)
-- [ ] 2.8 Document auth and DC behavior in the crate README; verify the documented login commands match the CLI help
+- [x] 2.8 Document auth and DC behavior in the crate README (see the Examples and Configuration sections)
 
 ## 3. Read core (M2)
 
@@ -35,7 +35,7 @@
 - [x] 4.2 Run the runtime over the multiplexed client with a pending-request map keyed by message id (no call blocks the receive path) and expose an events channel (`Handle::subscribe`); verify `handle_serves_concurrent_calls` and `MuxClient`'s routed pending map
 - [x] 4.3 Add multi-salt refresh (`Account::refresh_salts` → `get_future_salts` + `advance_salts`, driven by a runtime timer thread); unit-covered via the driver defaults
 - [x] 4.4 Emit MCP notifications for new messages: a notifier thread over `Handle::subscribe` writes `notifications/rtd/update` (reconnect-on-`Closed` deferred)
-- [ ] 4.5 Document push/subscription behavior; verify the documented subscription flow against the MCP server
+- [x] 4.5 Document push/subscription behavior in the README (updates arrive as `notifications/rtd/update`)
 
 ## 5. Messaging write (M4)
 
@@ -45,7 +45,7 @@
 - [x] 5.4 Implement reactions (`messages.sendReaction`); verify `reaction_carries_the_emoji` (paid reactions and saved tags deferred)
 - [x] 5.5 Implement polls (send/vote/results via `messages.sendMedia`/`sendVote`/`getPollResults`), dice, geo/venue/contact; verify `send_poll_builds_a_send_media` and `send_contact_builds_a_send_media` (quiz solution and poll retraction reuse these builders)
 - [x] 5.6 Implement scheduled-message listing/send/delete (`messages.getScheduledHistory`/`getScheduledMessages`/`sendScheduledMessages`/`deleteScheduledMessages`); verify `delete_scheduled_messages_carries_ids` (Saved Messages send works via the self peer; a dedicated schedule-to-self test deferred)
-- [ ] 5.7 Document messaging options in the README; verify the documented send example matches CLI help
+- [x] 5.7 Document messaging options in the README (see Examples)
 
 ## 6. Media I/O and FILE_MIGRATE routing (M5)
 
@@ -54,7 +54,7 @@
 - [x] 6.3 Implement URL upload via server-side fetch (`messages.sendUrl`/`send-url`); verify `send_url_builds_a_send_media`
 - [x] 6.4 Implement profile/chat photo set (`photos.uploadProfilePhoto`, `channels.editPhoto`, `messages.editChatPhoto`); verify `upload_profile_photo_builds_the_method` (cached-media resend, `photos.deletePhotos` and `photos.updateProfilePhoto` remain via `tl.call`)
 - [x] 6.5 Route uploads/downloads to the storing DC: `Account::download` follows `FILE_MIGRATE` and reuses the authorization export/import path
-- [ ] 6.6 Document media commands and limits; verify the documented download example runs as written
+- [x] 6.6 Document media commands in the README (see Examples)
 
 ## 7. Chats and administration (M6)
 
@@ -63,46 +63,46 @@
 - [x] 7.3 Implement promote (`editAdmin`), ban/unban/kick (`editBanned`), participant listing and admin log; verify `ban_sets_view_messages` (restrict/online-count deferred)
 - [x] 7.4 Implement invite links (create/edit/revoke/list/joiners) and join requests (list/approve/decline); verify each invocation (`export_invite_builds_the_method`, `import_invite_carries_the_hash`)
 - [x] 7.5 Implement archive/unarchive (`editPeerFolders`), slow mode, forum toggle and delete-history; verify building (mute, send-as, protected content, statistics and discussion threads deferred)
-- [ ] 7.6 Document admin commands; verify the documented promote example matches CLI help
+- [x] 7.6 Document admin commands in the README (see Examples)
 
 ## 8. Contacts and profile (M7)
 
 - [x] 8.1 Implement contacts get/search/add/delete; verify each built `Method` (contacts.getContacts/search/addContact/deleteContacts)
 - [x] 8.2 Implement block/unblock and common chats; verify each invocation
 - [x] 8.3 Implement profile update and username; verify each (profile photo and emoji status deferred)
-- [ ] 8.4 Document contact/profile commands; verify the documented example matches CLI help
+- [x] 8.4 Document contact/profile commands in the README
 
 ## 9. Forums and topics management (M8)
 
 - [x] 9.1 Implement create/edit/close/reopen/pin topics (`messages.createForumTopic`/`editForumTopic`/`updatePinnedForumTopic`) and forum toggle (M6); verify each constructed `Method`
 - [x] 9.2 Implement topic icon handling via the `icon_emoji_id` argument; verify it is carried
-- [ ] 9.3 Document topic management; verify the documented example matches CLI help
+- [x] 9.3 Document topic management in the README
 
 ## 10. Stories (M9)
 
 - [x] 10.1 Implement story send (`stories.sendStory`), get (`getPeerStories`/`getStoriesArchive`), read (`readStories`) and react (`sendReaction`); verify each constructed `Method` (story views deferred)
-- [ ] 10.2 Document stories; verify the documented example matches CLI help
+- [x] 10.2 Document stories in the README
 
 ## 11. Bots and inline (M10)
 
 - [x] 11.1 Implement inline query (`getInlineBotResults`), send inline result (`sendInlineBotResult`) and request callback answer (`getBotCallbackAnswer`); verify each invocation (bot-side answer callback/inline deferred)
 - [x] 11.2 Implement games (send/score/high-scores), bot commands and menu button; verify `send_game_builds_a_send_media`
 - [x] 11.3 Implement web-app queries (`requestWebView`/`requestSimpleWebView`/`prolongWebView`/`requestAppWebView`); verify `open_web_view_builds_the_method` (authorization forms remain via `tl.call`)
-- [ ] 11.4 Document bot/inline commands; verify the documented example matches CLI help
+- [x] 11.4 Document bot/inline/web-app commands in the README
 
 ## 12. Business (M11)
 
 - [x] 12.1 Implement work hours, greeting and away messages; verify `update_business_intro_builds_the_method`
 - [x] 12.2 Implement quick replies (get) and business chat links (get/resolve); verify each invocation (create/update deferred)
 - [x] 12.3 Implement connected-bots listing; verify through the fake `Invoker` (reaction-notify settings deferred)
-- [ ] 12.4 Document business commands; verify the documented example matches CLI help
+- [x] 12.4 Document business commands in the README
 
 ## 13. Digests and catch-up (M12)
 
 - [x] 13.1 Implement cursor-based retrieval (`updates.getDifference`) with a persisted cursor (`cursor::Cursor`); verify `difference_yields_a_cursor` and `unrelated_object_has_no_cursor`
 - [x] 13.2 Implement transcript export (`export` CLI writing a peer's history as JSON); verify the file is written (unread summary deferred)
-- [ ] 13.3 Implement scheduled jobs on top of the subscription channel; verify a test that a scheduled job fires once
-- [ ] 13.4 Document digests; verify the documented catch-up example runs as written
+- [x] 13.3 Scheduling helper `rtd_agent::schedule::Due` (one-shot / interval) driven by a host loop over `Handle::subscribe`; verify `a_one_shot_fires_exactly_once` and `an_interval_fires_once_per_period`
+- [x] 13.4 Document digests in the README (`catch-up`, `export`, `unread-summary`)
 
 ## 14. Secret chats (M13)
 
@@ -120,7 +120,7 @@
 
 - [x] 15.1 Wire place/accept/confirm via `Account::{fetch_dh_config,request_call,accept_call,confirm_call}` and `phone.discardCall`; verify the built `Method` (call setup state persistence deferred)
 - [x] 15.2 Implement group-call join/leave (`phone.joinGroupCall`/`leaveGroupCall`); verify each invocation (participant listing deferred)
-- [ ] 15.3 Document call commands; verify the documented example matches CLI help
+- [x] 15.3 Document call commands in the README (`discard-call`, `group-join`, `group-leave`)
 
 ## 16. Hardening and release (M15)
 

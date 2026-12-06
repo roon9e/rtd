@@ -21,6 +21,7 @@ pub mod ops;
 pub mod proxy;
 pub mod records;
 pub mod runtime;
+pub mod schedule;
 
 /// The crate-wide boxed error type.
 pub type Error = Box<dyn std::error::Error + Send + Sync>;

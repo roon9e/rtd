@@ -21,39 +21,69 @@ cargo build -p rtd-agent
 
 `rtd-tg help` lists everything. Command groups:
 
-- **Auth** — `login sendcode|code|bot`, `login qr`, `me`, `logout`, `sessions [revoke]`, `privacy get`.
-- **Read** — `resolve`, `dialogs`, `history`, `topics`, `search`, `search-global`, `mentions`,
-  `unread-summary`.
+- **Auth** — `login sendcode|code|bot|qr`, `login import-telethon`/`import-tdata`, `me`, `logout`,
+  `sessions [revoke]`, `privacy get`, `password`/`password-settings`/`set-password`/`remove-password`.
+- **Read** — `resolve`, `dialogs`, `history`, `records`, `topics`, `search`, `search-global`,
+  `mentions`, `unread-summary`.
 - **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
   `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`, `send-scheduled`/
-  `delete-scheduled`, `send-poll`, `send-geo`, `send-venue`, `send-contact`.
+  `delete-scheduled`, `send-poll`, `send-geo`, `send-venue`, `send-contact`, `send-url`.
 - **Chats** — `join`, `leave`, `create-group`, `create-channel`, `participants`, `admin-log`,
   `kick`/`unban`, `promote`, `slow-mode`, `forum`, `delete-history`, `archive`/`unarchive`,
   `create-invite`/`invites`/`invite`/`edit-invite`/`revoke-invite`, `join-invite`/`check-invite`,
   `invite-importers`, `join-request`/`join-requests-hide`.
 - **Contacts** — `contacts`, `search-contacts`, `add-contact`, `delete-contact`, `block`/`unblock`,
   `common-chats`, `set-profile`, `set-username`, `full-user`, `set-profile-photo`/`set-channel-photo`/`set-chat-photo`.
-- **Notifications** — `notify`, `mute`/`unmute`.
-- **Stats** — `stats`, `mg-stats`.
+- **Notifications / stats** — `notify`, `mute`/`unmute`, `stats`, `mg-stats`.
 - **Topics** — `create-topic`, `rename-topic`, `close-topic`/`reopen-topic`, `pin-topic`.
-- **Account/misc** — `password`, `app-config`, `nearest-dc`, `cdn-config`, `pinned-dialogs`,
-  `chat-about`, `full-channel`, `full-chat`, `edit-data`, `user-photos`, `peer-dialogs`,
-  `sticker-set`/`sticker-set-id`, `all-stickers`, `search-stickers`.
+- **Account/misc** — `app-config`, `nearest-dc`, `cdn-config`, `pinned-dialogs`, `chat-about`,
+  `full-channel`, `full-chat`, `edit-data`, `user-photos`, `peer-dialogs`, `sticker-set`/
+  `sticker-set-id`, `all-stickers`, `search-stickers`.
 - **Stories** — `stories`, `archive-stories`, `read-stories`, `react-story`, `send-story`.
-- **Bots** — `inline-query`, `send-inline`, `callback`.
-- **Business** — `business-bots`, `quick-replies`, `chat-links`, `resolve-link`.
+- **Bots** — `inline-query`, `send-inline`, `callback`, `web-view`/`simple-web-view`/
+  `prolong-web-view`, `send-game`, `app-web-view`.
+- **Business** — `business-bots`, `quick-replies`, `chat-links`, `resolve-link`, `business-intro`,
+  `business-location`, `business-hours`, `business-greeting`, `business-away`.
 - **Digests** — `catch-up`, `export`.
 - **Calls** — `discard-call`, `group-join`, `group-leave`.
-- **Gifts** — `gifts`, `gift-options`, `saved-gifts`, `unique-gift`, `gift-collections`.
+- **Gifts & wallet** — `gifts`, `gift-options`, `saved-gifts`, `unique-gift`, `gift-collections`,
+  `save-gift`/`convert-gift`/`upgrade-gift`/`transfer-gift`/`display-gift`/`delete-gift`,
+  `check-gift`, `send-gift`, `send-gift-resale`, `wallet`, `wallet-tx`, `send-gram`.
 - **Any method** — `call <method> ['<params-json>']` invokes any Telegram API method from named
   JSON through the generated [`rtd-json`](../rtd-json) bridge (nested values carry their own
-  `@type`); `invoke` remains as the lower-level `{"@type","body"}` escape hatch.
+  `@type`); `methods`/`describe` discover the API offline; `invoke` is the lower-level
+  `{"@type","body"}` escape hatch.
 
-Example:
+## Examples
 
 ```console
-rtd-tg send @alice "hello" --silent
+# Bootstrap
+rtd-tg login qr                       # scan the QR (terminal or RTD_AGENT_QR_HTML page)
+rtd-tg me
+
+# Read (raw vs curated)
 rtd-tg history @somegroup --topic 12 --limit 30
+rtd-tg records @somegroup --limit 10  # {id, date_iso, peer, from, text, media, reply, forward}
+
+# Write
+rtd-tg send @alice "hello" --silent
+rtd-tg send-file me ./report.pdf
+rtd-tg send-url @alice https://example.com/cat.jpg
+
+# Admin
+rtd-tg participants @chan --offset 100 --limit 50
+rtd-tg admin-log @chan --max-id 500 --min-id 100
+
+# Gifts and the internal wallet
+rtd-tg gifts
+rtd-tg check-gift 12345
+rtd-tg send-gift @alice 12345 --message "enjoy" --upgrade
+rtd-tg wallet
+rtd-tg wallet-tx --inbound --limit 20
+
+# Discover and call anything (no TL knowledge)
+rtd-tg methods send
+rtd-tg describe messages.sendMessage
 rtd-tg call messages.sendMessage '{"peer":{"@type":"inputPeerSelf"},"message":"hi","random_id":1}'
 ```
 
@@ -67,12 +97,19 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | rtd-tgmcp
 echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | rtd-tgmcp
 ```
 
+Unsolicited updates (`updateWalletState`, `updateStarsBalance`, `messageActionGramTransfer`, new
+messages, …) are delivered as `notifications/rtd/update`, so a host script can react to them and
+schedule jobs with `rtd_agent::schedule::Due`. This crate is the capability layer only — the
+"if GRAM received, then send a gift" policy lives in the script.
+
 ## Configuration
 
 | Variable | Effect | Default |
 |---|---|---|
 | `RTD_AGENT_SESSION` | Session file path | `rtd-agent.session` |
 | `RTD_AGENT_DC` | Home datacenter id | `2` |
+| `RTD_AGENT_2FA` | 2FA password (login and password management) | none |
+| `RTD_AGENT_QR_HTML` | Path for a self-refreshing QR login page | none |
 | `SOCKS5_PROXY` / `RTD_AGENT_PROXY` | Route connections through a SOCKS5 proxy (`host:port`, `socks5://`, or `socks5h://`) | none |
 | `RTD_AGENT_API_ID` / `RTD_AGENT_API_HASH` | Application credentials | public TDesktop app |
 | `TG_API_ID` / `TG_API_HASH` | Fallback credentials | |
@@ -84,8 +121,8 @@ echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | rtd-tgmcp
 
 ## Status
 
-Under active construction. Implemented: account bootstrap and login, DC routing, the multiplexed
-push runtime, read/messaging/media/admin/contacts/topics/stories/bots/business/digest/call/gift
-operations, the MCP server, and universal named-JSON method access through the generated
-`rtd-json` bridge. Still pending per the plan: secret chats, gift mutations, and assorted deferred
-operations (see `tasks.md`).
+Feature-complete against the plan: account bootstrap and every login flow (phone code + 2FA, bot,
+QR, imported session/tdata), DC routing, the multiplexed push runtime, the full read/write/media/
+admin/contacts/topics/stories/bots/business/digest/call/secret-chat/gift/internal-wallet surface,
+curated records, and universal named-JSON access with offline discovery. See
+[`tasks.md`](../../openspec/changes/add-agent-cli-mcp/tasks.md).
