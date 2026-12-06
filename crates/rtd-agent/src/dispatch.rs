@@ -847,6 +847,16 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 &opt_str(args, "last_name").unwrap_or_default(),
             ))
         }
+        "messages.sendUrl" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_url(
+                invoker,
+                peer,
+                &str_arg(args, "url")?,
+                bool_arg(args, "as_document"),
+                &opt_str(args, "caption").unwrap_or_default(),
+            ))
+        }
         "messages.editChatAbout" => {
             let peer = peer(args, "peer", invoker)?;
             call0(ops::edit_chat_about(

@@ -270,6 +270,39 @@ pub fn send_venue(
     invoker.invoke(build_send_media(peer, media, ""))
 }
 
+/// Sends media Telegram fetches from a URL (`messages.sendMedia` with an
+/// external photo or document).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_url(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    url: &str,
+    as_document: bool,
+    caption: &str,
+) -> Result<Object> {
+    let media = if as_document {
+        InputMedia::InputMediaDocumentExternal {
+            flags: 0,
+            spoiler: false,
+            url: url.to_owned(),
+            ttl_seconds: None,
+            video_cover: None,
+            video_timestamp: None,
+        }
+    } else {
+        InputMedia::InputMediaPhotoExternal {
+            flags: 0,
+            spoiler: false,
+            url: url.to_owned(),
+            ttl_seconds: None,
+        }
+    };
+    invoker.invoke(build_send_media(peer, media, caption))
+}
+
 /// Sends a phone contact (`messages.sendMedia` with a contact).
 ///
 /// # Errors
@@ -3609,6 +3642,11 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.sendUrl",
+            description: "Send media Telegram fetches from a URL",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "messages.editChatAbout",
             description: "Update a group's description",
             kind: OpKind::Write,
@@ -4156,6 +4194,22 @@ mod tests {
         let mut fake = Fake { seen: None };
         let _ = super::send_contact(&mut fake, InputPeer::InputPeerSelf, "+1", "Ada", "")
             .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    #[test]
+    fn send_url_builds_a_send_media() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::send_url(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            "https://example.com/a.jpg",
+            false,
+            "",
+        )
+        .expect("invoke");
         assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
     }
 

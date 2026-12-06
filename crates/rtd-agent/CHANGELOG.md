@@ -41,6 +41,8 @@
   Desktop), plus a configurable home datacenter (`RTD_AGENT_DC`).
 - Profile/chat photos: `set-profile-photo`, `set-channel-photo`, `set-chat-photo` from an uploaded
   file (`photos.uploadProfilePhoto`, `channels.editPhoto`, `messages.editChatPhoto`).
+- URL media: `messages.sendUrl` (server-side fetch via `InputMediaPhotoExternal`/
+  `InputMediaDocumentExternal`), CLI `send-url`, MCP tool.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

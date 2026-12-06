@@ -161,6 +161,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("send-geo") => send_geo(&args[1..]),
         Some("send-venue") => send_venue(&args[1..]),
         Some("send-contact") => send_contact(&args[1..]),
+        Some("send-url") => send_url(&args[1..]),
         Some("chat-about") => chat_about(&args[1..]),
         Some("password") => password(),
         Some("password-settings") => password_settings(),
@@ -1972,6 +1973,25 @@ fn send_contact(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `send-url <peer> <url> [--document] [--caption C]`.
+fn send_url(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-url <peer> <url> [--document]";
+    let target = first_positional(args).ok_or(usage)?;
+    let url = positional_at(args, 1).ok_or(usage)?;
+    let caption = flag(args, "--caption").unwrap_or("");
+    let as_document = has_flag(args, "--document");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_url(
+        &mut account,
+        peer,
+        url,
+        as_document,
+        caption,
+    )?);
+    Ok(())
+}
+
 /// `chat-about <peer> <about>`.
 fn chat_about(args: &[String]) -> Result<(), Error> {
     let usage = "usage: rtd-tg chat-about <peer> <about>";
@@ -2530,6 +2550,7 @@ fn print_help() {
     println!("  send-poll <peer> <question> <answer>... [--multiple] [--quiz] [--public]");
     println!("  send-geo <peer> <lat> <long> | send-venue <peer> <lat> <long> <title> <address>");
     println!("  send-contact <peer> <phone> <first> [last]");
+    println!("  send-url <peer> <url> [--document] [--caption C]");
     println!("  chat-about <peer> <about>       Update a group's description");
     println!("  password | app-config [--hash H] | nearest-dc | cdn-config");
     println!("  password-settings | set-password --new NEW [--hint H] | remove-password");
