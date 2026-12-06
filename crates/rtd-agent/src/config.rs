@@ -9,6 +9,9 @@ use serde::Serialize;
 /// The environment variable that overrides the session file path.
 pub const SESSION_ENV: &str = "RTD_AGENT_SESSION";
 
+/// The environment variable that overrides the home datacenter.
+pub const DC_ENV: &str = "RTD_AGENT_DC";
+
 /// The default session file name, used when [`SESSION_ENV`] is unset.
 pub const DEFAULT_SESSION: &str = "rtd-agent.session";
 
@@ -17,6 +20,8 @@ pub const DEFAULT_SESSION: &str = "rtd-agent.session";
 pub struct Config {
     /// The session file path.
     pub session_path: String,
+    /// The home datacenter id.
+    pub dc: i32,
 }
 
 impl Config {
@@ -26,6 +31,7 @@ impl Config {
         let value = std::env::var(SESSION_ENV).ok();
         Self {
             session_path: session_path(value.as_deref()),
+            dc: crate::account::dc_from_env(),
         }
     }
 }

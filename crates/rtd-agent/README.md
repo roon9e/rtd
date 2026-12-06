@@ -71,6 +71,7 @@ echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | rtd-tgmcp
 | Variable | Effect | Default |
 |---|---|---|
 | `RTD_AGENT_SESSION` | Session file path | `rtd-agent.session` |
+| `RTD_AGENT_DC` | Home datacenter id | `2` |
 | `SOCKS5_PROXY` / `RTD_AGENT_PROXY` | Route connections through a SOCKS5 proxy (`host:port`, `socks5://`, or `socks5h://`) | none |
 | `RTD_AGENT_API_ID` / `RTD_AGENT_API_HASH` | Application credentials | public TDesktop app |
 | `TG_API_ID` / `TG_API_HASH` | Fallback credentials | |

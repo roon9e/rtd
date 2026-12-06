@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rtd_agent::Error;
-use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
+use rtd_agent::account::{Account, Credentials, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
@@ -199,7 +199,7 @@ fn connect() -> Result<Account, Error> {
     let config = Config::from_env();
     let credentials = Credentials::from_env();
     let proxy = rtd_agent::proxy::from_env()?;
-    Account::connect_with(credentials, config.session_path, DEFAULT_DC, proxy)
+    Account::connect_with(credentials, config.session_path, config.dc, proxy)
 }
 
 /// Returns an [`InputPeer`] for `target` (self, `@username`, or a `t.me` link).
@@ -223,6 +223,8 @@ fn username_of(target: &str) -> &str {
 fn login(args: &[String]) -> Result<(), Error> {
     match args.first().map(String::as_str) {
         Some("qr") => login_qr(&args[1..]),
+        Some("import-telethon") => import_telethon(&args[1..]),
+        Some("import-tdata") => import_tdata(&args[1..]),
         Some("sendcode") => {
             let phone = require(args, "--phone")?;
             let mut account = connect()?;
@@ -319,6 +321,50 @@ fn login_qr(args: &[String]) -> Result<(), Error> {
 
 /// The environment variable holding the account's 2FA password, if any.
 const TWO_FACTOR_ENV: &str = "RTD_AGENT_2FA";
+
+/// `login import-telethon --session <string>` — import a Telethon `StringSession`.
+fn import_telethon(args: &[String]) -> Result<(), Error> {
+    let session = require(args, "--session")?;
+    let imported = rtd_client::storage::decode_telethon(session)?;
+    store_session(&imported.session_data())?;
+    println!(
+        "{}",
+        serde_json::json!({ "imported": true, "dc": imported.dc, "address": imported.address })
+    );
+    Ok(())
+}
+
+/// `login import-tdata <dir> [--passcode P]` — import a Telegram Desktop `tdata`.
+fn import_tdata(args: &[String]) -> Result<(), Error> {
+    let dir =
+        first_positional(args).ok_or("usage: rtd-tg login import-tdata <dir> [--passcode P]")?;
+    let passcode = flag(args, "--passcode").unwrap_or("");
+    let accounts = rtd_client::tdesktop::read(dir, passcode.as_bytes())?;
+    let account = accounts.first().ok_or("tdata has no accounts")?;
+    let auth_key = account
+        .keys
+        .get(&account.main_dc)
+        .ok_or("tdata has no key for the main datacenter")?;
+    let data = rtd_client::SessionData {
+        auth_key: *auth_key,
+        session_id: 0,
+        salt: 0,
+    };
+    store_session(&data)?;
+    println!(
+        "{}",
+        serde_json::json!({ "imported": true, "dc": account.main_dc, "user_id": account.user_id })
+    );
+    Ok(())
+}
+
+/// Writes `data` to the configured session file.
+fn store_session(data: &rtd_client::SessionData) -> Result<(), Error> {
+    use rtd_client::storage::{FileStorage, Storage};
+    let config = Config::from_env();
+    FileStorage::new(config.session_path).store(data)?;
+    Ok(())
+}
 
 /// The environment variable for the self-refreshing QR HTML output path.
 const QR_HTML_ENV: &str = "RTD_AGENT_QR_HTML";
@@ -2312,6 +2358,7 @@ fn print_help() {
     println!("  login code --phone P --hash H --code C [--password PW]");
     println!("  login bot --token T             Authorize a bot");
     println!("  login qr                        Authorize by scanning a QR code");
+    println!("  login import-telethon --session STR | import-tdata <dir> [--passcode P]");
     println!("  me / logout                     Show self / log out");
     println!("  sessions [revoke --hash H]      List or terminate authorizations");
     println!("  privacy get --key K             Read a privacy setting");

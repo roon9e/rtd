@@ -36,6 +36,13 @@ use crate::{Error, Result};
 /// The default authorization datacenter.
 pub const DEFAULT_DC: i32 = 2;
 
+/// Resolves the home datacenter id from `RTD_AGENT_DC`, defaulting to
+/// [`DEFAULT_DC`].
+#[must_use]
+pub fn dc_from_env() -> i32 {
+    env_i32(&["RTD_AGENT_DC"]).unwrap_or(DEFAULT_DC)
+}
+
 /// The public open-source TDesktop application id.
 pub const TDESKTOP_API_ID: i32 = 17349;
 

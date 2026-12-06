@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use rtd_agent::account::{Credentials, DEFAULT_DC};
+use rtd_agent::account::Credentials;
 use rtd_agent::config::Config;
 use rtd_agent::ops::Invoker;
 use rtd_agent::runtime::{Handle, Runtime};
@@ -59,7 +59,7 @@ impl Client {
                     None
                 }
             };
-            match Runtime::connect_with(credentials, config.session_path, DEFAULT_DC, proxy) {
+            match Runtime::connect_with(credentials, config.session_path, config.dc, proxy) {
                 Ok(runtime) => {
                     self.handle = Some(runtime.handle());
                     self._runtime = Some(runtime);
