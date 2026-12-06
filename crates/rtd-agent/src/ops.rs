@@ -35,6 +35,12 @@ use rtd_tg::{
     AccountUpdatePasswordSettings, PasswordKdfAlgo,
 };
 use rtd_tg::{
+    AccountUpdateBusinessAwayMessage, AccountUpdateBusinessGreetingMessage,
+    AccountUpdateBusinessIntro, AccountUpdateBusinessLocation, AccountUpdateBusinessWorkHours,
+    BusinessAwayMessageSchedule, BusinessWeeklyOpen, BusinessWorkHours, InputBusinessAwayMessage,
+    InputBusinessGreetingMessage, InputBusinessIntro, InputBusinessRecipients,
+};
+use rtd_tg::{
     AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
     ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
     MessagesCreateForumTopic, MessagesEditForumTopic, MessagesGetCommonChats,
@@ -651,6 +657,155 @@ pub fn prolong_web_view(
             send_as: None,
         },
     )))
+}
+
+/// Sets or clears the business intro (`account.updateBusinessIntro`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_business_intro(
+    invoker: &mut impl Invoker,
+    title: Option<&str>,
+    description: Option<&str>,
+) -> Result<Object> {
+    let intro = match (title, description) {
+        (Some(title), Some(description)) => Some(Box::new(InputBusinessIntro {
+            flags: 0,
+            title: title.to_owned(),
+            description: description.to_owned(),
+            sticker: None,
+        })),
+        (None, None) => None,
+        _ => {
+            return Err(rtd_client::Error::Unexpected(
+                "provide both title and description, or neither to clear".to_owned(),
+            ));
+        }
+    };
+    invoker.invoke(Method::AccountUpdateBusinessIntro(Box::new(
+        AccountUpdateBusinessIntro { flags: 0, intro },
+    )))
+}
+
+/// Sets the business location (`account.updateBusinessLocation`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_business_location(
+    invoker: &mut impl Invoker,
+    lat: f64,
+    long: f64,
+    address: Option<&str>,
+) -> Result<Object> {
+    invoker.invoke(Method::AccountUpdateBusinessLocation(Box::new(
+        AccountUpdateBusinessLocation {
+            flags: 0,
+            geo_point: Some(Box::new(geo_point(lat, long))),
+            address: address.map(str::to_owned),
+        },
+    )))
+}
+
+/// Sets or clears the business work hours (`account.updateBusinessWorkHours`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_business_work_hours(
+    invoker: &mut impl Invoker,
+    clear: bool,
+    timezone: &str,
+    weekly: Vec<(i32, i32)>,
+) -> Result<Object> {
+    let business_work_hours = if clear {
+        None
+    } else {
+        Some(Box::new(BusinessWorkHours {
+            flags: 0,
+            open_now: false,
+            timezone_id: timezone.to_owned(),
+            weekly_open: weekly
+                .into_iter()
+                .map(|(start_minute, end_minute)| BusinessWeeklyOpen {
+                    start_minute,
+                    end_minute,
+                })
+                .collect(),
+        }))
+    };
+    invoker.invoke(Method::AccountUpdateBusinessWorkHours(Box::new(
+        AccountUpdateBusinessWorkHours {
+            flags: 0,
+            business_work_hours,
+        },
+    )))
+}
+
+/// Sets or clears the business greeting (`account.updateBusinessGreetingMessage`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_business_greeting(
+    invoker: &mut impl Invoker,
+    clear: bool,
+    shortcut_id: i32,
+    no_activity_days: i32,
+) -> Result<Object> {
+    let message = if clear {
+        None
+    } else {
+        Some(Box::new(InputBusinessGreetingMessage {
+            shortcut_id,
+            recipients: Box::new(default_business_recipients()),
+            no_activity_days,
+        }))
+    };
+    invoker.invoke(Method::AccountUpdateBusinessGreetingMessage(Box::new(
+        AccountUpdateBusinessGreetingMessage { flags: 0, message },
+    )))
+}
+
+/// Sets or clears the business away message (`account.updateBusinessAwayMessage`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_business_away(
+    invoker: &mut impl Invoker,
+    clear: bool,
+    shortcut_id: i32,
+    offline_only: bool,
+) -> Result<Object> {
+    let message = if clear {
+        None
+    } else {
+        Some(Box::new(InputBusinessAwayMessage {
+            flags: 0,
+            offline_only,
+            shortcut_id,
+            schedule: Box::new(BusinessAwayMessageSchedule::BusinessAwayMessageScheduleAlways),
+            recipients: Box::new(default_business_recipients()),
+        }))
+    };
+    invoker.invoke(Method::AccountUpdateBusinessAwayMessage(Box::new(
+        AccountUpdateBusinessAwayMessage { flags: 0, message },
+    )))
+}
+
+/// Recipients for a business greeting/away message: all existing and new chats.
+fn default_business_recipients() -> InputBusinessRecipients {
+    InputBusinessRecipients {
+        flags: 0,
+        existing_chats: true,
+        new_chats: true,
+        contacts: true,
+        non_contacts: false,
+        exclude_selected: false,
+        users: None,
+    }
 }
 
 /// Reads the server app configuration (`help.getAppConfig`).
@@ -3745,6 +3900,31 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "account.updateBusinessIntro",
+            description: "Set or clear the business intro",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.updateBusinessLocation",
+            description: "Set the business location",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.updateBusinessWorkHours",
+            description: "Set or clear the business work hours",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.updateBusinessGreetingMessage",
+            description: "Set or clear the business greeting",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.updateBusinessAwayMessage",
+            description: "Set or clear the business away message",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "messages.editChatAbout",
             description: "Update a group's description",
             kind: OpKind::Write,
@@ -4325,6 +4505,30 @@ mod tests {
         )
         .expect("invoke");
         assert!(matches!(fake.seen, Some(Method::MessagesRequestWebView(_))));
+    }
+
+    #[test]
+    fn update_business_intro_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::update_business_intro(&mut fake, Some("t"), Some("d")).expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::AccountUpdateBusinessIntro(_))
+        ));
+    }
+
+    #[test]
+    fn update_business_location_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::update_business_location(&mut fake, 1.0, 2.0, None).expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::AccountUpdateBusinessLocation(_))
+        ));
     }
 
     #[test]

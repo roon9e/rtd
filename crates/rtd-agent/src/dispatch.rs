@@ -887,6 +887,39 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 i64_arg(args, "query_id", 0),
             ))
         }
+        "account.updateBusinessIntro" => {
+            let title = opt_str(args, "title");
+            let description = opt_str(args, "description");
+            call0(ops::update_business_intro(
+                invoker,
+                title.as_deref(),
+                description.as_deref(),
+            ))
+        }
+        "account.updateBusinessLocation" => call0(ops::update_business_location(
+            invoker,
+            f64_arg(args, "lat", 0.0),
+            f64_arg(args, "long", 0.0),
+            opt_str(args, "address").as_deref(),
+        )),
+        "account.updateBusinessWorkHours" => call0(ops::update_business_work_hours(
+            invoker,
+            bool_arg(args, "clear"),
+            &opt_str(args, "timezone").unwrap_or_default(),
+            weekly_arg(args)?,
+        )),
+        "account.updateBusinessGreetingMessage" => call0(ops::update_business_greeting(
+            invoker,
+            bool_arg(args, "clear"),
+            i32_arg(args, "shortcut_id", 0),
+            i32_arg(args, "no_activity_days", 0),
+        )),
+        "account.updateBusinessAwayMessage" => call0(ops::update_business_away(
+            invoker,
+            bool_arg(args, "clear"),
+            i32_arg(args, "shortcut_id", 0),
+            bool_arg(args, "offline_only"),
+        )),
         "messages.editChatAbout" => {
             let peer = peer(args, "peer", invoker)?;
             call0(ops::edit_chat_about(
@@ -1270,6 +1303,30 @@ fn str_vec(args: &Value, key: &str) -> Result<Vec<String>, String> {
 /// Returns a 64-bit float argument, or `default`.
 fn f64_arg(args: &Value, key: &str, default: f64) -> f64 {
     args.get(key).and_then(Value::as_f64).unwrap_or(default)
+}
+
+/// Parses a `weekly` array of `[start, end]` minute pairs.
+fn weekly_arg(args: &Value) -> Result<Vec<(i32, i32)>, String> {
+    let mut out = Vec::new();
+    let Some(values) = args.get("weekly") else {
+        return Ok(out);
+    };
+    let values = values
+        .as_array()
+        .ok_or_else(|| "weekly must be an array of [start, end] pairs".to_owned())?;
+    for pair in values {
+        let pair = pair
+            .as_array()
+            .ok_or_else(|| "weekly must be an array of [start, end] pairs".to_owned())?;
+        let minute = |index: usize| -> Result<i32, String> {
+            pair.get(index)
+                .and_then(Value::as_i64)
+                .and_then(|value| i32::try_from(value).ok())
+                .ok_or_else(|| "weekly pairs need integer start and end minutes".to_owned())
+        };
+        out.push((minute(0)?, minute(1)?));
+    }
+    Ok(out)
 }
 
 /// Returns an array of 32-bit integers.

@@ -165,6 +165,11 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("web-view") => web_view(&args[1..]),
         Some("simple-web-view") => simple_web_view(&args[1..]),
         Some("prolong-web-view") => prolong_web_view(&args[1..]),
+        Some("business-intro") => business_intro(&args[1..]),
+        Some("business-location") => business_location(&args[1..]),
+        Some("business-hours") => business_hours(&args[1..]),
+        Some("business-greeting") => business_greeting(&args[1..]),
+        Some("business-away") => business_away(&args[1..]),
         Some("chat-about") => chat_about(&args[1..]),
         Some("password") => password(),
         Some("password-settings") => password_settings(),
@@ -2039,6 +2044,118 @@ fn prolong_web_view(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// Parses a `start,end;start,end` weekly-open spec into minute pairs.
+fn parse_weekly(spec: &str) -> Result<Vec<(i32, i32)>, Error> {
+    let mut out = Vec::new();
+    for pair in spec.split(';').filter(|entry| !entry.trim().is_empty()) {
+        let (start, end) = pair
+            .split_once(',')
+            .ok_or("weekly entries must be start,end")?;
+        out.push((start.trim().parse::<i32>()?, end.trim().parse::<i32>()?));
+    }
+    Ok(out)
+}
+
+/// `business-intro [--title T --description D] [--clear]`.
+fn business_intro(args: &[String]) -> Result<(), Error> {
+    let clear = has_flag(args, "--clear");
+    let (title, description) = if clear {
+        (None, None)
+    } else {
+        (
+            Some(require(args, "--title")?),
+            Some(require(args, "--description")?),
+        )
+    };
+    let mut account = connect()?;
+    print_object(&ops::update_business_intro(
+        &mut account,
+        title,
+        description,
+    )?);
+    Ok(())
+}
+
+/// `business-location <lat> <long> [--address A]`.
+fn business_location(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg business-location <lat> <long> [--address A]";
+    let lat = first_positional(args).ok_or(usage)?.parse::<f64>()?;
+    let long = positional_at(args, 1).ok_or(usage)?.parse::<f64>()?;
+    let address = flag(args, "--address");
+    let mut account = connect()?;
+    print_object(&ops::update_business_location(
+        &mut account,
+        lat,
+        long,
+        address,
+    )?);
+    Ok(())
+}
+
+/// `business-hours --timezone T [--weekly "s,e;s,e"] [--clear]`.
+fn business_hours(args: &[String]) -> Result<(), Error> {
+    let clear = has_flag(args, "--clear");
+    let timezone = flag(args, "--timezone").unwrap_or("");
+    let weekly = match flag(args, "--weekly") {
+        Some(spec) => parse_weekly(spec)?,
+        None => Vec::new(),
+    };
+    let mut account = connect()?;
+    print_object(&ops::update_business_work_hours(
+        &mut account,
+        clear,
+        timezone,
+        weekly,
+    )?);
+    Ok(())
+}
+
+/// `business-greeting <shortcut-id> <no-activity-days> [--clear]`.
+fn business_greeting(args: &[String]) -> Result<(), Error> {
+    let clear = has_flag(args, "--clear");
+    let (shortcut_id, no_activity_days) = if clear {
+        (0, 0)
+    } else {
+        (
+            first_positional(args)
+                .ok_or("usage: rtd-tg business-greeting <shortcut-id> <no-activity-days>")?
+                .parse::<i32>()?,
+            positional_at(args, 1)
+                .ok_or("usage: rtd-tg business-greeting <shortcut-id> <no-activity-days>")?
+                .parse::<i32>()?,
+        )
+    };
+    let mut account = connect()?;
+    print_object(&ops::update_business_greeting(
+        &mut account,
+        clear,
+        shortcut_id,
+        no_activity_days,
+    )?);
+    Ok(())
+}
+
+/// `business-away <shortcut-id> [--offline-only] [--clear]`.
+fn business_away(args: &[String]) -> Result<(), Error> {
+    let clear = has_flag(args, "--clear");
+    let offline_only = has_flag(args, "--offline-only");
+    let shortcut_id = if clear {
+        0
+    } else {
+        first_positional(args)
+            .ok_or("usage: rtd-tg business-away <shortcut-id> [--offline-only]")?
+            .parse::<i32>()?
+    };
+    let mut account = connect()?;
+    print_object(&ops::update_business_away(
+        &mut account,
+        clear,
+        shortcut_id,
+        offline_only,
+    )?);
+    Ok(())
+}
+
 /// `chat-about <peer> <about>`.
 fn chat_about(args: &[String]) -> Result<(), Error> {
     let usage = "usage: rtd-tg chat-about <peer> <about>";
@@ -2559,6 +2676,11 @@ fn print_help() {
     println!("  quick-replies [--hash H]        List quick replies");
     println!("  chat-links                      List business chat links");
     println!("  resolve-link <slug>             Resolve a business chat link");
+    println!("  business-intro [--title T --description D] [--clear]");
+    println!("  business-location <lat> <long> [--address A]");
+    println!("  business-hours --timezone T [--weekly \"s,e;s,e\"] [--clear]");
+    println!("  business-greeting <shortcut-id> <no-activity-days> [--clear]");
+    println!("  business-away <shortcut-id> [--offline-only] [--clear]");
     println!();
     println!("Digests:");
     println!("  catch-up                        Fetch missed updates since the cursor");

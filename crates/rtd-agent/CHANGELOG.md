@@ -45,6 +45,8 @@
   `InputMediaDocumentExternal`), CLI `send-url`, MCP tool.
 - Web apps: `messages.requestWebView`/`requestSimpleWebView`/`prolongWebView`
   (`web-view`/`simple-web-view`/`prolong-web-view`).
+- Business setters: intro, location, work hours, greeting and away message
+  (`account.updateBusiness*`).
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/
