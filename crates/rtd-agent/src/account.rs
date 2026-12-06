@@ -433,8 +433,8 @@ impl Account {
             return Err("too many login-token datacenter migrations".into());
         }
         let method = Method::AuthImportLoginToken(Box::new(AuthImportLoginToken { token }));
-        match self.home.invoke(method)? {
-            Object::AuthLoginToken(result) => match *result {
+        match self.home.invoke(method) {
+            Ok(Object::AuthLoginToken(result)) => match *result {
                 AuthLoginToken::LoginTokenSuccess { authorization } => {
                     self.persist()?;
                     Ok(Some(*authorization))
@@ -445,7 +445,15 @@ impl Account {
                     self.import_login_token(token, depth + 1)
                 }
             },
-            other => Err(format!(
+            // A token that expired before it was scanned is not an error: the
+            // caller re-exports and renders a fresh one.
+            Err(rtd_client::Error::Rpc(error))
+                if error.is_type("AUTH_TOKEN_EXPIRED") || error.is_type("AUTH_TOKEN_INVALID") =>
+            {
+                Ok(None)
+            }
+            Err(error) => Err(Box::new(error)),
+            Ok(other) => Err(format!(
                 "auth.importLoginToken returned unexpected constructor {:#010x}",
                 other.type_id()
             )

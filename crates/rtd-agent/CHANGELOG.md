@@ -25,8 +25,9 @@
   with no TL wire details.
 - SOCKS5/`socks5h` egress (`SOCKS5_PROXY`/`RTD_AGENT_PROXY`), threaded through the account and
   runtime connections.
-- QR login (`rtd-tg login qr`): renders the `tg://login?token=` URL as a terminal QR and polls,
-  following datacenter migrations.
+- QR login (`rtd-tg login qr`): terminal QR plus a self-refreshing browser QR page
+  (`RTD_AGENT_QR_HTML`), polls, follows datacenter migrations, and completes 2FA from
+  `RTD_AGENT_2FA`.
 - `rtd-client::transport::connect_socket`/`split_socket`, additive helpers for framing a
   self-dialed (for example proxied) TCP stream.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),

@@ -217,7 +217,7 @@ fn username_of(target: &str) -> &str {
 /// `login sendcode|code|bot|qr`.
 fn login(args: &[String]) -> Result<(), Error> {
     match args.first().map(String::as_str) {
-        Some("qr") => login_qr(),
+        Some("qr") => login_qr(&args[1..]),
         Some("sendcode") => {
             let phone = require(args, "--phone")?;
             let mut account = connect()?;
@@ -269,7 +269,7 @@ fn login(args: &[String]) -> Result<(), Error> {
 /// Prints a JSON line with the `tg://login?token=` URL on stdout and the QR
 /// itself (Unicode half-blocks) on stderr, then polls until the token is
 /// scanned on a phone (Telegram → Settings → Devices → Link Desktop Device).
-fn login_qr() -> Result<(), Error> {
+fn login_qr(args: &[String]) -> Result<(), Error> {
     let mut account = connect()?;
     loop {
         let token = account.export_login_token()?;
@@ -278,9 +278,12 @@ fn login_qr() -> Result<(), Error> {
             serde_json::json!({ "url": token.url, "expires": token.expires })
         );
         eprintln!("{}", render_qr(&token.url)?);
+        if let Ok(path) = std::env::var(QR_HTML_ENV) {
+            let _ = write_qr_html(&token.url, &path);
+        }
         let deadline = i64::from(token.expires);
         loop {
-            std::thread::sleep(std::time::Duration::from_secs(2));
+            std::thread::sleep(std::time::Duration::from_secs(1));
             match account.qr_login_status(token.token.clone()) {
                 Ok(Some(_)) => {
                     println!("{}", serde_json::json!({ "authorized": true }));
@@ -288,10 +291,17 @@ fn login_qr() -> Result<(), Error> {
                 }
                 Ok(None) => {}
                 Err(error) if is_password_needed(&error) => {
-                    return Err(
-                        "2FA password required after scanning; run `rtd-tg login code` with --password"
-                            .into(),
-                    );
+                    let password = flag(args, "--password")
+                        .map(str::to_owned)
+                        .or_else(|| std::env::var(TWO_FACTOR_ENV).ok())
+                        .filter(|value| !value.is_empty())
+                        .ok_or(
+                            "2FA password required after scanning; pass --password or set \
+                             RTD_AGENT_2FA",
+                        )?;
+                    account.check_password(password.as_bytes())?;
+                    println!("{}", serde_json::json!({ "authorized": true }));
+                    return Ok(());
                 }
                 Err(error) => return Err(error),
             }
@@ -300,6 +310,55 @@ fn login_qr() -> Result<(), Error> {
             }
         }
     }
+}
+
+/// The environment variable holding the account's 2FA password, if any.
+const TWO_FACTOR_ENV: &str = "RTD_AGENT_2FA";
+
+/// The environment variable for the self-refreshing QR HTML output path.
+const QR_HTML_ENV: &str = "RTD_AGENT_QR_HTML";
+
+/// Writes a self-refreshing HTML page rendering `url` as an SVG QR code.
+///
+/// The page embeds `<meta http-equiv='refresh' content='2'>`, so a browser that
+/// has it open always shows the newest token even as the login rotates them.
+fn write_qr_html(url: &str, path: &str) -> Result<(), Error> {
+    let svg = qr_svg(url)?;
+    let html = format!(
+        "<!doctype html><html><head><meta charset='utf-8'>\
+         <meta http-equiv='refresh' content='2'><title>Telegram login</title>\
+         </head><body style='margin:0;background:#fff;text-align:center'>\
+         {svg}<p style='font:14px monospace;word-break:break-all'>{url}</p>\
+         </body></html>"
+    );
+    let temp = format!("{path}.tmp");
+    std::fs::write(&temp, html)?;
+    std::fs::rename(&temp, path)?;
+    Ok(())
+}
+
+/// Builds an SVG QR code for `text` with a four-module quiet zone.
+fn qr_svg(text: &str) -> Result<String, Error> {
+    let code = qrcode::QrCode::new(text.as_bytes())
+        .map_err(|error| -> Error { format!("qr encode failed: {error:?}").into() })?;
+    let width = code.width();
+    let colors = code.to_colors();
+    let border = 4usize;
+    let size = width + border * 2;
+    let mut svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320' \
+         viewBox='0 0 {size} {size}' shape-rendering='crispEdges'>\
+         <rect width='{size}' height='{size}' fill='#ffffff'/><path d='"
+    );
+    for y in 0..width {
+        for x in 0..width {
+            if colors[y * width + x] == qrcode::Color::Dark {
+                svg.push_str(&format!("M{} {}h1v1h-1z", x + border, y + border));
+            }
+        }
+    }
+    svg.push_str("' fill='#000000'/></svg>");
+    Ok(svg)
 }
 
 /// Returns the current Unix time in seconds.
