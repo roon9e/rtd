@@ -2102,7 +2102,6 @@ dependencies = [
  "rtd-util",
  "tokio",
  "tokio-tungstenite",
- "tonic",
 ]
 
 [[package]]
@@ -2154,7 +2153,6 @@ dependencies = [
  "ctr 0.10.1",
  "getrandom 0.4.3",
  "hmac 0.13.0",
- "rtd-bin",
  "sha2 0.11.1",
 ]
 
