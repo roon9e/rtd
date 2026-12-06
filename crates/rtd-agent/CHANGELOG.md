@@ -35,6 +35,8 @@
   right method and fields without external knowledge.
 - Bare-vector results: `Invoker`/the runtime now surface `rtd_client::InvokeResult`, so methods like
   `users.getUsers` work; `tl.call` renders named JSON for objects and vectors (no base64).
+- 2FA management: `account.getPasswordSettings` and `account.updatePasswordSettings` with a
+  client-side SRP proof and new verifier (`password-settings`, `set-password`, `remove-password`).
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

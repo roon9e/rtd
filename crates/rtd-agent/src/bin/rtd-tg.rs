@@ -160,6 +160,9 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("send-contact") => send_contact(&args[1..]),
         Some("chat-about") => chat_about(&args[1..]),
         Some("password") => password(),
+        Some("password-settings") => password_settings(),
+        Some("set-password") => set_password(&args[1..]),
+        Some("remove-password") => remove_password(),
         Some("app-config") => app_config(&args[1..]),
         Some("nearest-dc") => nearest_dc(),
         Some("cdn-config") => cdn_config(),
@@ -1887,6 +1890,38 @@ fn password() -> Result<(), Error> {
     Ok(())
 }
 
+/// `password-settings` — read the 2FA password settings (current password from
+/// `RTD_AGENT_2FA`).
+fn password_settings() -> Result<(), Error> {
+    let current = std::env::var("RTD_AGENT_2FA").unwrap_or_default();
+    let mut account = connect()?;
+    print_object(&ops::get_password_settings(&mut account, &current)?);
+    Ok(())
+}
+
+/// `set-password --new NEW [--hint H]` — enable or change the 2FA password.
+fn set_password(args: &[String]) -> Result<(), Error> {
+    let new_password = require(args, "--new")?;
+    let hint = flag(args, "--hint");
+    let current = std::env::var("RTD_AGENT_2FA").unwrap_or_default();
+    let mut account = connect()?;
+    print_object(&ops::set_password(
+        &mut account,
+        &current,
+        new_password,
+        hint,
+    )?);
+    Ok(())
+}
+
+/// `remove-password` — remove the 2FA password.
+fn remove_password() -> Result<(), Error> {
+    let current = std::env::var("RTD_AGENT_2FA").unwrap_or_default();
+    let mut account = connect()?;
+    print_object(&ops::remove_password(&mut account, &current)?);
+    Ok(())
+}
+
 /// `app-config [--hash H]`.
 fn app_config(args: &[String]) -> Result<(), Error> {
     let hash = flag(args, "--hash")
@@ -2393,6 +2428,7 @@ fn print_help() {
     println!("  send-contact <peer> <phone> <first> [last]");
     println!("  chat-about <peer> <about>       Update a group's description");
     println!("  password | app-config [--hash H] | nearest-dc | cdn-config");
+    println!("  password-settings | set-password --new NEW [--hint H] | remove-password");
     println!("  pinned-dialogs [--folder N]");
     println!("  full-channel <channel> | full-chat <chat-id> | edit-data <peer> <msg-id>");
     println!("  user-photos <peer> [--offset N] [--limit N]");

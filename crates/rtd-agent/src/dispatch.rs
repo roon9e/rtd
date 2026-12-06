@@ -856,6 +856,22 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             ))
         }
         "account.getPassword" => call0(ops::get_password(invoker)),
+        "account.getPasswordSettings" => {
+            let password = current_password(args);
+            call0(ops::get_password_settings(invoker, &password))
+        }
+        "account.updatePasswordSettings" => {
+            let password = current_password(args);
+            match opt_str(args, "new_password") {
+                Some(new_password) => call0(ops::set_password(
+                    invoker,
+                    &password,
+                    &new_password,
+                    opt_str(args, "hint").as_deref(),
+                )),
+                None => call0(ops::remove_password(invoker, &password)),
+            }
+        }
         "help.getAppConfig" => call0(ops::get_app_config(invoker, i32_arg(args, "hash", 0))),
         "help.getNearestDc" => call0(ops::get_nearest_dc(invoker)),
         "help.getCdnConfig" => call0(ops::get_cdn_config(invoker)),
@@ -1139,6 +1155,14 @@ fn privacy_rule(name: &str) -> Result<rtd_tg::InputPrivacyRule, String> {
         "disallow_contacts" => rtd_tg::InputPrivacyRule::InputPrivacyValueDisallowContacts,
         other => return Err(format!("unknown privacy rule {other:?}")),
     })
+}
+
+/// Returns the current 2FA password from arguments, falling back to the
+/// `RTD_AGENT_2FA` environment variable.
+fn current_password(args: &Value) -> String {
+    opt_str(args, "password")
+        .or_else(|| std::env::var("RTD_AGENT_2FA").ok())
+        .unwrap_or_default()
 }
 
 /// Returns a required string argument.

@@ -180,7 +180,7 @@
 Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
 
 - [x] 23.1 **Vector results**: surface `InvokeResult` through `Invoker`/the runtime so bare-`Vector` results work (`users.getUsers`, …); `tl.call` now renders named JSON for both objects and vectors; verify `tl_call_renders_a_vector_result` and a live `users.getUsers` array
-- [ ] 23.2 **2FA management**: `account.getPasswordSettings` and `account.updatePasswordSettings` (enable/change/remove) with client-side SRP new-verifier (`rtd_crypto::srp`); expose `password set/remove`
+- [x] 23.2 **2FA management**: `account.getPasswordSettings` and `account.updatePasswordSettings` (enable/change/remove) with a client-side SRP proof (`rtd_crypto::srp`) and new verifier; CLI `password-settings`/`set-password`/`remove-password` and MCP tools; verify `remove_password_builds_update_settings_with_empty_proof` and a live `password-settings` read
 - [ ] 23.3 **Session import**: wire `tdata`/Telethon session import from `rtd_client::{tdesktop,storage}` as `login import`
 - [ ] 23.4 **Profile/chat media**: `photos.uploadProfilePhoto`/`updateProfilePhoto`/`deletePhotos` and `channels.editPhoto`/`messages.editChatPhoto` using the uploader
 - [ ] 23.5 **URL upload & streaming**: fetch a URL and upload; streaming download to a path (downloader)

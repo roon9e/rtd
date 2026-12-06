@@ -31,6 +31,10 @@ use rtd_tg::{
     MessagesEditChatAbout, MessagesGetPinnedDialogs,
 };
 use rtd_tg::{
+    AccountGetPasswordSettings, AccountPassword, AccountPasswordInputSettings,
+    AccountUpdatePasswordSettings, PasswordKdfAlgo,
+};
+use rtd_tg::{
     AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
     ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
     MessagesCreateForumTopic, MessagesEditForumTopic, MessagesGetCommonChats,
@@ -315,6 +319,154 @@ pub fn edit_chat_about(invoker: &mut impl Invoker, peer: InputPeer, about: &str)
 /// Returns the invoker's error.
 pub fn get_password(invoker: &mut impl Invoker) -> Result<Object> {
     invoker.invoke(Method::AccountGetPassword(Box::new(AccountGetPassword)))
+}
+
+/// Reads the 2FA password settings (`account.getPasswordSettings`).
+///
+/// `password` is the current 2FA password; pass an empty string when none is
+/// set.
+///
+/// # Errors
+///
+/// Returns the invoker's error, or a crypto error computing the SRP proof.
+pub fn get_password_settings(invoker: &mut impl Invoker, password: &str) -> Result<Object> {
+    let state = fetch_password_state(invoker)?;
+    let proof = password_proof(&state, password.as_bytes())?;
+    invoker.invoke(Method::AccountGetPasswordSettings(Box::new(
+        AccountGetPasswordSettings {
+            password: Box::new(proof),
+        },
+    )))
+}
+
+/// Enables or changes the 2FA password (`account.updatePasswordSettings`).
+///
+/// `current` is the existing password (empty when none is set); `new_password`
+/// becomes the new one.
+///
+/// # Errors
+///
+/// Returns the invoker's error, or a crypto error computing the SRP proof or
+/// the new verifier.
+pub fn set_password(
+    invoker: &mut impl Invoker,
+    current: &str,
+    new_password: &str,
+    hint: Option<&str>,
+) -> Result<Object> {
+    let state = fetch_password_state(invoker)?;
+    let proof = password_proof(&state, current.as_bytes())?;
+    let input = input_from_algo(&state.new_algo)?;
+    let (password_hash, salt) = rtd_crypto::srp::new_hash(new_password.as_bytes(), &input)?;
+    let new_algo = with_salt1(&state.new_algo, salt);
+    let settings = AccountPasswordInputSettings {
+        flags: 0,
+        new_algo: Some(Box::new(new_algo)),
+        new_password_hash: Some(password_hash),
+        hint: hint.map(str::to_owned),
+        email: None,
+        new_secure_settings: None,
+    };
+    invoker.invoke(Method::AccountUpdatePasswordSettings(Box::new(
+        AccountUpdatePasswordSettings {
+            password: Box::new(proof),
+            new_settings: Box::new(settings),
+        },
+    )))
+}
+
+/// Removes the 2FA password (`account.updatePasswordSettings`).
+///
+/// # Errors
+///
+/// Returns the invoker's error, or a crypto error computing the SRP proof.
+pub fn remove_password(invoker: &mut impl Invoker, current: &str) -> Result<Object> {
+    let state = fetch_password_state(invoker)?;
+    let proof = password_proof(&state, current.as_bytes())?;
+    let settings = AccountPasswordInputSettings {
+        flags: 0,
+        new_algo: None,
+        new_password_hash: None,
+        hint: None,
+        email: None,
+        new_secure_settings: None,
+    };
+    invoker.invoke(Method::AccountUpdatePasswordSettings(Box::new(
+        AccountUpdatePasswordSettings {
+            password: Box::new(proof),
+            new_settings: Box::new(settings),
+        },
+    )))
+}
+
+/// Fetches the account password state (`account.getPassword`).
+fn fetch_password_state(invoker: &mut impl Invoker) -> Result<AccountPassword> {
+    match invoker.invoke(Method::AccountGetPassword(Box::new(AccountGetPassword)))? {
+        Object::AccountPassword(state) => Ok(*state),
+        other => Err(rtd_client::Error::Unexpected(format!(
+            "account.getPassword returned unexpected constructor {:#010x}",
+            other.type_id()
+        ))),
+    }
+}
+
+/// Builds the SRP proof for `password` against `state`.
+fn password_proof(state: &AccountPassword, password: &[u8]) -> Result<InputCheckPasswordSRP> {
+    let (Some(algo), Some(srp_b), Some(srp_id)) = (&state.current_algo, &state.srp_b, state.srp_id)
+    else {
+        if password.is_empty() {
+            return Ok(InputCheckPasswordSRP::InputCheckPasswordEmpty);
+        }
+        return Err(rtd_client::Error::Unexpected(
+            "no 2FA password is set, but one was provided".to_owned(),
+        ));
+    };
+    let input = input_from_algo(algo)?;
+    let scalar = rtd_crypto::random_bytes(256);
+    let answer = rtd_crypto::srp::hash(password, srp_b, &scalar, &input)?;
+    Ok(InputCheckPasswordSRP::InputCheckPasswordSRP {
+        srp_id,
+        a: answer.a,
+        m1: answer.m1,
+    })
+}
+
+/// Converts a `PasswordKdfAlgo` into SRP input parameters.
+fn input_from_algo(algo: &PasswordKdfAlgo) -> Result<rtd_crypto::srp::Input> {
+    match algo {
+        PasswordKdfAlgo::PasswordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow {
+            salt1,
+            salt2,
+            g,
+            p,
+        } => Ok(rtd_crypto::srp::Input {
+            salt1: salt1.clone(),
+            salt2: salt2.clone(),
+            g: *g,
+            p: p.clone(),
+        }),
+        PasswordKdfAlgo::PasswordKdfAlgoUnknown => Err(rtd_client::Error::Unexpected(
+            "unsupported password KDF algorithm".to_owned(),
+        )),
+    }
+}
+
+/// Returns `algo` with its `salt1` replaced by `salt1` (for a new verifier).
+fn with_salt1(algo: &PasswordKdfAlgo, salt1: Vec<u8>) -> PasswordKdfAlgo {
+    match algo {
+        PasswordKdfAlgo::PasswordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow {
+            salt2,
+            g,
+            p,
+            ..
+        } => PasswordKdfAlgo::PasswordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow {
+            salt1,
+            salt2: salt2.clone(),
+            g: *g,
+            p: p.clone(),
+        },
+        other => other.clone(),
+    }
 }
 
 /// Reads the server app configuration (`help.getAppConfig`).
@@ -3399,6 +3551,16 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "account.getPasswordSettings",
+            description: "Read the 2FA password settings",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "account.updatePasswordSettings",
+            description: "Enable, change or remove the 2FA password",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "help.getAppConfig",
             description: "Read the server app configuration",
             kind: OpKind::Read,
@@ -3948,6 +4110,67 @@ mod tests {
         let mut fake = Fake { seen: None };
         let _ = super::get_password(&mut fake).expect("invoke");
         assert!(matches!(fake.seen, Some(Method::AccountGetPassword(_))));
+    }
+
+    /// An invoker that answers `account.getPassword` with an empty state.
+    struct PasswordFake {
+        seen: Option<Method>,
+    }
+
+    impl Invoker for PasswordFake {
+        fn invoke(&mut self, method: Method) -> Result<Object> {
+            use rtd_tg::{AccountPassword, Bool, PasswordKdfAlgo, SecurePasswordKdfAlgo};
+            if matches!(method, Method::AccountGetPassword(_)) {
+                return Ok(Object::AccountPassword(Box::new(AccountPassword {
+                    flags: 0,
+                    has_recovery: false,
+                    has_secure_values: false,
+                    has_password: false,
+                    current_algo: None,
+                    srp_b: None,
+                    srp_id: None,
+                    hint: None,
+                    email_unconfirmed_pattern: None,
+                    new_algo: Box::new(PasswordKdfAlgo::PasswordKdfAlgoUnknown),
+                    new_secure_algo: Box::new(SecurePasswordKdfAlgo::SecurePasswordKdfAlgoUnknown),
+                    secure_random: Vec::new(),
+                    pending_reset_date: None,
+                    login_email_pattern: None,
+                })));
+            }
+            self.seen = Some(method);
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+    }
+
+    #[test]
+    fn remove_password_builds_update_settings_with_empty_proof() {
+        use rtd_tg::{InputCheckPasswordSRP, Method};
+
+        let mut fake = PasswordFake { seen: None };
+        let _ = super::remove_password(&mut fake, "").expect("invoke");
+        match fake.seen {
+            Some(Method::AccountUpdatePasswordSettings(request)) => {
+                assert!(request.new_settings.new_algo.is_none());
+                assert!(matches!(
+                    *request.password,
+                    InputCheckPasswordSRP::InputCheckPasswordEmpty
+                ));
+            }
+            _ => panic!("expected account.updatePasswordSettings"),
+        }
+    }
+
+    #[test]
+    fn get_password_settings_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = PasswordFake { seen: None };
+        let _ = super::get_password_settings(&mut fake, "").expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::AccountGetPasswordSettings(_))
+        ));
     }
 
     #[test]
