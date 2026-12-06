@@ -58,6 +58,9 @@ use rtd_tg::{
     MessagesMarkDialogUnread,
 };
 use rtd_tg::{
+    ChannelsEditPhoto, InputChatPhoto, InputFile, MessagesEditChatPhoto, PhotosUploadProfilePhoto,
+};
+use rtd_tg::{
     ChannelsGetFullChannel, MessagesGetFullChat, MessagesGetMessageEditData, PhotosGetUserPhotos,
 };
 use rtd_tg::{
@@ -466,6 +469,71 @@ fn with_salt1(algo: &PasswordKdfAlgo, salt1: Vec<u8>) -> PasswordKdfAlgo {
             p: p.clone(),
         },
         other => other.clone(),
+    }
+}
+
+/// Sets the account profile photo from an uploaded file
+/// (`photos.uploadProfilePhoto`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn upload_profile_photo(invoker: &mut impl Invoker, file: InputFile) -> Result<Object> {
+    invoker.invoke(Method::PhotosUploadProfilePhoto(Box::new(
+        PhotosUploadProfilePhoto {
+            flags: 0,
+            fallback: false,
+            bot: None,
+            file: Some(Box::new(file)),
+            video: None,
+            video_start_ts: None,
+            video_emoji_markup: None,
+        },
+    )))
+}
+
+/// Sets a channel's photo from an uploaded file (`channels.editPhoto`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_channel_photo(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    file: InputFile,
+) -> Result<Object> {
+    invoker.invoke(Method::ChannelsEditPhoto(Box::new(ChannelsEditPhoto {
+        channel: Box::new(channel),
+        photo: Box::new(uploaded_chat_photo(file)),
+    })))
+}
+
+/// Sets a basic group's photo from an uploaded file (`messages.editChatPhoto`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_chat_photo(
+    invoker: &mut impl Invoker,
+    chat_id: i64,
+    file: InputFile,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesEditChatPhoto(Box::new(
+        MessagesEditChatPhoto {
+            chat_id,
+            photo: Box::new(uploaded_chat_photo(file)),
+        },
+    )))
+}
+
+/// Wraps an uploaded file as an `InputChatUploadedPhoto`.
+fn uploaded_chat_photo(file: InputFile) -> InputChatPhoto {
+    InputChatPhoto::InputChatUploadedPhoto {
+        flags: 0,
+        file: Some(Box::new(file)),
+        video: None,
+        video_start_ts: None,
+        video_emoji_markup: None,
     }
 }
 
@@ -4171,6 +4239,43 @@ mod tests {
             fake.seen,
             Some(Method::AccountGetPasswordSettings(_))
         ));
+    }
+
+    #[test]
+    fn upload_profile_photo_builds_the_method() {
+        use rtd_tg::{InputFile, Method};
+
+        let mut fake = Fake { seen: None };
+        let file = InputFile::InputFile {
+            id: 1,
+            parts: 1,
+            name: "a.jpg".to_owned(),
+            md5_checksum: "x".to_owned(),
+        };
+        let _ = super::upload_profile_photo(&mut fake, file).expect("invoke");
+        assert!(matches!(
+            fake.seen,
+            Some(Method::PhotosUploadProfilePhoto(_))
+        ));
+    }
+
+    #[test]
+    fn edit_channel_photo_builds_the_method() {
+        use rtd_tg::{InputChannel, InputFile, Method};
+
+        let mut fake = Fake { seen: None };
+        let file = InputFile::InputFile {
+            id: 1,
+            parts: 1,
+            name: "a.jpg".to_owned(),
+            md5_checksum: "x".to_owned(),
+        };
+        let channel = InputChannel::InputChannel {
+            channel_id: 1,
+            access_hash: 2,
+        };
+        let _ = super::edit_channel_photo(&mut fake, channel, file).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::ChannelsEditPhoto(_))));
     }
 
     #[test]

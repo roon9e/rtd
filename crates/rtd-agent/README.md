@@ -31,7 +31,7 @@ cargo build -p rtd-agent
   `create-invite`/`invites`/`invite`/`edit-invite`/`revoke-invite`, `join-invite`/`check-invite`,
   `invite-importers`, `join-request`/`join-requests-hide`.
 - **Contacts** — `contacts`, `search-contacts`, `add-contact`, `delete-contact`, `block`/`unblock`,
-  `common-chats`, `set-profile`, `set-username`, `full-user`.
+  `common-chats`, `set-profile`, `set-username`, `full-user`, `set-profile-photo`/`set-channel-photo`/`set-chat-photo`.
 - **Notifications** — `notify`, `mute`/`unmute`.
 - **Stats** — `stats`, `mg-stats`.
 - **Topics** — `create-topic`, `rename-topic`, `close-topic`/`reopen-topic`, `pin-topic`.

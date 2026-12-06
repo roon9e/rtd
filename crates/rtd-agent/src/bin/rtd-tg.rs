@@ -11,8 +11,8 @@ use rtd_agent::account::{Account, Credentials, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
-    AuthSentCode, DocumentAttribute, InputChannel, InputGroupCall, InputNotifyPeer, InputPeer,
-    InputPhoneCall, InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift,
+    AuthSentCode, DocumentAttribute, InputChannel, InputFile, InputGroupCall, InputNotifyPeer,
+    InputPeer, InputPhoneCall, InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift,
     InputStickerSet, InputUser, PhoneCallDiscardReason, SendMessageAction,
 };
 
@@ -96,6 +96,9 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("common-chats") => common_chats(&args[1..]),
         Some("set-profile") => set_profile(&args[1..]),
         Some("set-username") => set_username(&args[1..]),
+        Some("set-profile-photo") => set_profile_photo(&args[1..]),
+        Some("set-channel-photo") => set_channel_photo(&args[1..]),
+        Some("set-chat-photo") => set_chat_photo(&args[1..]),
         Some("create-topic") => create_topic(&args[1..]),
         Some("rename-topic") => rename_topic(&args[1..]),
         Some("close-topic") => set_topic_closed(&args[1..], true),
@@ -1065,6 +1068,57 @@ fn set_username(args: &[String]) -> Result<(), Error> {
     let username = first_positional(args).ok_or("usage: rtd-tg set-username <username>")?;
     let mut account = connect()?;
     print_object(&ops::update_username(&mut account, username)?);
+    Ok(())
+}
+
+/// Reads a file and uploads it, returning the `InputFile`.
+fn upload_path(account: &mut Account, path: &str) -> Result<InputFile, Error> {
+    let data = std::fs::read(path)?;
+    let name = std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("photo.jpg");
+    account.upload_file(name, &data)
+}
+
+/// `set-profile-photo <path>`.
+fn set_profile_photo(args: &[String]) -> Result<(), Error> {
+    let path = first_positional(args).ok_or("usage: rtd-tg set-profile-photo <path>")?;
+    let mut account = connect()?;
+    let file = upload_path(&mut account, path)?;
+    print_object(&ops::upload_profile_photo(&mut account, file)?);
+    Ok(())
+}
+
+/// `set-channel-photo <channel> <path>`.
+fn set_channel_photo(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg set-channel-photo <channel> <path>";
+    let target = first_positional(args).ok_or(usage)?;
+    let path = positional_at(args, 1).ok_or(usage)?;
+    let mut account = connect()?;
+    let file = upload_path(&mut account, path)?;
+    let channel = match input_peer(&mut account, target)? {
+        InputPeer::InputPeerChannel {
+            channel_id,
+            access_hash,
+        } => InputChannel::InputChannel {
+            channel_id,
+            access_hash,
+        },
+        _ => return Err("target is not a channel".into()),
+    };
+    print_object(&ops::edit_channel_photo(&mut account, channel, file)?);
+    Ok(())
+}
+
+/// `set-chat-photo <chat-id> <path>`.
+fn set_chat_photo(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg set-chat-photo <chat-id> <path>";
+    let chat_id = first_positional(args).ok_or(usage)?.parse::<i64>()?;
+    let path = positional_at(args, 1).ok_or(usage)?;
+    let mut account = connect()?;
+    let file = upload_path(&mut account, path)?;
+    print_object(&ops::edit_chat_photo(&mut account, chat_id, file)?);
     Ok(())
 }
 
@@ -2408,6 +2462,9 @@ fn print_help() {
     println!("  common-chats <user> [--limit N]");
     println!("  set-profile [--first F] [--last L] [--about A]");
     println!("  set-username <username>");
+    println!(
+        "  set-profile-photo <path> | set-channel-photo <channel> <path> | set-chat-photo <chat-id> <path>"
+    );
     println!();
     println!("Topics:");
     println!("  create-topic <peer> <title> [--emoji ID]");
