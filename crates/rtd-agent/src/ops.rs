@@ -93,6 +93,7 @@ use rtd_tg::{
 use rtd_tg::{
     MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
 };
+use rtd_tg::{MessagesProlongWebView, MessagesRequestSimpleWebView, MessagesRequestWebView};
 use rtd_tg::{
     PaymentsGetSavedStarGifts, PaymentsGetStarGiftCollections, PaymentsGetStarGifts,
     PaymentsGetStarsGiftOptions, PaymentsGetUniqueStarGift,
@@ -568,6 +569,88 @@ fn uploaded_chat_photo(file: InputFile) -> InputChatPhoto {
         video_start_ts: None,
         video_emoji_markup: None,
     }
+}
+
+/// Opens a bot web app (`messages.requestWebView`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn open_web_view(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    bot: InputUser,
+    url: Option<String>,
+    start_param: Option<String>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesRequestWebView(Box::new(
+        MessagesRequestWebView {
+            flags: 0,
+            from_bot_menu: false,
+            silent: false,
+            compact: false,
+            fullscreen: false,
+            peer: Box::new(peer),
+            bot: Box::new(bot),
+            url,
+            start_param,
+            theme_params: None,
+            platform: "web".to_owned(),
+            reply_to: None,
+            send_as: None,
+        },
+    )))
+}
+
+/// Opens a simple or bot-menu web app (`messages.requestSimpleWebView`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn request_simple_web_view(
+    invoker: &mut impl Invoker,
+    bot: InputUser,
+    url: Option<String>,
+    start_param: Option<String>,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesRequestSimpleWebView(Box::new(
+        MessagesRequestSimpleWebView {
+            flags: 0,
+            from_switch_webview: false,
+            from_side_menu: false,
+            compact: false,
+            fullscreen: false,
+            bot: Box::new(bot),
+            url,
+            start_param,
+            theme_params: None,
+            platform: "web".to_owned(),
+        },
+    )))
+}
+
+/// Extends an open web app (`messages.prolongWebView`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn prolong_web_view(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    bot: InputUser,
+    query_id: i64,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesProlongWebView(Box::new(
+        MessagesProlongWebView {
+            flags: 0,
+            silent: false,
+            peer: Box::new(peer),
+            bot: Box::new(bot),
+            query_id,
+            reply_to: None,
+            send_as: None,
+        },
+    )))
 }
 
 /// Reads the server app configuration (`help.getAppConfig`).
@@ -3647,6 +3730,21 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.requestWebView",
+            description: "Open a bot web app",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.requestSimpleWebView",
+            description: "Open a simple or bot-menu web app",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.prolongWebView",
+            description: "Extend an open web app",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "messages.editChatAbout",
             description: "Update a group's description",
             kind: OpKind::Write,
@@ -4211,6 +4309,22 @@ mod tests {
         )
         .expect("invoke");
         assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    #[test]
+    fn open_web_view_builds_the_method() {
+        use rtd_tg::{InputPeer, InputUser, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::open_web_view(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            InputUser::InputUserSelf,
+            None,
+            None,
+        )
+        .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesRequestWebView(_))));
     }
 
     #[test]

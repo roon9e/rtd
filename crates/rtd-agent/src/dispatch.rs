@@ -857,6 +857,36 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 &opt_str(args, "caption").unwrap_or_default(),
             ))
         }
+        "messages.requestWebView" => {
+            let peer = peer(args, "peer", invoker)?;
+            let bot = user(args, "bot", invoker)?;
+            call0(ops::open_web_view(
+                invoker,
+                peer,
+                bot,
+                opt_str(args, "url"),
+                opt_str(args, "start_param"),
+            ))
+        }
+        "messages.requestSimpleWebView" => {
+            let bot = user(args, "bot", invoker)?;
+            call0(ops::request_simple_web_view(
+                invoker,
+                bot,
+                opt_str(args, "url"),
+                opt_str(args, "start_param"),
+            ))
+        }
+        "messages.prolongWebView" => {
+            let peer = peer(args, "peer", invoker)?;
+            let bot = user(args, "bot", invoker)?;
+            call0(ops::prolong_web_view(
+                invoker,
+                peer,
+                bot,
+                i64_arg(args, "query_id", 0),
+            ))
+        }
         "messages.editChatAbout" => {
             let peer = peer(args, "peer", invoker)?;
             call0(ops::edit_chat_about(

@@ -162,6 +162,9 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("send-venue") => send_venue(&args[1..]),
         Some("send-contact") => send_contact(&args[1..]),
         Some("send-url") => send_url(&args[1..]),
+        Some("web-view") => web_view(&args[1..]),
+        Some("simple-web-view") => simple_web_view(&args[1..]),
+        Some("prolong-web-view") => prolong_web_view(&args[1..]),
         Some("chat-about") => chat_about(&args[1..]),
         Some("password") => password(),
         Some("password-settings") => password_settings(),
@@ -1992,6 +1995,50 @@ fn send_url(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `web-view <peer> <bot> [--url U] [--start S]`.
+fn web_view(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg web-view <peer> <bot> [--url U] [--start S]";
+    let target = first_positional(args).ok_or(usage)?;
+    let bot_target = positional_at(args, 1).ok_or(usage)?;
+    let url = flag(args, "--url").map(str::to_owned);
+    let start = flag(args, "--start").map(str::to_owned);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let bot = input_user(&mut account, bot_target)?;
+    print_object(&ops::open_web_view(&mut account, peer, bot, url, start)?);
+    Ok(())
+}
+
+/// `simple-web-view <bot> [--url U] [--start S]`.
+fn simple_web_view(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg simple-web-view <bot> [--url U] [--start S]";
+    let bot_target = first_positional(args).ok_or(usage)?;
+    let url = flag(args, "--url").map(str::to_owned);
+    let start = flag(args, "--start").map(str::to_owned);
+    let mut account = connect()?;
+    let bot = input_user(&mut account, bot_target)?;
+    print_object(&ops::request_simple_web_view(
+        &mut account,
+        bot,
+        url,
+        start,
+    )?);
+    Ok(())
+}
+
+/// `prolong-web-view <peer> <bot> <query-id>`.
+fn prolong_web_view(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg prolong-web-view <peer> <bot> <query-id>";
+    let target = first_positional(args).ok_or(usage)?;
+    let bot_target = positional_at(args, 1).ok_or(usage)?;
+    let query_id = positional_at(args, 2).ok_or(usage)?.parse::<i64>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let bot = input_user(&mut account, bot_target)?;
+    print_object(&ops::prolong_web_view(&mut account, peer, bot, query_id)?);
+    Ok(())
+}
+
 /// `chat-about <peer> <about>`.
 fn chat_about(args: &[String]) -> Result<(), Error> {
     let usage = "usage: rtd-tg chat-about <peer> <about>";
@@ -2503,6 +2550,9 @@ fn print_help() {
     println!("  inline-query <bot> <query>      Query an inline bot");
     println!("  send-inline <peer> <qid> <rid>  Send an inline result");
     println!("  callback <peer> <msg-id>        Press a callback button");
+    println!(
+        "  web-view <peer> <bot> [--url U] [--start S] | simple-web-view <bot> | prolong-web-view <peer> <bot> <qid>"
+    );
     println!();
     println!("Business:");
     println!("  business-bots                   List connected business bots");

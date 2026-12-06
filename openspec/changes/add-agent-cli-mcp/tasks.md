@@ -184,7 +184,7 @@ Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
 - [x] 23.3 **Session import**: `login import-telethon --session STR` (StringSession) and `login import-tdata <dir> [--passcode P]` writing the session file from `rtd_client::{storage,tdesktop}`; add `RTD_AGENT_DC` to target the imported datacenter (the client recovers the salt via `bad_server_salt`)
 - [x] 23.4 **Profile/chat media**: `photos.uploadProfilePhoto`, `channels.editPhoto` and `messages.editChatPhoto` from an uploaded file (CLI `set-profile-photo`/`set-channel-photo`/`set-chat-photo`, using the uploader); verify `upload_profile_photo_builds_the_method` and `edit_channel_photo_builds_the_method`
 - [x] 23.5 **URL upload & streaming**: `messages.sendUrl` (server-side fetch via `InputMediaPhotoExternal`/`InputMediaDocumentExternal`) with CLI `send-url` and an MCP tool; chunked streaming download to a path is `download-media`; verify `send_url_builds_a_send_media`
-- [ ] 23.6 **Web apps**: `messages.requestWebView`/`requestSimpleWebView`/`requestAppWebView`/`prolongWebView`
+- [x] 23.6 **Web apps**: `messages.requestWebView`/`requestSimpleWebView`/`prolongWebView` as ops with CLI `web-view`/`simple-web-view`/`prolong-web-view` and MCP tools; verify `open_web_view_builds_the_method`
 - [ ] 23.7 **Business setters**: `account.updateBusinessWorkHours`/`updateBusinessGreetingMessage`/`updateBusinessAwayMessage`/`updateBusinessIntro`/`updateBusinessLocation`
 - [ ] 23.8 **Games & bot web apps**: game send, `messages.setInlineBotResults`, web-app authorization forms
 - [ ] 23.9 **Secret chats**: file encryption (per-file key) and sequence numbers; expose all secret-chat ops in the agent layer
