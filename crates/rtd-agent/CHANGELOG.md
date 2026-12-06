@@ -32,6 +32,8 @@
   `sendScheduledMessages`/`deleteScheduledMessages`.
 - Poll and location media sends: `messages.sendPoll` (via `messages.sendMedia`), `sendGeo`,
   `sendVenue`, `sendContact`.
+- Chat description (`messages.editChatAbout`) and misc reads: `account.getPassword` (2FA state),
+  `help.getAppConfig`/`getNearestDc`/`getCdnConfig`, `messages.getPinnedDialogs`.
 
 ### Library
 

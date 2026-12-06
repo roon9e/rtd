@@ -791,6 +791,22 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 &opt_str(args, "last_name").unwrap_or_default(),
             ))
         }
+        "messages.editChatAbout" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::edit_chat_about(
+                invoker,
+                peer,
+                &str_arg(args, "about")?,
+            ))
+        }
+        "account.getPassword" => call0(ops::get_password(invoker)),
+        "help.getAppConfig" => call0(ops::get_app_config(invoker, i32_arg(args, "hash", 0))),
+        "help.getNearestDc" => call0(ops::get_nearest_dc(invoker)),
+        "help.getCdnConfig" => call0(ops::get_cdn_config(invoker)),
+        "messages.getPinnedDialogs" => call0(ops::get_pinned_dialogs(
+            invoker,
+            i32_arg(args, "folder_id", 0),
+        )),
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;

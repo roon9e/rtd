@@ -162,6 +162,10 @@
 
 - [x] 20.1 Implement `account.getNotifySettings`/`account.updateNotifySettings` (mute/unmute), `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats` as ops with CLI commands (`notify`, `mute`/`unmute`, `full-user`, `stats`/`mg-stats`) and MCP tools; verify `mute_builds_update_notify_settings`, `full_user_builds_users_get_full_user` and `stats_builds_broadcast_stats`
 
+## 21. Chat description and misc reads (M20)
+
+- [x] 21.1 Implement `messages.editChatAbout` (group description) and read helpers `account.getPassword` (2FA state), `help.getAppConfig`, `help.getNearestDc`, `help.getCdnConfig`, `messages.getPinnedDialogs` as ops with CLI commands and MCP tools; verify `edit_chat_about_builds_the_method` and `get_password_builds_the_method` (chat photo and default permissions still deferred)
+
 ## Workflow follow-up
 
 - Sync the delta specs into `openspec/specs/` (new `agent-cli`, `agent-mcp`; updated `secret-chats`) and archive the change after review.

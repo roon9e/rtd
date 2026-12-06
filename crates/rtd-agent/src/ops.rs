@@ -27,6 +27,10 @@ use rtd_tg::{
     InputPeerNotifySettings, StatsGetBroadcastStats, StatsGetMegagroupStats, UsersGetFullUser,
 };
 use rtd_tg::{
+    AccountGetPassword, HelpGetAppConfig, HelpGetCdnConfig, HelpGetNearestDc,
+    MessagesEditChatAbout, MessagesGetPinnedDialogs,
+};
+use rtd_tg::{
     AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
     ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
     MessagesCreateForumTopic, MessagesEditForumTopic, MessagesGetCommonChats,
@@ -281,6 +285,69 @@ fn geo_point(lat: f64, long: f64) -> InputGeoPoint {
         long,
         accuracy_radius: None,
     }
+}
+
+/// Updates a group's description (`messages.editChatAbout`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_chat_about(invoker: &mut impl Invoker, peer: InputPeer, about: &str) -> Result<Object> {
+    invoker.invoke(Method::MessagesEditChatAbout(Box::new(
+        MessagesEditChatAbout {
+            peer: Box::new(peer),
+            about: about.to_owned(),
+        },
+    )))
+}
+
+/// Reads the account's 2FA password state (`account.getPassword`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_password(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::AccountGetPassword(Box::new(AccountGetPassword)))
+}
+
+/// Reads the server app configuration (`help.getAppConfig`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_app_config(invoker: &mut impl Invoker, hash: i32) -> Result<Object> {
+    invoker.invoke(Method::HelpGetAppConfig(Box::new(HelpGetAppConfig {
+        hash,
+    })))
+}
+
+/// Reads the nearest datacenter (`help.getNearestDc`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_nearest_dc(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::HelpGetNearestDc(Box::new(HelpGetNearestDc)))
+}
+
+/// Reads the CDN configuration (`help.getCdnConfig`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_cdn_config(invoker: &mut impl Invoker) -> Result<Object> {
+    invoker.invoke(Method::HelpGetCdnConfig(Box::new(HelpGetCdnConfig)))
+}
+
+/// Lists a folder's pinned dialogs (`messages.getPinnedDialogs`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_pinned_dialogs(invoker: &mut impl Invoker, folder_id: i32) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetPinnedDialogs(Box::new(
+        MessagesGetPinnedDialogs { folder_id },
+    )))
 }
 
 /// Fetches messages by id (`messages.getMessages`).
@@ -3178,6 +3245,36 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.editChatAbout",
+            description: "Update a group's description",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "account.getPassword",
+            description: "Read the account's 2FA password state",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "help.getAppConfig",
+            description: "Read the server app configuration",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "help.getNearestDc",
+            description: "Read the nearest datacenter",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "help.getCdnConfig",
+            description: "Read the CDN configuration",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getPinnedDialogs",
+            description: "List a folder's pinned dialogs",
+            kind: OpKind::Read,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -3636,6 +3733,27 @@ mod tests {
         let _ = super::send_contact(&mut fake, InputPeer::InputPeerSelf, "+1", "Ada", "")
             .expect("invoke");
         assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    #[test]
+    fn edit_chat_about_builds_the_method() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::edit_chat_about(&mut fake, InputPeer::InputPeerSelf, "hi").expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesEditChatAbout(request)) => assert_eq!(request.about, "hi"),
+            _ => panic!("expected messages.editChatAbout"),
+        }
+    }
+
+    #[test]
+    fn get_password_builds_the_method() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::get_password(&mut fake).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::AccountGetPassword(_))));
     }
 
     #[test]

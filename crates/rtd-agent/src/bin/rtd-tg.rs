@@ -156,6 +156,12 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("send-geo") => send_geo(&args[1..]),
         Some("send-venue") => send_venue(&args[1..]),
         Some("send-contact") => send_contact(&args[1..]),
+        Some("chat-about") => chat_about(&args[1..]),
+        Some("password") => password(),
+        Some("app-config") => app_config(&args[1..]),
+        Some("nearest-dc") => nearest_dc(),
+        Some("cdn-config") => cdn_config(),
+        Some("pinned-dialogs") => pinned_dialogs(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1668,6 +1674,58 @@ fn send_contact(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `chat-about <peer> <about>`.
+fn chat_about(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg chat-about <peer> <about>";
+    let target = first_positional(args).ok_or(usage)?;
+    let about = positional_at(args, 1).ok_or(usage)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::edit_chat_about(&mut account, peer, about)?);
+    Ok(())
+}
+
+/// `password` — read the 2FA password state.
+fn password() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_password(&mut account)?);
+    Ok(())
+}
+
+/// `app-config [--hash H]`.
+fn app_config(args: &[String]) -> Result<(), Error> {
+    let hash = flag(args, "--hash")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::get_app_config(&mut account, hash)?);
+    Ok(())
+}
+
+/// `nearest-dc`.
+fn nearest_dc() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_nearest_dc(&mut account)?);
+    Ok(())
+}
+
+/// `cdn-config`.
+fn cdn_config() -> Result<(), Error> {
+    let mut account = connect()?;
+    print_object(&ops::get_cdn_config(&mut account)?);
+    Ok(())
+}
+
+/// `pinned-dialogs [--folder N]`.
+fn pinned_dialogs(args: &[String]) -> Result<(), Error> {
+    let folder_id = flag(args, "--folder")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let mut account = connect()?;
+    print_object(&ops::get_pinned_dialogs(&mut account, folder_id)?);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -2021,6 +2079,9 @@ fn print_help() {
     println!("  send-poll <peer> <question> <answer>... [--multiple] [--quiz] [--public]");
     println!("  send-geo <peer> <lat> <long> | send-venue <peer> <lat> <long> <title> <address>");
     println!("  send-contact <peer> <phone> <first> [last]");
+    println!("  chat-about <peer> <about>       Update a group's description");
+    println!("  password | app-config [--hash H] | nearest-dc | cdn-config");
+    println!("  pinned-dialogs [--folder N]");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

@@ -35,6 +35,8 @@ cargo build -p rtd-agent
 - **Notifications** — `notify`, `mute`/`unmute`.
 - **Stats** — `stats`, `mg-stats`.
 - **Topics** — `create-topic`, `rename-topic`, `close-topic`/`reopen-topic`, `pin-topic`.
+- **Account/misc** — `password`, `app-config`, `nearest-dc`, `cdn-config`, `pinned-dialogs`,
+  `chat-about`.
 - **Stories** — `stories`, `archive-stories`, `read-stories`, `react-story`, `send-story`.
 - **Bots** — `inline-query`, `send-inline`, `callback`.
 - **Business** — `business-bots`, `quick-replies`, `chat-links`, `resolve-link`.
