@@ -2689,6 +2689,19 @@ pub trait Invoker {
     ///
     /// Returns a transport, crypto, decode or RPC error.
     fn invoke(&mut self, method: Method) -> Result<Object>;
+
+    /// Invokes `method`, surfacing a bare-vector result that [`Invoker::invoke`]
+    /// rejects (for example `users.getUsers`).
+    ///
+    /// The default wraps [`Invoker::invoke`]; live implementations override it
+    /// to pass the raw result through.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    fn invoke_result(&mut self, method: Method) -> Result<rtd_client::InvokeResult> {
+        self.invoke(method).map(rtd_client::InvokeResult::Object)
+    }
 }
 
 /// How an operation affects account state, for safety annotations.

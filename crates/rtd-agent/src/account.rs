@@ -484,6 +484,30 @@ impl Account {
         }
     }
 
+    /// Invokes one canonical-layer method, following `*_MIGRATE_*` errors and
+    /// returning a bare-vector result when present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport or RPC error.
+    pub fn invoke_raw(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
+        let mut dc = self.home_dc;
+        loop {
+            let client = self.client_for(dc)?;
+            match client.invoke_raw(method.clone()) {
+                Ok(result) => return Ok(result),
+                Err(rtd_client::Error::Rpc(error)) => {
+                    if let Some(target) = migrate_target(&error) {
+                        dc = target;
+                        continue;
+                    }
+                    return Err(rtd_client::Error::Rpc(error));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
     /// Persists the home session to disk.
     ///
     /// # Errors

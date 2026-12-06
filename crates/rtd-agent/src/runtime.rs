@@ -52,6 +52,15 @@ pub trait Driver: Send + 'static {
     fn refresh_salts(&mut self) -> rtd_client::Result<()> {
         Ok(())
     }
+
+    /// Invokes `method`, surfacing a bare-vector result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error.
+    fn invoke_raw(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
+        self.invoke(method).map(rtd_client::InvokeResult::Object)
+    }
 }
 
 impl Driver for Account {
@@ -66,11 +75,19 @@ impl Driver for Account {
     fn refresh_salts(&mut self) -> rtd_client::Result<()> {
         Account::refresh_salts(self)
     }
+
+    fn invoke_raw(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
+        Account::invoke_raw(self, method)
+    }
 }
 
 impl Driver for MuxClient {
     fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
         MuxClient::invoke(self, method)
+    }
+
+    fn invoke_raw(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
+        MuxClient::invoke_raw(self, method)
     }
 }
 
@@ -78,6 +95,8 @@ impl Driver for MuxClient {
 enum Command {
     /// Invoke a method and reply on the given channel.
     Invoke(Method, Sender<rtd_client::Result<Object>>),
+    /// Invoke a method and reply with its raw (possibly vector) result.
+    InvokeRaw(Method, Sender<rtd_client::Result<rtd_client::InvokeResult>>),
     /// Read one frame without a pending call.
     Poll(Sender<rtd_client::Result<Option<Updates>>>),
     /// Refresh the session salts.
@@ -119,6 +138,14 @@ impl Invoker for Handle {
         let (reply_tx, reply_rx) = channel();
         self.tx
             .send(Command::Invoke(method, reply_tx))
+            .map_err(|_| rtd_client::Error::Closed)?;
+        reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
+    }
+
+    fn invoke_result(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
+        let (reply_tx, reply_rx) = channel();
+        self.tx
+            .send(Command::InvokeRaw(method, reply_tx))
             .map_err(|_| rtd_client::Error::Closed)?;
         reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
     }
@@ -240,6 +267,9 @@ fn serve(mut driver: impl Driver, rx: &Receiver<Command>) {
         match command {
             Command::Invoke(method, reply) => {
                 let _ = reply.send(driver.invoke(method));
+            }
+            Command::InvokeRaw(method, reply) => {
+                let _ = reply.send(driver.invoke_raw(method));
             }
             Command::Poll(reply) => {
                 let _ = reply.send(driver.poll());

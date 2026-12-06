@@ -1495,7 +1495,26 @@ fn call(args: &[String]) -> Result<(), Error> {
     let method = rtd_json::decode_method(&serde_json::Value::Object(map))
         .map_err(|error| error.to_string())?;
     let mut account = connect()?;
-    print_object(&ops::invoke_any(&mut account, method)?);
+    let result = account.invoke_raw(method)?;
+    print_result(&result)
+}
+
+/// Prints an invoke result as pretty named JSON (objects, and bare vectors as
+/// a JSON array).
+fn print_result(result: &rtd_client::InvokeResult) -> Result<(), Error> {
+    let value = match result {
+        rtd_client::InvokeResult::Object(object) => {
+            rtd_json::encode_object(object).map_err(|error| error.to_string())?
+        }
+        rtd_client::InvokeResult::Vector(items) => {
+            let mut values = Vec::with_capacity(items.len());
+            for object in items {
+                values.push(rtd_json::encode_object(object).map_err(|error| error.to_string())?);
+            }
+            serde_json::Value::Array(values)
+        }
+    };
+    println!("{}", serde_json::to_string_pretty(&value)?);
     Ok(())
 }
 

@@ -33,6 +33,8 @@
 - Offline API discovery: `tl.methods` (search) and `tl.describe <type>` MCP tools plus
   `rtd-tg methods`/`describe`, backed by the generated `rtd-json` schema, so an agent can find the
   right method and fields without external knowledge.
+- Bare-vector results: `Invoker`/the runtime now surface `rtd_client::InvokeResult`, so methods like
+  `users.getUsers` work; `tl.call` renders named JSON for objects and vectors (no base64).
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

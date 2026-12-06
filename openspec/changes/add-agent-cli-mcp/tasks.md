@@ -179,7 +179,7 @@
 
 Each item is reachable today via `tl.call`; these add typed/ergonomic coverage.
 
-- [ ] 23.1 **Vector results**: make the runtime/`Invoker` path able to return a bare-`Vector` result (`users.getUsers`, `messages.getStickers`, `contacts.getContactIDs`, …) so typed ops and `tl.call` work for them
+- [x] 23.1 **Vector results**: surface `InvokeResult` through `Invoker`/the runtime so bare-`Vector` results work (`users.getUsers`, …); `tl.call` now renders named JSON for both objects and vectors; verify `tl_call_renders_a_vector_result` and a live `users.getUsers` array
 - [ ] 23.2 **2FA management**: `account.getPasswordSettings` and `account.updatePasswordSettings` (enable/change/remove) with client-side SRP new-verifier (`rtd_crypto::srp`); expose `password set/remove`
 - [ ] 23.3 **Session import**: wire `tdata`/Telethon session import from `rtd_client::{tdesktop,storage}` as `login import`
 - [ ] 23.4 **Profile/chat media**: `photos.uploadProfilePhoto`/`updateProfilePhoto`/`deletePhotos` and `channels.editPhoto`/`messages.editChatPhoto` using the uploader

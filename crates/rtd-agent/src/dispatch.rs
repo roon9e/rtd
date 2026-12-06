@@ -23,8 +23,41 @@ pub fn call(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<Stri
     if let Some(text) = local_tool(tool, args)? {
         return Ok(text);
     }
+    if tool == "tl.call" {
+        return tl_call(args, invoker);
+    }
     let object = run(tool, args, invoker)?;
     Ok(rtd_client::json::format(&object))
+}
+
+/// Invokes an arbitrary method from named JSON, rendering a named-JSON result
+/// (objects, and bare vectors as a JSON array).
+fn tl_call(args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
+    let name = str_arg(args, "method")?;
+    let params = args.get("params").cloned().unwrap_or(Value::Null);
+    let value = named_method(&name, params)?;
+    let method = rtd_json::decode_method(&value).map_err(|error| error.to_string())?;
+    let result = invoker
+        .invoke_result(method)
+        .map_err(|error| error.to_string())?;
+    render_result(result)
+}
+
+/// Renders an invoke result as pretty named JSON.
+fn render_result(result: rtd_client::InvokeResult) -> Result<String, String> {
+    match result {
+        rtd_client::InvokeResult::Object(object) => {
+            let value = rtd_json::encode_object(&object).map_err(|error| error.to_string())?;
+            serde_json::to_string_pretty(&value).map_err(|error| error.to_string())
+        }
+        rtd_client::InvokeResult::Vector(items) => {
+            let mut values = Vec::with_capacity(items.len());
+            for object in &items {
+                values.push(rtd_json::encode_object(object).map_err(|error| error.to_string())?);
+            }
+            serde_json::to_string_pretty(&Value::Array(values)).map_err(|error| error.to_string())
+        }
+    }
 }
 
 /// Handles offline discovery tools that need no connection.
@@ -876,13 +909,6 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 rtd_client::json::decode_method(&value).map_err(|error| error.to_string())?;
             call0(ops::invoke_any(invoker, method))
         }
-        "tl.call" => {
-            let name = str_arg(args, "method")?;
-            let params = args.get("params").cloned().unwrap_or(Value::Null);
-            let value = named_method(&name, params)?;
-            let method = rtd_json::decode_method(&value).map_err(|error| error.to_string())?;
-            call0(ops::invoke_any(invoker, method))
-        }
         other => Err(format!("tool {other:?} is not dispatched")),
     }
 }
@@ -1255,6 +1281,37 @@ mod tests {
             &mut fake,
         );
         assert!(result.is_err());
+    }
+
+    /// An invoker that reports a bare-vector result.
+    struct VectorFake;
+
+    impl Invoker for VectorFake {
+        fn invoke(&mut self, _method: Method) -> rtd_client::Result<Object> {
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+
+        fn invoke_result(
+            &mut self,
+            _method: Method,
+        ) -> rtd_client::Result<rtd_client::InvokeResult> {
+            Ok(rtd_client::InvokeResult::Vector(vec![Object::Bool(
+                Box::new(Bool::BoolTrue),
+            )]))
+        }
+    }
+
+    #[test]
+    fn tl_call_renders_a_vector_result() {
+        let mut fake = VectorFake;
+        let text = super::call(
+            "tl.call",
+            &json!({"method": "users.getUsers", "params": {"id": []}}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        assert!(text.trim_start().starts_with('['), "expected array: {text}");
+        assert!(text.contains("boolTrue"), "unexpected: {text}");
     }
 
     #[test]
