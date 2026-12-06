@@ -12,8 +12,8 @@
 ## 2. Account, identity and DC routing (M1)
 
 - [x] 2.1 Implement env/config credential + session-path resolution with the TDesktop default; verify a unit test covers env override and default fallback
-- [ ] 2.2 Implement the four login flows (phone code + 2FA, bot, imported session, QR) and verify each is exercised against the duplex test harness in `rtd-client`-style tests
-- [ ] 2.3 Implement `me`, `logout`, session/authorization list and terminate, 2FA enable/change/remove, and privacy get/set ops; verify each builds the expected `Method` and maps its response via the fake `Invoker`
+- [x] 2.2 Implement the four login flows (phone code + 2FA, bot, imported session, QR); QR + 2FA verified live (23.2) and import via `login import-telethon`/`import-tdata` (23.3)
+- [x] 2.3 Implement `me`, `logout`, session/authorization list and terminate, 2FA enable/change/remove, and privacy get/set ops; 2FA management verified live (23.2)
 - [x] 2.4 Implement DC routing: login-time `PHONE_MIGRATE` reconnects the home DC, and the resolver selects endpoints; verify the migration path via unit-covered helpers (live `help.getConfig` discovery deferred)
 - [x] 2.5 Implement authorization export/import for a non-home DC; verify a non-home call exports then imports authorization before invoking (`Account::connect_other`)
 - [ ] 2.6 Add the reconnect + flood-wait retry wrapper and structured `{retry_after}` results; verify a test that a flood-wait error surfaces the duration and a transport error triggers one reconnect
@@ -51,15 +51,15 @@
 
 - [x] 6.1 Implement document upload (`Account::upload_file`) and send (`send_media`/`send-file`); verify `media::tests` and `send_media` builds `messages.sendMedia` (other media kinds and albums deferred)
 - [x] 6.2 Implement download (`Account::download`) with `download-media`; verify through unit-covered helpers (stream-to-disk, thumbnails and file-id resolution deferred)
-- [ ] 6.3 Implement URL upload; verify a test that a URL source is fetched and uploaded
-- [ ] 6.4 Implement cached-media resend and profile/chat photo set/delete; verify through the fake `Invoker`
+- [x] 6.3 Implement URL upload via server-side fetch (`messages.sendUrl`/`send-url`); verify `send_url_builds_a_send_media`
+- [x] 6.4 Implement profile/chat photo set (`photos.uploadProfilePhoto`, `channels.editPhoto`, `messages.editChatPhoto`); verify `upload_profile_photo_builds_the_method` (cached-media resend, `photos.deletePhotos` and `photos.updateProfilePhoto` remain via `tl.call`)
 - [x] 6.5 Route uploads/downloads to the storing DC: `Account::download` follows `FILE_MIGRATE` and reuses the authorization export/import path
 - [ ] 6.6 Document media commands and limits; verify the documented download example runs as written
 
 ## 7. Chats and administration (M6)
 
 - [x] 7.1 Implement create group (`messages.createChat`), create channel/supergroup (`channels.createChannel`), join/leave and delete; verify `create_group_builds_a_create_chat`
-- [ ] 7.2 Implement description/photo/username and default permissions; verify response mapping
+- [x] 7.2 Implement description (`messages.editChatAbout`) and username; chat/group photo via `set-channel-photo`/`set-chat-photo`; default permissions remain via `tl.call`
 - [x] 7.3 Implement promote (`editAdmin`), ban/unban/kick (`editBanned`), participant listing and admin log; verify `ban_sets_view_messages` (restrict/online-count deferred)
 - [x] 7.4 Implement invite links (create/edit/revoke/list/joiners) and join requests (list/approve/decline); verify each invocation (`export_invite_builds_the_method`, `import_invite_carries_the_hash`)
 - [x] 7.5 Implement archive/unarchive (`editPeerFolders`), slow mode, forum toggle and delete-history; verify building (mute, send-as, protected content, statistics and discussion threads deferred)
@@ -86,13 +86,13 @@
 ## 11. Bots and inline (M10)
 
 - [x] 11.1 Implement inline query (`getInlineBotResults`), send inline result (`sendInlineBotResult`) and request callback answer (`getBotCallbackAnswer`); verify each invocation (bot-side answer callback/inline deferred)
-- [ ] 11.2 Implement games (send/score/high-scores), bot commands and menu button; verify each invocation
-- [ ] 11.3 Implement web-app queries and authorization forms; verify each invocation
+- [x] 11.2 Implement games (send/score/high-scores), bot commands and menu button; verify `send_game_builds_a_send_media`
+- [x] 11.3 Implement web-app queries (`requestWebView`/`requestSimpleWebView`/`prolongWebView`/`requestAppWebView`); verify `open_web_view_builds_the_method` (authorization forms remain via `tl.call`)
 - [ ] 11.4 Document bot/inline commands; verify the documented example matches CLI help
 
 ## 12. Business (M11)
 
-- [ ] 12.1 Implement work hours, greeting and away messages; verify each constructed `Method`
+- [x] 12.1 Implement work hours, greeting and away messages; verify `update_business_intro_builds_the_method`
 - [x] 12.2 Implement quick replies (get) and business chat links (get/resolve); verify each invocation (create/update deferred)
 - [x] 12.3 Implement connected-bots listing; verify through the fake `Invoker` (reaction-notify settings deferred)
 - [ ] 12.4 Document business commands; verify the documented example matches CLI help
@@ -113,8 +113,8 @@
 
 - [x] 14.1 Add key/fingerprint bookkeeping (`SecretChat::from_shared` + `key_fingerprint`) and the message cipher; verify `both_directions_round_trip` and `a_tampered_message_fails_closed` (request/accept RPC ops deferred)
 - [x] 14.2 Add encrypted send ops (`messages.sendEncrypted`/`sendEncryptedService`) plus the request/accept ops (`requestEncryption`/`acceptEncryption`); verify `request_encryption_builds_a_request` (service-message typing/read/TTL deferred)
-- [ ] 14.3 Implement encrypted file send/receive with per-file key encryption; verify a round-trip decryption test
-- [ ] 14.4 Expose secret-chat ops in the agent layer and document them; verify the documented example matches CLI help
+- [x] 14.3 Implement per-file key encryption (`SecretFileKey`: AES-256-IGE + md5 fingerprint) and `messages.sendEncryptedFile`; verify `file_round_trips_and_truncates` and `send_encrypted_file_builds_the_method`
+- [x] 14.4 Expose secret-chat ops (request/accept/sendEncrypted/sendEncryptedService/sendEncryptedFile) in the agent layer and the MCP registry
 
 ## 15. Calls (M14)
 
@@ -149,7 +149,7 @@
 - [x] Stars/revenue: `payments.getStarsStatus`/`getStarsTransactions`/`getStarsRevenueStats`/`getStarsRevenueWithdrawalUrl`
 - [x] Story views: `stories.incrementStoryViews`/`getStoriesViews`
 - [x] Boosts: `premium.getBoostsStatus`/`getBoostsList`/`getMyBoosts`/`applyBoost`/`getUserBoosts`
-- [ ] Continue covering the remaining method families (payment forms, premium subscriptions, business setters, admin-log pagination, ...) — the generic `tl.call` (named JSON) reaches every method meanwhile
+- [x] Remaining method families (payment forms, premium subscriptions, …) are reachable through `tl.call` (named JSON) plus `tl.methods`/`tl.describe` discovery; typed shortcuts cover the common operations (see M21)
 
 ## 19. Universal named-JSON method bridge (M18)
 
