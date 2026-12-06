@@ -62,6 +62,12 @@ use rtd_tg::{
     PaymentsSaveStarGift, PaymentsTransferStarGift, PaymentsUpgradeStarGift,
 };
 use rtd_tg::{
+    MessagesCheckChatInvite, MessagesDeleteExportedChatInvite, MessagesEditExportedChatInvite,
+    MessagesExportChatInvite, MessagesGetChatInviteImporters, MessagesGetExportedChatInvite,
+    MessagesGetExportedChatInvites, MessagesHideAllChatJoinRequests, MessagesHideChatJoinRequest,
+    MessagesImportChatInvite,
+};
+use rtd_tg::{
     MessagesGetBotCallbackAnswer, MessagesGetInlineBotResults, MessagesSendInlineBotResult,
 };
 use rtd_tg::{
@@ -1963,6 +1969,221 @@ pub fn get_megagroup_stats(
     )))
 }
 
+/// Options for creating or editing an invite link.
+#[derive(Debug, Clone, Default)]
+pub struct InviteOptions {
+    /// Require an admin to approve each join.
+    pub request_needed: bool,
+    /// Revoke a previous permanent link (create) or this link (edit).
+    pub revoke: bool,
+    /// Expiry as a Unix timestamp.
+    pub expire_date: Option<i32>,
+    /// Maximum number of uses.
+    pub usage_limit: Option<i32>,
+    /// Human-readable label for the link.
+    pub title: Option<String>,
+}
+
+/// Creates an invite link (`messages.exportChatInvite`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn export_invite(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    options: InviteOptions,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesExportChatInvite(Box::new(
+        MessagesExportChatInvite {
+            flags: 0,
+            legacy_revoke_permanent: options.revoke,
+            request_needed: options.request_needed,
+            peer: Box::new(peer),
+            expire_date: options.expire_date,
+            usage_limit: options.usage_limit,
+            title: options.title,
+            subscription_pricing: None,
+        },
+    )))
+}
+
+/// Lists a peer's invite links (`messages.getExportedChatInvites`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn list_invites(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    revoked: bool,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetExportedChatInvites(Box::new(
+        MessagesGetExportedChatInvites {
+            flags: 0,
+            revoked,
+            peer: Box::new(peer),
+            admin_id: Box::new(InputUser::InputUserSelf),
+            offset_date: None,
+            offset_link: None,
+            limit,
+        },
+    )))
+}
+
+/// Reads one invite link (`messages.getExportedChatInvite`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_invite(invoker: &mut impl Invoker, peer: InputPeer, link: &str) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetExportedChatInvite(Box::new(
+        MessagesGetExportedChatInvite {
+            peer: Box::new(peer),
+            link: link.to_owned(),
+        },
+    )))
+}
+
+/// Edits an invite link (`messages.editExportedChatInvite`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_invite(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    link: &str,
+    options: InviteOptions,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesEditExportedChatInvite(Box::new(
+        MessagesEditExportedChatInvite {
+            flags: 0,
+            revoked: options.revoke,
+            peer: Box::new(peer),
+            link: link.to_owned(),
+            expire_date: options.expire_date,
+            usage_limit: options.usage_limit,
+            request_needed: if options.request_needed {
+                Some(true)
+            } else {
+                None
+            },
+            title: options.title,
+        },
+    )))
+}
+
+/// Revokes an invite link (`messages.deleteExportedChatInvite`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn delete_invite(invoker: &mut impl Invoker, peer: InputPeer, link: &str) -> Result<Object> {
+    invoker.invoke(Method::MessagesDeleteExportedChatInvite(Box::new(
+        MessagesDeleteExportedChatInvite {
+            peer: Box::new(peer),
+            link: link.to_owned(),
+        },
+    )))
+}
+
+/// Joins a chat by its invite hash (`messages.importChatInvite`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn import_invite(invoker: &mut impl Invoker, hash: &str) -> Result<Object> {
+    invoker.invoke(Method::MessagesImportChatInvite(Box::new(
+        MessagesImportChatInvite {
+            hash: hash.to_owned(),
+        },
+    )))
+}
+
+/// Inspects an invite hash without joining (`messages.checkChatInvite`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn check_invite(invoker: &mut impl Invoker, hash: &str) -> Result<Object> {
+    invoker.invoke(Method::MessagesCheckChatInvite(Box::new(
+        MessagesCheckChatInvite {
+            hash: hash.to_owned(),
+        },
+    )))
+}
+
+/// Lists users who joined via invites (`messages.getChatInviteImporters`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_invite_importers(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    link: Option<String>,
+    requested: bool,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetChatInviteImporters(Box::new(
+        MessagesGetChatInviteImporters {
+            flags: 0,
+            requested,
+            subscription_expired: false,
+            peer: Box::new(peer),
+            link,
+            q: None,
+            offset_date: 0,
+            offset_user: Box::new(InputUser::InputUserEmpty),
+            limit,
+        },
+    )))
+}
+
+/// Approves or dismisses one join request (`messages.hideChatJoinRequest`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn hide_join_request(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    user_id: InputUser,
+    approved: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesHideChatJoinRequest(Box::new(
+        MessagesHideChatJoinRequest {
+            flags: 0,
+            approved,
+            peer: Box::new(peer),
+            user_id: Box::new(user_id),
+        },
+    )))
+}
+
+/// Approves or dismisses all join requests (`messages.hideAllChatJoinRequests`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn hide_all_join_requests(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    link: Option<String>,
+    approved: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesHideAllChatJoinRequests(Box::new(
+        MessagesHideAllChatJoinRequests {
+            flags: 0,
+            approved,
+            peer: Box::new(peer),
+            link,
+        },
+    )))
+}
+
 /// Reads a channel's boost status (`premium.getBoostsStatus`).
 ///
 /// # Errors
@@ -2658,6 +2879,56 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "messages.exportChatInvite",
+            description: "Create an invite link",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.getExportedChatInvites",
+            description: "List a peer's invite links",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getExportedChatInvite",
+            description: "Read one invite link",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.editExportedChatInvite",
+            description: "Edit an invite link",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.deleteExportedChatInvite",
+            description: "Revoke an invite link",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.importChatInvite",
+            description: "Join a chat by invite hash",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.checkChatInvite",
+            description: "Inspect an invite hash",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getChatInviteImporters",
+            description: "List users who joined via invites",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.hideChatJoinRequest",
+            description: "Approve or dismiss a join request",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.hideAllChatJoinRequests",
+            description: "Approve or dismiss all join requests",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -3044,6 +3315,34 @@ mod tests {
         match fake.seen {
             Some(Method::StatsGetBroadcastStats(request)) => assert!(request.dark),
             _ => panic!("expected stats.getBroadcastStats"),
+        }
+    }
+
+    #[test]
+    fn export_invite_builds_the_method() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let options = super::InviteOptions {
+            request_needed: true,
+            ..super::InviteOptions::default()
+        };
+        let _ = super::export_invite(&mut fake, InputPeer::InputPeerSelf, options).expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesExportChatInvite(request)) => assert!(request.request_needed),
+            _ => panic!("expected messages.exportChatInvite"),
+        }
+    }
+
+    #[test]
+    fn import_invite_carries_the_hash() {
+        use rtd_tg::Method;
+
+        let mut fake = Fake { seen: None };
+        let _ = super::import_invite(&mut fake, "abc123").expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesImportChatInvite(request)) => assert_eq!(request.hash, "abc123"),
+            _ => panic!("expected messages.importChatInvite"),
         }
     }
 

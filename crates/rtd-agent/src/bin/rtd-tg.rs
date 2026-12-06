@@ -138,6 +138,16 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("full-user") => full_user(&args[1..]),
         Some("stats") => stats(&args[1..], false),
         Some("mg-stats") => stats(&args[1..], true),
+        Some("create-invite") => create_invite(&args[1..]),
+        Some("invites") => invites(&args[1..]),
+        Some("invite") => invite(&args[1..]),
+        Some("edit-invite") => edit_invite(&args[1..]),
+        Some("revoke-invite") => revoke_invite(&args[1..]),
+        Some("join-invite") => join_invite(&args[1..]),
+        Some("check-invite") => check_invite(&args[1..]),
+        Some("invite-importers") => invite_importers(&args[1..]),
+        Some("join-request") => join_request(&args[1..]),
+        Some("join-requests-hide") => join_requests_hide(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -603,6 +613,7 @@ fn input_user(account: &mut Account, target: &str) -> Result<InputUser, Error> {
             user_id,
             access_hash,
         }),
+        InputPeer::InputPeerSelf => Ok(InputUser::InputUserSelf),
         _ => Err("peer is not a user".into()),
     }
 }
@@ -1365,17 +1376,7 @@ fn unmute(args: &[String]) -> Result<(), Error> {
 fn full_user(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg full-user <peer>")?;
     let mut account = connect()?;
-    let user = match input_peer(&mut account, target)? {
-        InputPeer::InputPeerUser {
-            user_id,
-            access_hash,
-        } => InputUser::InputUser {
-            user_id,
-            access_hash,
-        },
-        InputPeer::InputPeerSelf => InputUser::InputUserSelf,
-        _ => return Err("target is not a user".into()),
-    };
+    let user = input_user(&mut account, target)?;
     print_object(&ops::get_full_user(&mut account, user)?);
     Ok(())
 }
@@ -1401,6 +1402,143 @@ fn stats(args: &[String], megagroup: bool) -> Result<(), Error> {
         ops::get_broadcast_stats(&mut account, channel, dark)?
     };
     print_object(&object);
+    Ok(())
+}
+
+/// Builds invite options from CLI flags.
+fn invite_options_from(args: &[String]) -> ops::InviteOptions {
+    ops::InviteOptions {
+        request_needed: has_flag(args, "--request"),
+        revoke: has_flag(args, "--revoke"),
+        expire_date: flag(args, "--expire").and_then(|value| value.parse::<i32>().ok()),
+        usage_limit: flag(args, "--usage").and_then(|value| value.parse::<i32>().ok()),
+        title: flag(args, "--title").map(str::to_owned),
+    }
+}
+
+/// `create-invite <peer> [--request] [--expire TS] [--usage N] [--title T] [--revoke]`.
+fn create_invite(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args)
+        .ok_or("usage: rtd-tg create-invite <peer> [--request] [--expire TS] [--usage N]")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::export_invite(
+        &mut account,
+        peer,
+        invite_options_from(args),
+    )?);
+    Ok(())
+}
+
+/// `invites <peer> [--revoked] [--limit N]`.
+fn invites(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg invites <peer> [--revoked]")?;
+    let revoked = has_flag(args, "--revoked");
+    let limit = flag(args, "--limit")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(50);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::list_invites(&mut account, peer, revoked, limit)?);
+    Ok(())
+}
+
+/// `invite <peer> <link>`.
+fn invite(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg invite <peer> <link>")?;
+    let link = positional_at(args, 1).ok_or("usage: rtd-tg invite <peer> <link>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_invite(&mut account, peer, link)?);
+    Ok(())
+}
+
+/// `edit-invite <peer> <link> [--request] [--expire TS] [--usage N] [--title T] [--revoke]`.
+fn edit_invite(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg edit-invite <peer> <link>")?;
+    let link = positional_at(args, 1).ok_or("usage: rtd-tg edit-invite <peer> <link>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::edit_invite(
+        &mut account,
+        peer,
+        link,
+        invite_options_from(args),
+    )?);
+    Ok(())
+}
+
+/// `revoke-invite <peer> <link>`.
+fn revoke_invite(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg revoke-invite <peer> <link>")?;
+    let link = positional_at(args, 1).ok_or("usage: rtd-tg revoke-invite <peer> <link>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::delete_invite(&mut account, peer, link)?);
+    Ok(())
+}
+
+/// `join-invite <hash>`.
+fn join_invite(args: &[String]) -> Result<(), Error> {
+    let hash = first_positional(args).ok_or("usage: rtd-tg join-invite <hash>")?;
+    let mut account = connect()?;
+    print_object(&ops::import_invite(&mut account, hash)?);
+    Ok(())
+}
+
+/// `check-invite <hash>`.
+fn check_invite(args: &[String]) -> Result<(), Error> {
+    let hash = first_positional(args).ok_or("usage: rtd-tg check-invite <hash>")?;
+    let mut account = connect()?;
+    print_object(&ops::check_invite(&mut account, hash)?);
+    Ok(())
+}
+
+/// `invite-importers <peer> [--link L] [--requested] [--limit N]`.
+fn invite_importers(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg invite-importers <peer>")?;
+    let requested = has_flag(args, "--requested");
+    let limit = flag(args, "--limit")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(50);
+    let link = flag(args, "--link").map(str::to_owned);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_invite_importers(
+        &mut account,
+        peer,
+        link,
+        requested,
+        limit,
+    )?);
+    Ok(())
+}
+
+/// `join-request <peer> <user> [--approve]`.
+fn join_request(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg join-request <peer> <user>")?;
+    let user_target = positional_at(args, 1).ok_or("usage: rtd-tg join-request <peer> <user>")?;
+    let approved = has_flag(args, "--approve");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let user = input_user(&mut account, user_target)?;
+    print_object(&ops::hide_join_request(&mut account, peer, user, approved)?);
+    Ok(())
+}
+
+/// `join-requests-hide <peer> [--link L] [--approve]`.
+fn join_requests_hide(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg join-requests-hide <peer>")?;
+    let approved = has_flag(args, "--approve");
+    let link = flag(args, "--link").map(str::to_owned);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::hide_all_join_requests(
+        &mut account,
+        peer,
+        link,
+        approved,
+    )?);
     Ok(())
 }
 
@@ -1746,6 +1884,12 @@ fn print_help() {
     println!("  notify <peer> | mute <peer> [--until TS] | unmute <peer>");
     println!("  full-user <peer>                Read a user's full profile");
     println!("  stats <channel> [--dark] | mg-stats <channel> [--dark]");
+    println!("  create-invite <peer> [--request] [--expire TS] [--usage N] [--title T]");
+    println!("  invites <peer> [--revoked] | invite <peer> <link> | revoke-invite <peer> <link>");
+    println!("  edit-invite <peer> <link> [--request] [--expire TS] [--usage N] [--revoke]");
+    println!("  join-invite <hash> | check-invite <hash>");
+    println!("  invite-importers <peer> [--link L] [--requested]");
+    println!("  join-request <peer> <user> [--approve] | join-requests-hide <peer> [--link L]");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

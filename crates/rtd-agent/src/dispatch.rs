@@ -658,6 +658,63 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 bool_arg(args, "dark"),
             ))
         }
+        "messages.exportChatInvite" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::export_invite(invoker, peer, invite_options(args)))
+        }
+        "messages.getExportedChatInvites" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::list_invites(
+                invoker,
+                peer,
+                bool_arg(args, "revoked"),
+                i32_arg(args, "limit", 50),
+            ))
+        }
+        "messages.getExportedChatInvite" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_invite(invoker, peer, &str_arg(args, "link")?))
+        }
+        "messages.editExportedChatInvite" => {
+            let peer = peer(args, "peer", invoker)?;
+            let link = str_arg(args, "link")?;
+            call0(ops::edit_invite(invoker, peer, &link, invite_options(args)))
+        }
+        "messages.deleteExportedChatInvite" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::delete_invite(invoker, peer, &str_arg(args, "link")?))
+        }
+        "messages.importChatInvite" => call0(ops::import_invite(invoker, &str_arg(args, "hash")?)),
+        "messages.checkChatInvite" => call0(ops::check_invite(invoker, &str_arg(args, "hash")?)),
+        "messages.getChatInviteImporters" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_invite_importers(
+                invoker,
+                peer,
+                opt_str(args, "link"),
+                bool_arg(args, "requested"),
+                i32_arg(args, "limit", 50),
+            ))
+        }
+        "messages.hideChatJoinRequest" => {
+            let peer = peer(args, "peer", invoker)?;
+            let user = user(args, "user", invoker)?;
+            call0(ops::hide_join_request(
+                invoker,
+                peer,
+                user,
+                bool_arg(args, "approve"),
+            ))
+        }
+        "messages.hideAllChatJoinRequests" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::hide_all_join_requests(
+                invoker,
+                peer,
+                opt_str(args, "link"),
+                bool_arg(args, "approve"),
+            ))
+        }
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;
@@ -688,6 +745,17 @@ fn named_method(method: &str, params: Value) -> Result<Value, String> {
         Value::String(method.to_owned()),
     );
     Ok(Value::Object(map))
+}
+
+/// Builds invite options from JSON arguments.
+fn invite_options(args: &Value) -> ops::InviteOptions {
+    ops::InviteOptions {
+        request_needed: bool_arg(args, "request_needed"),
+        revoke: bool_arg(args, "revoke"),
+        expire_date: opt_i32(args, "expire_date"),
+        usage_limit: opt_i32(args, "usage_limit"),
+        title: opt_str(args, "title"),
+    }
 }
 
 /// Maps an operation result to the dispatch error type.

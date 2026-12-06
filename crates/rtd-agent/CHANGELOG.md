@@ -25,6 +25,9 @@
   with no TL wire details.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
+- Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/
+  `getExportedChatInvite`/`editExportedChatInvite`/`deleteExportedChatInvite`/`importChatInvite`/
+  `checkChatInvite`/`getChatInviteImporters`/`hideChatJoinRequest`/`hideAllChatJoinRequests`.
 
 ### Library
 

@@ -61,7 +61,7 @@
 - [x] 7.1 Implement create group (`messages.createChat`), create channel/supergroup (`channels.createChannel`), join/leave and delete; verify `create_group_builds_a_create_chat`
 - [ ] 7.2 Implement description/photo/username and default permissions; verify response mapping
 - [x] 7.3 Implement promote (`editAdmin`), ban/unban/kick (`editBanned`), participant listing and admin log; verify `ban_sets_view_messages` (restrict/online-count deferred)
-- [ ] 7.4 Implement invite links (create/edit/revoke/list/joiners) and join requests (list/approve/decline); verify each invocation
+- [x] 7.4 Implement invite links (create/edit/revoke/list/joiners) and join requests (list/approve/decline); verify each invocation (`export_invite_builds_the_method`, `import_invite_carries_the_hash`)
 - [x] 7.5 Implement archive/unarchive (`editPeerFolders`), slow mode, forum toggle and delete-history; verify building (mute, send-as, protected content, statistics and discussion threads deferred)
 - [ ] 7.6 Document admin commands; verify the documented promote example matches CLI help
 
