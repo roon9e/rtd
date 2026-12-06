@@ -807,6 +807,29 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             invoker,
             i32_arg(args, "folder_id", 0),
         )),
+        "channels.getFullChannel" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::get_full_channel(invoker, channel))
+        }
+        "messages.getFullChat" => call0(ops::get_full_chat(invoker, i64_arg(args, "chat_id", 0))),
+        "messages.getMessageEditData" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::get_message_edit_data(
+                invoker,
+                peer,
+                i32_arg(args, "id", 0),
+            ))
+        }
+        "photos.getUserPhotos" => {
+            let user = user(args, "peer", invoker)?;
+            call0(ops::get_user_photos(
+                invoker,
+                user,
+                i32_arg(args, "offset", 0),
+                i64_arg(args, "max_id", 0),
+                i32_arg(args, "limit", 100),
+            ))
+        }
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;

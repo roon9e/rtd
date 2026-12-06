@@ -165,6 +165,7 @@
 ## 21. Chat description and misc reads (M20)
 
 - [x] 21.1 Implement `messages.editChatAbout` (group description) and read helpers `account.getPassword` (2FA state), `help.getAppConfig`, `help.getNearestDc`, `help.getCdnConfig`, `messages.getPinnedDialogs` as ops with CLI commands and MCP tools; verify `edit_chat_about_builds_the_method` and `get_password_builds_the_method` (chat photo and default permissions still deferred)
+- [x] 21.2 Implement reads `channels.getFullChannel`, `messages.getFullChat`, `messages.getMessageEditData`, `photos.getUserPhotos`; verify `get_full_channel_builds_the_method`
 
 ## Workflow follow-up
 

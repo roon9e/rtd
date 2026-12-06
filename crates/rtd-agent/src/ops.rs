@@ -54,6 +54,9 @@ use rtd_tg::{
     MessagesMarkDialogUnread,
 };
 use rtd_tg::{
+    ChannelsGetFullChannel, MessagesGetFullChat, MessagesGetMessageEditData, PhotosGetUserPhotos,
+};
+use rtd_tg::{
     DataJSON, InputGroupCall, InputPhoneCall, PhoneCallDiscardReason, PhoneDiscardCall,
     PhoneJoinGroupCall, PhoneLeaveGroupCall,
 };
@@ -348,6 +351,68 @@ pub fn get_pinned_dialogs(invoker: &mut impl Invoker, folder_id: i32) -> Result<
     invoker.invoke(Method::MessagesGetPinnedDialogs(Box::new(
         MessagesGetPinnedDialogs { folder_id },
     )))
+}
+
+/// Reads a channel's full info (`channels.getFullChannel`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_full_channel(invoker: &mut impl Invoker, channel: InputChannel) -> Result<Object> {
+    invoker.invoke(Method::ChannelsGetFullChannel(Box::new(
+        ChannelsGetFullChannel {
+            channel: Box::new(channel),
+        },
+    )))
+}
+
+/// Reads a basic group's full info (`messages.getFullChat`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_full_chat(invoker: &mut impl Invoker, chat_id: i64) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetFullChat(Box::new(MessagesGetFullChat {
+        chat_id,
+    })))
+}
+
+/// Reads a message's edit state (`messages.getMessageEditData`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_message_edit_data(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesGetMessageEditData(Box::new(
+        MessagesGetMessageEditData {
+            peer: Box::new(peer),
+            id,
+        },
+    )))
+}
+
+/// Reads a user's profile photos (`photos.getUserPhotos`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_user_photos(
+    invoker: &mut impl Invoker,
+    user: InputUser,
+    offset: i32,
+    max_id: i64,
+    limit: i32,
+) -> Result<Object> {
+    invoker.invoke(Method::PhotosGetUserPhotos(Box::new(PhotosGetUserPhotos {
+        user_id: Box::new(user),
+        offset,
+        max_id,
+        limit,
+    })))
 }
 
 /// Fetches messages by id (`messages.getMessages`).
@@ -3275,6 +3340,26 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "channels.getFullChannel",
+            description: "Read a channel's full info",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getFullChat",
+            description: "Read a basic group's full info",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "messages.getMessageEditData",
+            description: "Read a message's edit state",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "photos.getUserPhotos",
+            description: "List a user's profile photos",
+            kind: OpKind::Read,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -3754,6 +3839,19 @@ mod tests {
         let mut fake = Fake { seen: None };
         let _ = super::get_password(&mut fake).expect("invoke");
         assert!(matches!(fake.seen, Some(Method::AccountGetPassword(_))));
+    }
+
+    #[test]
+    fn get_full_channel_builds_the_method() {
+        use rtd_tg::{InputChannel, Method};
+
+        let mut fake = Fake { seen: None };
+        let channel = InputChannel::InputChannel {
+            channel_id: 1,
+            access_hash: 2,
+        };
+        let _ = super::get_full_channel(&mut fake, channel).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::ChannelsGetFullChannel(_))));
     }
 
     #[test]

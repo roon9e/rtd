@@ -162,6 +162,10 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("nearest-dc") => nearest_dc(),
         Some("cdn-config") => cdn_config(),
         Some("pinned-dialogs") => pinned_dialogs(&args[1..]),
+        Some("full-channel") => full_channel(&args[1..]),
+        Some("full-chat") => full_chat(&args[1..]),
+        Some("edit-data") => edit_data(&args[1..]),
+        Some("user-photos") => user_photos(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1726,6 +1730,60 @@ fn pinned_dialogs(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `full-channel <channel>`.
+fn full_channel(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg full-channel <channel>")?;
+    let mut account = connect()?;
+    let channel = match input_peer(&mut account, target)? {
+        InputPeer::InputPeerChannel {
+            channel_id,
+            access_hash,
+        } => InputChannel::InputChannel {
+            channel_id,
+            access_hash,
+        },
+        _ => return Err("target is not a channel".into()),
+    };
+    print_object(&ops::get_full_channel(&mut account, channel)?);
+    Ok(())
+}
+
+/// `full-chat <chat-id>`.
+fn full_chat(args: &[String]) -> Result<(), Error> {
+    let chat_id = first_positional(args)
+        .ok_or("usage: rtd-tg full-chat <chat-id>")?
+        .parse::<i64>()?;
+    let mut account = connect()?;
+    print_object(&ops::get_full_chat(&mut account, chat_id)?);
+    Ok(())
+}
+
+/// `edit-data <peer> <msg-id>`.
+fn edit_data(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg edit-data <peer> <msg-id>";
+    let target = first_positional(args).ok_or(usage)?;
+    let id = positional_at(args, 1).ok_or(usage)?.parse::<i32>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::get_message_edit_data(&mut account, peer, id)?);
+    Ok(())
+}
+
+/// `user-photos <peer> [--offset N] [--limit N]`.
+fn user_photos(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg user-photos <peer>")?;
+    let offset = flag(args, "--offset")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(0);
+    let limit = flag(args, "--limit")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(100);
+    let mut account = connect()?;
+    let user = input_user(&mut account, target)?;
+    print_object(&ops::get_user_photos(&mut account, user, offset, 0, limit)?);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -2082,6 +2140,8 @@ fn print_help() {
     println!("  chat-about <peer> <about>       Update a group's description");
     println!("  password | app-config [--hash H] | nearest-dc | cdn-config");
     println!("  pinned-dialogs [--folder N]");
+    println!("  full-channel <channel> | full-chat <chat-id> | edit-data <peer> <msg-id>");
+    println!("  user-photos <peer> [--offset N] [--limit N]");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

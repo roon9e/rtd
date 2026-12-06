@@ -33,7 +33,8 @@
 - Poll and location media sends: `messages.sendPoll` (via `messages.sendMedia`), `sendGeo`,
   `sendVenue`, `sendContact`.
 - Chat description (`messages.editChatAbout`) and misc reads: `account.getPassword` (2FA state),
-  `help.getAppConfig`/`getNearestDc`/`getCdnConfig`, `messages.getPinnedDialogs`.
+  `help.getAppConfig`/`getNearestDc`/`getCdnConfig`, `messages.getPinnedDialogs`,
+  `channels.getFullChannel`, `messages.getFullChat`/`getMessageEditData`, `photos.getUserPhotos`.
 
 ### Library
 
