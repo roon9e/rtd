@@ -152,6 +152,10 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("scheduled-ids") => scheduled_ids(&args[1..]),
         Some("send-scheduled") => send_scheduled(&args[1..]),
         Some("delete-scheduled") => delete_scheduled(&args[1..]),
+        Some("send-poll") => send_poll(&args[1..]),
+        Some("send-geo") => send_geo(&args[1..]),
+        Some("send-venue") => send_venue(&args[1..]),
+        Some("send-contact") => send_contact(&args[1..]),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1588,6 +1592,82 @@ fn delete_scheduled(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// Returns the non-flag positionals from `start` as owned strings.
+fn positionals_from(args: &[String], start: usize) -> Vec<String> {
+    args.iter()
+        .filter(|arg| !arg.starts_with("--"))
+        .skip(start)
+        .map(String::clone)
+        .collect()
+}
+
+/// `send-poll <peer> <question> <answer>... [--multiple] [--quiz] [--public]`.
+fn send_poll(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-poll <peer> <question> <answer>...";
+    let target = first_positional(args).ok_or(usage)?;
+    let question = positional_at(args, 1).ok_or(usage)?;
+    let answers_owned = positionals_from(args, 2);
+    let answers: Vec<&str> = answers_owned.iter().map(String::as_str).collect();
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_poll(
+        &mut account,
+        peer,
+        question,
+        answers,
+        has_flag(args, "--multiple"),
+        has_flag(args, "--quiz"),
+        has_flag(args, "--public"),
+    )?);
+    Ok(())
+}
+
+/// `send-geo <peer> <lat> <long>`.
+fn send_geo(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-geo <peer> <lat> <long>";
+    let target = first_positional(args).ok_or(usage)?;
+    let lat = positional_at(args, 1).ok_or(usage)?.parse::<f64>()?;
+    let long = positional_at(args, 2).ok_or(usage)?.parse::<f64>()?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_geo(&mut account, peer, lat, long)?);
+    Ok(())
+}
+
+/// `send-venue <peer> <lat> <long> <title> <address>`.
+fn send_venue(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-venue <peer> <lat> <long> <title> <address>";
+    let target = first_positional(args).ok_or(usage)?;
+    let lat = positional_at(args, 1).ok_or(usage)?.parse::<f64>()?;
+    let long = positional_at(args, 2).ok_or(usage)?.parse::<f64>()?;
+    let title = positional_at(args, 3).ok_or(usage)?;
+    let address = positional_at(args, 4).ok_or(usage)?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_venue(
+        &mut account,
+        peer,
+        lat,
+        long,
+        title,
+        address,
+    )?);
+    Ok(())
+}
+
+/// `send-contact <peer> <phone> <first> [last]`.
+fn send_contact(args: &[String]) -> Result<(), Error> {
+    let usage = "usage: rtd-tg send-contact <peer> <phone> <first> [last]";
+    let target = first_positional(args).ok_or(usage)?;
+    let phone = positional_at(args, 1).ok_or(usage)?;
+    let first = positional_at(args, 2).ok_or(usage)?;
+    let last = positional_at(args, 3).unwrap_or("");
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    print_object(&ops::send_contact(&mut account, peer, phone, first, last)?);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -1938,6 +2018,9 @@ fn print_help() {
     println!("  join-request <peer> <user> [--approve] | join-requests-hide <peer> [--link L]");
     println!("  scheduled <peer> [--hash H] | scheduled-ids <peer> <id>...");
     println!("  send-scheduled <peer> <id>... | delete-scheduled <peer> <id>...");
+    println!("  send-poll <peer> <question> <answer>... [--multiple] [--quiz] [--public]");
+    println!("  send-geo <peer> <lat> <long> | send-venue <peer> <lat> <long> <title> <address>");
+    println!("  send-contact <peer> <phone> <first> [last]");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

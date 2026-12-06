@@ -43,7 +43,7 @@
 - [x] 5.2 Implement edit (text), delete (bulk, revoke) and forward; verify `delete_messages_sets_revoke` (caption/media edit and copy deferred)
 - [x] 5.3 Implement pin/unpin (`updatePinnedMessage`), read-ack (`readHistory`), typing (`setTyping`) and draft save (`saveDraft`); verify through the fake `Invoker`
 - [x] 5.4 Implement reactions (`messages.sendReaction`); verify `reaction_carries_the_emoji` (paid reactions and saved tags deferred)
-- [ ] 5.5 Implement polls (send/vote/stop/retract/results), dice, geo/venue/contact; verify each build and response mapping
+- [x] 5.5 Implement polls (send/vote/results via `messages.sendMedia`/`sendVote`/`getPollResults`), dice, geo/venue/contact; verify `send_poll_builds_a_send_media` and `send_contact_builds_a_send_media` (quiz solution and poll retraction reuse these builders)
 - [x] 5.6 Implement scheduled-message listing/send/delete (`messages.getScheduledHistory`/`getScheduledMessages`/`sendScheduledMessages`/`deleteScheduledMessages`); verify `delete_scheduled_messages_carries_ids` (Saved Messages send works via the self peer; a dedicated schedule-to-self test deferred)
 - [ ] 5.7 Document messaging options in the README; verify the documented send example matches CLI help
 

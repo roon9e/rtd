@@ -57,6 +57,7 @@ use rtd_tg::{
     InputEncryptedChat, MessagesAcceptEncryption, MessagesRequestEncryption, MessagesSendEncrypted,
     MessagesSendEncryptedService,
 };
+use rtd_tg::{InputGeoPoint, Poll, PollAnswer, TextWithEntities};
 use rtd_tg::{
     InputSavedStarGift, PaymentsConvertStarGift, PaymentsDeleteStarGift, PaymentsDisplayStarGift,
     PaymentsSaveStarGift, PaymentsTransferStarGift, PaymentsUpgradeStarGift,
@@ -148,6 +149,138 @@ pub fn send_media(
     media: InputMedia,
 ) -> Result<Object> {
     invoker.invoke(build_send_media(peer, media, caption))
+}
+
+/// Sends a poll (`messages.sendMedia` with a poll).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_poll(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    question: &str,
+    answers: Vec<&str>,
+    multiple_choice: bool,
+    quiz: bool,
+    public_voters: bool,
+) -> Result<Object> {
+    let answers = answers
+        .into_iter()
+        .map(|answer| PollAnswer::InputPollAnswer {
+            flags: 0,
+            text: Box::new(TextWithEntities {
+                text: answer.to_owned(),
+                entities: Vec::new(),
+            }),
+            media: None,
+        })
+        .collect();
+    let poll = Poll {
+        id: 0,
+        flags: 0,
+        closed: false,
+        public_voters,
+        multiple_choice,
+        quiz,
+        open_answers: false,
+        revoting_disabled: false,
+        shuffle_answers: false,
+        hide_results_until_close: false,
+        creator: false,
+        subscribers_only: false,
+        question: Box::new(TextWithEntities {
+            text: question.to_owned(),
+            entities: Vec::new(),
+        }),
+        answers,
+        close_period: None,
+        close_date: None,
+        countries_iso2: None,
+        hash: 0,
+    };
+    let media = InputMedia::InputMediaPoll {
+        flags: 0,
+        poll: Box::new(poll),
+        correct_answers: None,
+        attached_media: None,
+        solution: None,
+        solution_entities: None,
+        solution_media: None,
+    };
+    invoker.invoke(build_send_media(peer, media, ""))
+}
+
+/// Sends a geolocation (`messages.sendMedia` with a geo point).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_geo(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    lat: f64,
+    long: f64,
+) -> Result<Object> {
+    let media = InputMedia::InputMediaGeoPoint {
+        geo_point: Box::new(geo_point(lat, long)),
+    };
+    invoker.invoke(build_send_media(peer, media, ""))
+}
+
+/// Sends a venue (`messages.sendMedia` with a venue).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_venue(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    lat: f64,
+    long: f64,
+    title: &str,
+    address: &str,
+) -> Result<Object> {
+    let media = InputMedia::InputMediaVenue {
+        geo_point: Box::new(geo_point(lat, long)),
+        title: title.to_owned(),
+        address: address.to_owned(),
+        provider: String::new(),
+        venue_id: String::new(),
+        venue_type: String::new(),
+    };
+    invoker.invoke(build_send_media(peer, media, ""))
+}
+
+/// Sends a phone contact (`messages.sendMedia` with a contact).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_contact(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    phone_number: &str,
+    first_name: &str,
+    last_name: &str,
+) -> Result<Object> {
+    let media = InputMedia::InputMediaContact {
+        phone_number: phone_number.to_owned(),
+        first_name: first_name.to_owned(),
+        last_name: last_name.to_owned(),
+        vcard: String::new(),
+    };
+    invoker.invoke(build_send_media(peer, media, ""))
+}
+
+/// Builds a non-empty input geo point.
+fn geo_point(lat: f64, long: f64) -> InputGeoPoint {
+    InputGeoPoint::InputGeoPoint {
+        flags: 0,
+        lat,
+        long,
+        accuracy_radius: None,
+    }
 }
 
 /// Fetches messages by id (`messages.getMessages`).
@@ -3025,6 +3158,26 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.sendPoll",
+            description: "Send a poll",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendGeo",
+            description: "Send a geolocation",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendVenue",
+            description: "Send a venue",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.sendContact",
+            description: "Send a phone contact",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -3455,6 +3608,34 @@ mod tests {
             }
             _ => panic!("expected messages.deleteScheduledMessages"),
         }
+    }
+
+    #[test]
+    fn send_poll_builds_a_send_media() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::send_poll(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            "best?",
+            vec!["a", "b"],
+            false,
+            false,
+            true,
+        )
+        .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    #[test]
+    fn send_contact_builds_a_send_media() {
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::send_contact(&mut fake, InputPeer::InputPeerSelf, "+1", "Ada", "")
+            .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
     }
 
     #[test]

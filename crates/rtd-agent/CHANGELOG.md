@@ -30,6 +30,8 @@
   `checkChatInvite`/`getChatInviteImporters`/`hideChatJoinRequest`/`hideAllChatJoinRequests`.
 - Scheduled messages: `messages.getScheduledHistory`/`getScheduledMessages`/
   `sendScheduledMessages`/`deleteScheduledMessages`.
+- Poll and location media sends: `messages.sendPoll` (via `messages.sendMedia`), `sendGeo`,
+  `sendVenue`, `sendContact`.
 
 ### Library
 

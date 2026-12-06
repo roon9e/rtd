@@ -747,6 +747,50 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 vec_i32(args, "ids")?,
             ))
         }
+        "messages.sendPoll" => {
+            let peer = peer(args, "peer", invoker)?;
+            let answers = str_vec(args, "answers")?;
+            let answers = answers.iter().map(String::as_str).collect();
+            call0(ops::send_poll(
+                invoker,
+                peer,
+                &str_arg(args, "question")?,
+                answers,
+                bool_arg(args, "multiple_choice"),
+                bool_arg(args, "quiz"),
+                bool_arg(args, "public_voters"),
+            ))
+        }
+        "messages.sendGeo" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_geo(
+                invoker,
+                peer,
+                f64_arg(args, "lat", 0.0),
+                f64_arg(args, "long", 0.0),
+            ))
+        }
+        "messages.sendVenue" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_venue(
+                invoker,
+                peer,
+                f64_arg(args, "lat", 0.0),
+                f64_arg(args, "long", 0.0),
+                &str_arg(args, "title")?,
+                &opt_str(args, "address").unwrap_or_default(),
+            ))
+        }
+        "messages.sendContact" => {
+            let peer = peer(args, "peer", invoker)?;
+            call0(ops::send_contact(
+                invoker,
+                peer,
+                &str_arg(args, "phone")?,
+                &opt_str(args, "first_name").unwrap_or_default(),
+                &opt_str(args, "last_name").unwrap_or_default(),
+            ))
+        }
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;
@@ -1002,6 +1046,28 @@ fn i64_arg(args: &Value, key: &str, default: i64) -> i64 {
 /// Returns an optional 64-bit integer argument.
 fn opt_i64(args: &Value, key: &str) -> Option<i64> {
     args.get(key).and_then(Value::as_i64)
+}
+
+/// Returns an array of strings.
+fn str_vec(args: &Value, key: &str) -> Result<Vec<String>, String> {
+    let values = args
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("missing array {key}"))?;
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{key} must be an array of strings"))
+        })
+        .collect()
+}
+
+/// Returns a 64-bit float argument, or `default`.
+fn f64_arg(args: &Value, key: &str, default: f64) -> f64 {
+    args.get(key).and_then(Value::as_f64).unwrap_or(default)
 }
 
 /// Returns an array of 32-bit integers.
