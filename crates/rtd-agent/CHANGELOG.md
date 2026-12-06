@@ -23,6 +23,8 @@
 - Universal method access: `tl.call`, the `rtd-tg call` command and an MCP tool invoke any Telegram
   method from named JSON (`{"@type": ...}` for nested values) through the new `rtd-json` bridge,
   with no TL wire details.
+- Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
+  `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 
 ### Library
 

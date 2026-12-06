@@ -158,6 +158,10 @@
 - [x] 19.3 Register the crate in the workspace and the codegen `generate`/`verify` outputs; verify generation is deterministic and the full workspace gate is green
 - [x] 19.4 Expose `tl.call` (method name + named `params`) as an MCP tool, an `rtd-tg call <method> [params]` command and a dispatch path over `ops::invoke_any`; verify `dispatch::tests::tl_call_builds_and_invokes_a_named_method` and the registry lists the tool
 
+## 20. Notifications, full user and stats (M19)
+
+- [x] 20.1 Implement `account.getNotifySettings`/`account.updateNotifySettings` (mute/unmute), `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats` as ops with CLI commands (`notify`, `mute`/`unmute`, `full-user`, `stats`/`mg-stats`) and MCP tools; verify `mute_builds_update_notify_settings`, `full_user_builds_users_get_full_user` and `stats_builds_broadcast_stats`
+
 ## Workflow follow-up
 
 - Sync the delta specs into `openspec/specs/` (new `agent-cli`, `agent-mcp`; updated `secret-chats`) and archive the change after review.

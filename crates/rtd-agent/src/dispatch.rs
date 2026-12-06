@@ -7,8 +7,8 @@
 use serde_json::Value;
 
 use rtd_tg::{
-    InputChannel, InputGroupCall, InputPeer, InputPhoneCall, InputSavedStarGift, InputUser,
-    PhoneCallDiscardReason,
+    InputChannel, InputGroupCall, InputNotifyPeer, InputPeer, InputPhoneCall, InputSavedStarGift,
+    InputUser, PhoneCallDiscardReason,
 };
 
 use crate::ops::{self, Invoker};
@@ -625,6 +625,39 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
             let user = user(args, "user", invoker)?;
             call0(ops::get_user_boosts(invoker, peer, user))
         }
+        "account.getNotifySettings" => {
+            let target = notify_peer(args, "peer", invoker)?;
+            call0(ops::get_notify_settings(invoker, target))
+        }
+        "account.updateNotifySettings" => {
+            let target = notify_peer(args, "peer", invoker)?;
+            call0(ops::set_notify_mute(
+                invoker,
+                target,
+                i32_arg(args, "mute_until", 0),
+                bool_arg(args, "silent"),
+            ))
+        }
+        "users.getFullUser" => {
+            let target = user(args, "peer", invoker)?;
+            call0(ops::get_full_user(invoker, target))
+        }
+        "stats.getBroadcastStats" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::get_broadcast_stats(
+                invoker,
+                channel,
+                bool_arg(args, "dark"),
+            ))
+        }
+        "stats.getMegagroupStats" => {
+            let channel = channel(args, "peer", invoker)?;
+            call0(ops::get_megagroup_stats(
+                invoker,
+                channel,
+                bool_arg(args, "dark"),
+            ))
+        }
         "tl.invoke" => {
             let text = str_arg(args, "method")?;
             let value = rtd_client::json::parse(&text).map_err(|error| error.to_string())?;
@@ -685,6 +718,23 @@ fn peer(args: &Value, key: &str, invoker: &mut impl Invoker) -> Result<InputPeer
         .or_else(|| username.strip_prefix("t.me/"))
         .unwrap_or(username);
     ops::resolve_username(invoker, username).map_err(|error| error.to_string())
+}
+
+/// Resolves a notification-peer argument.
+fn notify_peer(
+    args: &Value,
+    key: &str,
+    invoker: &mut impl Invoker,
+) -> Result<InputNotifyPeer, String> {
+    let target = str_arg(args, key)?;
+    match target.as_str() {
+        "users" | "@users" => Ok(InputNotifyPeer::InputNotifyUsers),
+        "chats" | "@chats" => Ok(InputNotifyPeer::InputNotifyChats),
+        "broadcasts" | "@broadcasts" => Ok(InputNotifyPeer::InputNotifyBroadcasts),
+        _ => Ok(InputNotifyPeer::InputNotifyPeer {
+            peer: Box::new(peer(args, key, invoker)?),
+        }),
+    }
 }
 
 /// Resolves a channel argument.

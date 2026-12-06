@@ -28,7 +28,9 @@ cargo build -p rtd-agent
 - **Chats** — `join`, `leave`, `create-group`, `create-channel`, `participants`, `admin-log`,
   `kick`/`unban`, `promote`, `slow-mode`, `forum`, `delete-history`, `archive`/`unarchive`.
 - **Contacts** — `contacts`, `search-contacts`, `add-contact`, `delete-contact`, `block`/`unblock`,
-  `common-chats`, `set-profile`, `set-username`.
+  `common-chats`, `set-profile`, `set-username`, `full-user`.
+- **Notifications** — `notify`, `mute`/`unmute`.
+- **Stats** — `stats`, `mg-stats`.
 - **Topics** — `create-topic`, `rename-topic`, `close-topic`/`reopen-topic`, `pin-topic`.
 - **Stories** — `stories`, `archive-stories`, `read-stories`, `react-story`, `send-story`.
 - **Bots** — `inline-query`, `send-inline`, `callback`.

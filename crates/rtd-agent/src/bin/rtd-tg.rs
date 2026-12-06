@@ -11,8 +11,8 @@ use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
 use rtd_tg::{
-    AuthSentCode, DocumentAttribute, InputChannel, InputGroupCall, InputPeer, InputPhoneCall,
-    InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift, InputUser,
+    AuthSentCode, DocumentAttribute, InputChannel, InputGroupCall, InputNotifyPeer, InputPeer,
+    InputPhoneCall, InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift, InputUser,
     PhoneCallDiscardReason, SendMessageAction,
 };
 
@@ -132,6 +132,12 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("delete-gift") => delete_gift(&args[1..]),
         Some("invoke") => invoke(&args[1..]),
         Some("call") => call(&args[1..]),
+        Some("notify") => notify(&args[1..]),
+        Some("mute") => mute(&args[1..]),
+        Some("unmute") => unmute(&args[1..]),
+        Some("full-user") => full_user(&args[1..]),
+        Some("stats") => stats(&args[1..], false),
+        Some("mg-stats") => stats(&args[1..], true),
         Some("transcribe") => transcribe(&args[1..]),
         Some("poll-results") => poll_results(&args[1..]),
         Some("unread-reactions") => unread_reactions(&args[1..]),
@@ -1312,6 +1318,92 @@ fn call(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// Resolves a notification target (`users`/`chats`/`broadcasts` or a peer).
+fn notify_input_peer(account: &mut Account, target: &str) -> Result<InputNotifyPeer, Error> {
+    match target {
+        "users" | "@users" => Ok(InputNotifyPeer::InputNotifyUsers),
+        "chats" | "@chats" => Ok(InputNotifyPeer::InputNotifyChats),
+        "broadcasts" | "@broadcasts" => Ok(InputNotifyPeer::InputNotifyBroadcasts),
+        _ => Ok(InputNotifyPeer::InputNotifyPeer {
+            peer: std::boxed::Box::new(input_peer(account, target)?),
+        }),
+    }
+}
+
+/// `notify <peer>` — read a peer's notification settings.
+fn notify(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg notify <peer>")?;
+    let mut account = connect()?;
+    let peer = notify_input_peer(&mut account, target)?;
+    print_object(&ops::get_notify_settings(&mut account, peer)?);
+    Ok(())
+}
+
+/// `mute <peer> [--until TS]` — mute a peer.
+fn mute(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg mute <peer> [--until TS]")?;
+    let until = flag(args, "--until")
+        .map(str::parse::<i32>)
+        .transpose()?
+        .unwrap_or(i32::MAX);
+    let mut account = connect()?;
+    let peer = notify_input_peer(&mut account, target)?;
+    print_object(&ops::set_notify_mute(&mut account, peer, until, true)?);
+    Ok(())
+}
+
+/// `unmute <peer>` — unmute a peer.
+fn unmute(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg unmute <peer>")?;
+    let mut account = connect()?;
+    let peer = notify_input_peer(&mut account, target)?;
+    print_object(&ops::set_notify_mute(&mut account, peer, 0, false)?);
+    Ok(())
+}
+
+/// `full-user <peer>` — read a user's full profile.
+fn full_user(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg full-user <peer>")?;
+    let mut account = connect()?;
+    let user = match input_peer(&mut account, target)? {
+        InputPeer::InputPeerUser {
+            user_id,
+            access_hash,
+        } => InputUser::InputUser {
+            user_id,
+            access_hash,
+        },
+        InputPeer::InputPeerSelf => InputUser::InputUserSelf,
+        _ => return Err("target is not a user".into()),
+    };
+    print_object(&ops::get_full_user(&mut account, user)?);
+    Ok(())
+}
+
+/// `stats <channel> [--dark]` / `mg-stats <channel> [--dark]` — read stats.
+fn stats(args: &[String], megagroup: bool) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg stats <channel> [--dark]")?;
+    let dark = has_flag(args, "--dark");
+    let mut account = connect()?;
+    let channel = match input_peer(&mut account, target)? {
+        InputPeer::InputPeerChannel {
+            channel_id,
+            access_hash,
+        } => InputChannel::InputChannel {
+            channel_id,
+            access_hash,
+        },
+        _ => return Err("target is not a channel".into()),
+    };
+    let object = if megagroup {
+        ops::get_megagroup_stats(&mut account, channel, dark)?
+    } else {
+        ops::get_broadcast_stats(&mut account, channel, dark)?
+    };
+    print_object(&object);
+    Ok(())
+}
+
 /// `transcribe <peer> <msg-id>`.
 fn transcribe(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg transcribe <peer> <msg-id>")?;
@@ -1651,6 +1743,9 @@ fn print_help() {
     println!("More:");
     println!("  call <method> ['<params-json>']  Invoke any method from named JSON");
     println!("  invoke '<json>'                 Invoke any TL method (@type + base64 body)");
+    println!("  notify <peer> | mute <peer> [--until TS] | unmute <peer>");
+    println!("  full-user <peer>                Read a user's full profile");
+    println!("  stats <channel> [--dark] | mg-stats <channel> [--dark]");
     println!("  transcribe <peer> <msg-id>      Transcribe a voice message");
     println!("  poll-results <peer> <msg-id> [--hash H]");
     println!("  unread-reactions <peer> [--limit N] / read-reactions <peer>");

@@ -23,6 +23,10 @@ use rtd_tg::{
     MessagesGetQuickReplies,
 };
 use rtd_tg::{
+    AccountGetNotifySettings, AccountUpdateNotifySettings, InputNotifyPeer,
+    InputPeerNotifySettings, StatsGetBroadcastStats, StatsGetMegagroupStats, UsersGetFullUser,
+};
+use rtd_tg::{
     AccountUpdateProfile, AccountUpdateUsername, ContactsAddContact, ContactsBlock,
     ContactsDeleteContacts, ContactsGetContacts, ContactsSearch, ContactsUnblock,
     MessagesCreateForumTopic, MessagesEditForumTopic, MessagesGetCommonChats,
@@ -1850,6 +1854,115 @@ pub fn invoke_any(invoker: &mut impl Invoker, method: Method) -> Result<Object> 
     invoker.invoke(method)
 }
 
+/// Reads a peer's notification settings (`account.getNotifySettings`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_notify_settings(invoker: &mut impl Invoker, peer: InputNotifyPeer) -> Result<Object> {
+    invoker.invoke(Method::AccountGetNotifySettings(Box::new(
+        AccountGetNotifySettings {
+            peer: Box::new(peer),
+        },
+    )))
+}
+
+/// Updates a peer's notification settings (`account.updateNotifySettings`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn update_notify_settings(
+    invoker: &mut impl Invoker,
+    peer: InputNotifyPeer,
+    settings: InputPeerNotifySettings,
+) -> Result<Object> {
+    invoker.invoke(Method::AccountUpdateNotifySettings(Box::new(
+        AccountUpdateNotifySettings {
+            peer: Box::new(peer),
+            settings: Box::new(settings),
+        },
+    )))
+}
+
+/// Mutes (or unmutes) a peer (`account.updateNotifySettings`).
+///
+/// `mute_until` is a Unix timestamp: `0` unmutes, `i32::MAX` mutes indefinitely.
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn set_notify_mute(
+    invoker: &mut impl Invoker,
+    peer: InputNotifyPeer,
+    mute_until: i32,
+    silent: bool,
+) -> Result<Object> {
+    update_notify_settings(
+        invoker,
+        peer,
+        InputPeerNotifySettings {
+            flags: 0,
+            show_previews: None,
+            silent: Some(silent),
+            mute_until: Some(mute_until),
+            sound: None,
+            stories_muted: None,
+            stories_hide_sender: None,
+            stories_sound: None,
+        },
+    )
+}
+
+/// Reads a user's full profile (`users.getFullUser`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_full_user(invoker: &mut impl Invoker, user: InputUser) -> Result<Object> {
+    invoker.invoke(Method::UsersGetFullUser(Box::new(UsersGetFullUser {
+        id: Box::new(user),
+    })))
+}
+
+/// Reads a channel's broadcast statistics (`stats.getBroadcastStats`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_broadcast_stats(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    dark: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::StatsGetBroadcastStats(Box::new(
+        StatsGetBroadcastStats {
+            flags: 0,
+            dark,
+            channel: Box::new(channel),
+        },
+    )))
+}
+
+/// Reads a supergroup's statistics (`stats.getMegagroupStats`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_megagroup_stats(
+    invoker: &mut impl Invoker,
+    channel: InputChannel,
+    dark: bool,
+) -> Result<Object> {
+    invoker.invoke(Method::StatsGetMegagroupStats(Box::new(
+        StatsGetMegagroupStats {
+            flags: 0,
+            dark,
+            channel: Box::new(channel),
+        },
+    )))
+}
+
 /// Reads a channel's boost status (`premium.getBoostsStatus`).
 ///
 /// # Errors
@@ -2520,6 +2633,31 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "account.getNotifySettings",
+            description: "Read a peer's notification settings",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "account.updateNotifySettings",
+            description: "Mute or unmute a peer",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "users.getFullUser",
+            description: "Read a user's full profile",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "stats.getBroadcastStats",
+            description: "Read a channel's broadcast statistics",
+            kind: OpKind::Read,
+        },
+        OpSpec {
+            name: "stats.getMegagroupStats",
+            description: "Read a supergroup's statistics",
+            kind: OpKind::Read,
+        },
+        OpSpec {
             name: "tl.invoke",
             description: "Invoke an arbitrary method given as {\"@type\",\"body\"} JSON",
             kind: OpKind::Write,
@@ -2865,6 +3003,48 @@ mod tests {
         let mut fake = Fake { seen: None };
         let _ = get_config(&mut fake).expect("invoke");
         assert!(matches!(fake.seen, Some(Method::HelpGetConfig(_))));
+    }
+
+    #[test]
+    fn full_user_builds_users_get_full_user() {
+        use rtd_tg::{InputUser, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::get_full_user(&mut fake, InputUser::InputUserSelf).expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::UsersGetFullUser(_))));
+    }
+
+    #[test]
+    fn mute_builds_update_notify_settings() {
+        use rtd_tg::{InputNotifyPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ =
+            super::set_notify_mute(&mut fake, InputNotifyPeer::InputNotifyUsers, i32::MAX, true)
+                .expect("invoke");
+        match fake.seen {
+            Some(Method::AccountUpdateNotifySettings(request)) => {
+                assert_eq!(request.settings.mute_until, Some(i32::MAX));
+                assert_eq!(request.settings.silent, Some(true));
+            }
+            _ => panic!("expected account.updateNotifySettings"),
+        }
+    }
+
+    #[test]
+    fn stats_builds_broadcast_stats() {
+        use rtd_tg::{InputChannel, Method};
+
+        let mut fake = Fake { seen: None };
+        let channel = InputChannel::InputChannel {
+            channel_id: 1,
+            access_hash: 2,
+        };
+        let _ = super::get_broadcast_stats(&mut fake, channel, true).expect("invoke");
+        match fake.seen {
+            Some(Method::StatsGetBroadcastStats(request)) => assert!(request.dark),
+            _ => panic!("expected stats.getBroadcastStats"),
+        }
     }
 
     #[test]
