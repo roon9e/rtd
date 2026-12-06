@@ -1,0 +1,30 @@
+# Changelog
+
+## Unreleased
+
+### Added
+
+- `rtd-agent` crate: a non-GUI Telegram client with a JSON CLI (`rtd-tg`) and an MCP server
+  (`rtd-tgmcp`) over one shared operation layer.
+- Account bootstrap: credentials from env/config, file session, phone-code + 2FA and bot login,
+  login-time `PHONE_MIGRATE`, authorization export/import for non-home DCs, and reconnect.
+- Read operations: peer resolution, dialogs, history (incl. forum topics), topics, search,
+  mentions, views, messages by id.
+- Messaging: send (topic/reply/schedule/silent), edit, delete, forward, pin, read, typing, drafts,
+  reactions, dice.
+- Media: upload, download with `FILE_MIGRATE` routing, message-location extraction.
+- Chats/admin: create group/channel, join/leave/delete, title, promote, ban/kick, participants,
+  admin log, slow mode, forum toggle, delete-history, archive.
+- Contacts/profile: get/search/add/delete, block/unblock, common chats, profile, username.
+- Topics, stories, bots/inline, business, digests (catch-up cursor + export).
+- Calls: `phone.discardCall`, group-call join/leave; account-level DH call setup.
+- Gifts: catalog, options, saved gifts, unique (NFT) gifts, collections.
+- MCP `tools/call` dispatch for every registered tool, with read-only/destructive annotations.
+
+### Library
+
+- `rtd-client::mux::MuxClient`: a multiplexed client with a background reader thread, a pending
+  request map, ack flushing and `bad_server_salt` recovery, so updates are delivered without a
+  pending call and calls do not block the receive path.
+- `rtd-client::transport::{connect_tcp_split, SplitConnection, ConnectionClose}` for a plain split
+  connection.

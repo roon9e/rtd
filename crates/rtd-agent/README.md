@@ -3,13 +3,13 @@
 A non-GUI Telegram client for scripts and AI agents, built on the [`rtd-client`](../rtd-client)
 library. It ships two surfaces over one shared operation layer:
 
-- **`rtd-tg`** — a command-line client that prints machine-readable JSON by default.
-- **`rtd-tgmcp`** — a Model Context Protocol server over stdio, exposing the same operations as
+- **`rtd-tg`** — a command-line client that prints machine-readable JSON by default (`--human`
+  pretty-prints it).
+- **`rtd-tgmcp`** — a Model Context Protocol server over stdio that exposes the same operations as
   tools to AI agents.
 
-The crate is under active construction; see
-[`openspec/changes/add-agent-cli-mcp`](../../openspec/changes/add-agent-cli-mcp) for the full plan
-and milestones.
+The design and milestone plan live in
+[`openspec/changes/add-agent-cli-mcp`](../../openspec/changes/add-agent-cli-mcp).
 
 ## Build
 
@@ -19,15 +19,35 @@ cargo build -p rtd-agent
 
 ## CLI
 
+`rtd-tg help` lists everything. Command groups:
+
+- **Auth** — `login sendcode|code|bot`, `me`, `logout`, `sessions [revoke]`, `privacy get`.
+- **Read** — `resolve`, `dialogs`, `history`, `topics`, `search`, `search-global`, `mentions`.
+- **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
+  `pin`/`unpin`, `send-file`, `download-media`.
+- **Chats** — `join`, `leave`, `create-group`, `create-channel`, `participants`, `admin-log`,
+  `kick`/`unban`, `promote`, `slow-mode`, `forum`, `delete-history`, `archive`/`unarchive`.
+- **Contacts** — `contacts`, `search-contacts`, `add-contact`, `delete-contact`, `block`/`unblock`,
+  `common-chats`, `set-profile`, `set-username`.
+- **Topics** — `create-topic`, `rename-topic`, `close-topic`/`reopen-topic`, `pin-topic`.
+- **Stories** — `stories`, `archive-stories`, `read-stories`, `react-story`, `send-story`.
+- **Bots** — `inline-query`, `send-inline`, `callback`.
+- **Business** — `business-bots`, `quick-replies`, `chat-links`, `resolve-link`.
+- **Digests** — `catch-up`, `export`.
+- **Calls** — `discard-call`, `group-join`, `group-leave`.
+- **Gifts** — `gifts`, `gift-options`, `saved-gifts`, `unique-gift`, `gift-collections`.
+
+Example:
+
 ```console
-rtd-tg help
-rtd-tg version
-rtd-tg config        # prints the resolved configuration as JSON
+rtd-tg send @alice "hello" --silent
+rtd-tg history @somegroup --topic 12 --limit 30
 ```
 
 ## MCP server
 
-`rtd-tgmcp` speaks newline-delimited JSON-RPC 2.0 on standard input/output. A minimal session:
+`rtd-tgmcp` speaks newline-delimited JSON-RPC 2.0 on standard input/output and connects lazily on
+the first tool call.
 
 ```console
 echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | rtd-tgmcp
@@ -39,3 +59,13 @@ echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | rtd-tgmcp
 | Variable | Effect | Default |
 |---|---|---|
 | `RTD_AGENT_SESSION` | Session file path | `rtd-agent.session` |
+| `RTD_AGENT_API_ID` / `RTD_AGENT_API_HASH` | Application credentials | public TDesktop app |
+| `TG_API_ID` / `TG_API_HASH` | Fallback credentials | |
+| `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` | Fallback credentials | |
+
+## Status
+
+Under active construction. Implemented: account bootstrap and login, DC routing, the multiplexed
+push runtime, read/messaging/media/admin/contacts/topics/stories/bots/business/digest/call/gift
+operations, and the MCP server. Still pending per the plan: secret chats, gift mutations, and
+assorted deferred operations (see `tasks.md`).

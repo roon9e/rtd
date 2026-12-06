@@ -4,6 +4,7 @@
 //! hardening milestone. The command set grows with the operation registry.
 
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rtd_agent::Error;
 use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
@@ -17,6 +18,9 @@ use rtd_tg::{
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--human") {
+        HUMAN.store(true, Ordering::Relaxed);
+    }
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -1152,9 +1156,23 @@ fn gift_collections(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// Prints an object as JSON.
+/// Whether `--human` rendering is enabled.
+static HUMAN: AtomicBool = AtomicBool::new(false);
+
+/// Prints an object as JSON (pretty-printed when `--human` is set).
 fn print_object(object: &rtd_tg::Object) {
-    println!("{}", rtd_client::json::format(object));
+    let json = rtd_client::json::format(object);
+    if HUMAN.load(Ordering::Relaxed) {
+        match serde_json::from_str::<serde_json::Value>(&json) {
+            Ok(value) => println!(
+                "{}",
+                serde_json::to_string_pretty(&value).unwrap_or_else(|_| json.clone())
+            ),
+            Err(_) => println!("{json}"),
+        }
+    } else {
+        println!("{json}");
+    }
 }
 
 /// Parses a privacy key name.
