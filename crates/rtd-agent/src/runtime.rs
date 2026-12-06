@@ -12,6 +12,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use rtd_client::MuxClient;
 use rtd_tg::{Method, Object, Updates};
 use tokio::sync::broadcast;
 
@@ -64,6 +65,12 @@ impl Driver for Account {
 
     fn refresh_salts(&mut self) -> rtd_client::Result<()> {
         Account::refresh_salts(self)
+    }
+}
+
+impl Driver for MuxClient {
+    fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
+        MuxClient::invoke(self, method)
     }
 }
 
@@ -156,18 +163,21 @@ impl Runtime {
         let (tx, rx) = channel();
         let (ready_tx, ready_rx) = channel();
         let handler = updates.clone();
-        let join = thread::spawn(move || match Account::connect(credentials, path, home_dc) {
-            Ok(mut account) => {
-                account.set_update_handler(move |update| {
-                    let _ = handler.send(update);
-                });
-                let _ = ready_tx.send(Ok(()));
-                serve(account, &rx);
-            }
-            Err(error) => {
-                let _ = ready_tx.send(Err(error));
-            }
-        });
+        let join =
+            thread::spawn(
+                move || match crate::account::connect_mux(&credentials, path, home_dc) {
+                    Ok(mux) => {
+                        mux.set_update_handler(move |update| {
+                            let _ = handler.send(update);
+                        });
+                        let _ = ready_tx.send(Ok(()));
+                        serve(mux, &rx);
+                    }
+                    Err(error) => {
+                        let _ = ready_tx.send(Err(error));
+                    }
+                },
+            );
         let refresh_tx = tx.clone();
         thread::spawn(move || {
             loop {

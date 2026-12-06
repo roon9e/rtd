@@ -12,7 +12,10 @@ use std::sync::{Arc, Mutex};
 
 use rtd_client::dcs::{Resolver as _, StaticResolver, migrate_target};
 use rtd_client::storage::{FileStorage, Storage};
-use rtd_client::{Client, InitParams, TcpTransport, connect_tcp};
+use rtd_client::{
+    Client, ClientSession, InitParams, MuxClient, SplitConnection, TcpTransport, connect_tcp,
+    connect_tcp_split,
+};
 use rtd_crypto::parse_rsa_public_keys;
 use rtd_crypto::rsa::RsaPublicKey;
 use rtd_crypto::{Key, random_bytes};
@@ -140,6 +143,12 @@ impl Account {
     #[must_use]
     pub fn credentials(&self) -> &Credentials {
         &self.credentials
+    }
+
+    /// Returns the home session snapshot for reopening or persistence.
+    #[must_use]
+    pub fn session_data(&self) -> rtd_client::SessionData {
+        self.home.session_data()
     }
 
     /// Reports whether the session is authorized (`users.getUsers` self).
@@ -367,6 +376,42 @@ impl Account {
         self.others.clear();
         Ok(())
     }
+}
+
+/// Connects a multiplexed client over a split transport, resuming `session_path`.
+///
+/// The session is established or verified with the synchronous client, then a
+/// background-reader client is opened over a split plain transport, so unsolicited
+/// updates are delivered and no call blocks the receive path.
+///
+/// # Errors
+///
+/// Returns a connection, exchange or initialization error.
+pub fn connect_mux(
+    credentials: &Credentials,
+    session_path: impl Into<PathBuf>,
+    home_dc: i32,
+) -> Result<MuxClient> {
+    let account = Account::connect(credentials.clone(), session_path, home_dc)?;
+    let data = account.session_data();
+    drop(account);
+    let resolver = StaticResolver::production();
+    let endpoint = resolver
+        .resolve(home_dc)
+        .and_then(|datacenter| datacenter.endpoints.first())
+        .cloned()
+        .ok_or_else(|| format!("no known endpoint for datacenter {home_dc}"))?;
+    let split = connect_tcp_split(&endpoint.address, CodecKind::Intermediate)
+        .map_err(|error| -> Error { Box::new(error) })?;
+    let SplitConnection { read, write, close } = split;
+    let auth_key = Key::from_array(data.auth_key).with_id();
+    let session_id = i64::from_le_bytes(random_bytes(8).try_into().expect("eight bytes"));
+    let clock: Arc<dyn Clock + Send + Sync> = Arc::new(SystemClock);
+    let session = ClientSession::new(auth_key, session_id, data.salt, clock);
+    let mux = MuxClient::spawn(read, write, session, rtd_tg::LAYER, move || close.close());
+    mux.initialize(init_params(credentials.api_id))
+        .map_err(|error| -> Error { Box::new(error) })?;
+    Ok(mux)
 }
 
 impl Invoker for Account {

@@ -31,8 +31,8 @@
 
 ## 4. Push notifications and session health (M3)
 
-- [ ] 4.1 Wire the split framed transport and background `Reader` in `rtd-client` so inbound frames are drained without a pending call; verify a test that an update arriving between calls is delivered
-- [ ] 4.2 Run the runtime as an event-driven loop with a pending-request map keyed by message id, so no call blocks the receive path, and expose an events/subscription channel; verify a test that two in-flight calls both complete while a pushed update reaches a subscriber
+- [x] 4.1 Split the framed transport (`connect_tcp_split`) and run a background reader in `rtd-client`'s `MuxClient` so inbound frames are drained without a pending call; verify with `tests/mux.rs` (reply + unsolicited update)
+- [x] 4.2 Run the runtime over the multiplexed client with a pending-request map keyed by message id (no call blocks the receive path) and expose an events channel (`Handle::subscribe`); verify `handle_serves_concurrent_calls` and `MuxClient`'s routed pending map
 - [x] 4.3 Add multi-salt refresh (`Account::refresh_salts` → `get_future_salts` + `advance_salts`, driven by a runtime timer thread); unit-covered via the driver defaults
 - [ ] 4.4 Emit MCP notifications for new messages and integrate reconnect-on-`Closed`; verify a piped MCP session receives a notification and continues answering `tools/list`
 - [ ] 4.5 Document push/subscription behavior; verify the documented subscription flow against the MCP server
