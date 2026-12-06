@@ -14,7 +14,6 @@ workspace = true
 rtd-bin = { path = "../rtd-bin" }
 rtd-client = { path = "../rtd-client", default-features = false }
 rtd-crypto = { path = "../rtd-crypto" }
-rtd-error = { path = "../rtd-error" }
 rtd-exchange = { path = "../rtd-exchange" }
 rtd-proto = { path = "../rtd-proto" }
 rtd-tg = { path = "../rtd-tg" }

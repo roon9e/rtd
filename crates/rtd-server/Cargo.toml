@@ -21,9 +21,7 @@ rtd-tg = { path = "../rtd-tg" }
 rtd-tlprofile = { path = "../rtd-tlprofile" }
 rtd-transport = { path = "../rtd-transport" }
 rtd-util = { path = "../rtd-util" }
-bytes = "1"
 futures-util = "0.3"
-prost = "0.13"
 tokio = { version = "1", features = [
     "rt-multi-thread",
     "net",

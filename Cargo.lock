@@ -1974,7 +1974,6 @@ dependencies = [
 name = "rtd-edge"
 version = "0.1.1"
 dependencies = [
- "futures-util",
  "prost",
  "rand",
  "rsa",
@@ -2029,7 +2028,6 @@ dependencies = [
  "rtd-bin",
  "rtd-client",
  "rtd-crypto",
- "rtd-error",
  "rtd-exchange",
  "rtd-proto",
  "rtd-tg",
@@ -2084,9 +2082,7 @@ dependencies = [
 name = "rtd-server"
 version = "0.1.1"
 dependencies = [
- "bytes",
  "futures-util",
- "prost",
  "rand",
  "rsa",
  "rtd-bin",

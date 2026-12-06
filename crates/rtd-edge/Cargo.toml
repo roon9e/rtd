@@ -20,7 +20,6 @@ rtd-server = { path = "../rtd-server" }
 rtd-tlprofile = { path = "../rtd-tlprofile" }
 rtd-transport = { path = "../rtd-transport" }
 rtd-util = { path = "../rtd-util" }
-futures-util = "0.3"
 prost = "0.13"
 rsa = "0.9"
 tokio = { version = "1", features = [
