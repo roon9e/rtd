@@ -9,7 +9,7 @@ use rtd_agent::Error;
 use rtd_agent::account::{Account, Credentials, DEFAULT_DC, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops;
-use rtd_tg::{AuthSentCode, InputPrivacyKey};
+use rtd_tg::{AuthSentCode, InputPeer, InputPrivacyKey};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -42,6 +42,13 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("logout") => logout(),
         Some("sessions") => sessions(&args[1..]),
         Some("privacy") => privacy(&args[1..]),
+        Some("resolve") => resolve(&args[1..]),
+        Some("dialogs") => dialogs(&args[1..]),
+        Some("history") => history(&args[1..]),
+        Some("topics") => topics(&args[1..]),
+        Some("search") => search(&args[1..]),
+        Some("search-global") => search_global(&args[1..]),
+        Some("mentions") => mentions(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}; run `rtd-tg help`").into()),
     }
 }
@@ -53,31 +60,43 @@ fn connect() -> Result<Account, Error> {
     Account::connect(credentials, config.session_path, DEFAULT_DC)
 }
 
+/// Returns an [`InputPeer`] for `target` (self, `@username`, or a `t.me` link).
+fn input_peer(account: &mut Account, target: &str) -> Result<InputPeer, Error> {
+    if target == "me" || target == "self" {
+        return Ok(InputPeer::InputPeerSelf);
+    }
+    Ok(ops::resolve_username(account, username_of(target))?)
+}
+
+/// Extracts a username from `@name`, a `t.me` link, or a bare name.
+fn username_of(target: &str) -> &str {
+    let target = target.strip_prefix('@').unwrap_or(target);
+    target
+        .strip_prefix("https://t.me/")
+        .or_else(|| target.strip_prefix("t.me/"))
+        .unwrap_or(target)
+}
+
 /// `login sendcode|code|bot`.
 fn login(args: &[String]) -> Result<(), Error> {
     match args.first().map(String::as_str) {
         Some("sendcode") => {
             let phone = require(args, "--phone")?;
             let mut account = connect()?;
-            let sent = account.send_code(phone)?;
-            match sent {
+            match account.send_code(phone)? {
                 AuthSentCode::SentCode {
                     phone_code_hash, ..
                 }
                 | AuthSentCode::SentCodePaymentRequired {
                     phone_code_hash, ..
                 } => {
-                    println!(
-                        "{}",
-                        serde_json::json!({ "phoneCodeHash": phone_code_hash })
-                    );
-                    Ok(())
+                    println!("{}", serde_json::json!({ "phoneCodeHash": phone_code_hash }));
                 }
                 AuthSentCode::SentCodeSuccess { .. } => {
                     println!("{}", serde_json::json!({ "authorized": true }));
-                    Ok(())
                 }
             }
+            Ok(())
         }
         Some("code") => {
             let phone = require(args, "--phone")?;
@@ -133,11 +152,11 @@ fn sessions(args: &[String]) -> Result<(), Error> {
     if let Some("revoke") = args.first().map(String::as_str) {
         let hash = require(args, "--hash")?.parse::<i64>()?;
         let object = ops::reset_authorization(&mut account, hash)?;
-        println!("{}", rtd_client::json::format(&object));
+        print_object(&object);
         return Ok(());
     }
     let object = ops::get_authorizations(&mut account)?;
-    println!("{}", rtd_client::json::format(&object));
+    print_object(&object);
     Ok(())
 }
 
@@ -147,8 +166,108 @@ fn privacy(args: &[String]) -> Result<(), Error> {
     let key = privacy_key(key_name).ok_or_else(|| format!("unknown privacy key {key_name:?}"))?;
     let mut account = connect()?;
     let object = ops::get_privacy(&mut account, key)?;
-    println!("{}", rtd_client::json::format(&object));
+    print_object(&object);
     Ok(())
+}
+
+/// `resolve <peer>`.
+fn resolve(args: &[String]) -> Result<(), Error> {
+    let target = args.first().ok_or("usage: rtd-tg resolve <peer>")?;
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    println!("{}", serde_json::json!({ "peer": format!("{peer:?}") }));
+    Ok(())
+}
+
+/// `dialogs [--limit N]`.
+fn dialogs(args: &[String]) -> Result<(), Error> {
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let object = ops::get_dialogs(&mut account, limit)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `history <peer> [--topic ID] [--limit N]`.
+fn history(args: &[String]) -> Result<(), Error> {
+    let target = args
+        .first()
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or("usage: rtd-tg history <peer> [--topic ID] [--limit N]")?;
+    let limit = limit(args, 20);
+    let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = match topic {
+        Some(topic) => ops::get_replies(&mut account, peer, topic, limit)?,
+        None => ops::get_history(&mut account, peer, limit)?,
+    };
+    print_object(&object);
+    Ok(())
+}
+
+/// `topics <peer> [--limit N]`.
+fn topics(args: &[String]) -> Result<(), Error> {
+    let target = args
+        .first()
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or("usage: rtd-tg topics <peer> [--limit N]")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::get_forum_topics(&mut account, peer, limit)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `search <peer> <query> [--limit N]`.
+fn search(args: &[String]) -> Result<(), Error> {
+    let target = args
+        .first()
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or("usage: rtd-tg search <peer> <query>")?;
+    let query = args
+        .get(1)
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or("usage: rtd-tg search <peer> <query>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::search(&mut account, peer, query, limit)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `search-global <query> [--limit N]`.
+fn search_global(args: &[String]) -> Result<(), Error> {
+    let query = args
+        .first()
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or("usage: rtd-tg search-global <query>")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let object = ops::search_global(&mut account, query, limit)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// `mentions <peer> [--limit N]`.
+fn mentions(args: &[String]) -> Result<(), Error> {
+    let target = args
+        .first()
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or("usage: rtd-tg mentions <peer> [--limit N]")?;
+    let limit = limit(args, 20);
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    let object = ops::get_unread_mentions(&mut account, peer, limit)?;
+    print_object(&object);
+    Ok(())
+}
+
+/// Prints an object as JSON.
+fn print_object(object: &rtd_tg::Object) {
+    println!("{}", rtd_client::json::format(object));
 }
 
 /// Parses a privacy key name.
@@ -180,6 +299,13 @@ fn require<'a>(args: &'a [String], name: &str) -> Result<&'a str, Error> {
     flag(args, name).ok_or_else(|| format!("missing {name}").into())
 }
 
+/// Returns the `--limit` value, or `default`.
+fn limit(args: &[String], default: i32) -> i32 {
+    flag(args, "--limit")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(default)
+}
+
 fn print_help() {
     println!(
         "rtd-tg {} - non-GUI Telegram client",
@@ -188,7 +314,7 @@ fn print_help() {
     println!();
     println!("Usage: rtd-tg <command>");
     println!();
-    println!("Commands:");
+    println!("Auth:");
     println!("  login sendcode --phone P        Send a login code");
     println!("  login code --phone P --hash H --code C [--password PW]");
     println!("  login bot --token T             Authorize a bot");
@@ -196,7 +322,15 @@ fn print_help() {
     println!("  logout                          Log out and delete the session");
     println!("  sessions [revoke --hash H]      List or terminate authorizations");
     println!("  privacy get --key K             Read a privacy setting");
-    println!("  config                          Print the resolved configuration");
-    println!("  version                         Print the version");
-    println!("  help                            Print this help");
+    println!();
+    println!("Read:");
+    println!("  resolve <peer>                  Resolve a peer");
+    println!("  dialogs [--limit N]             List dialogs");
+    println!("  history <peer> [--topic ID] [--limit N]");
+    println!("  topics <peer> [--limit N]       List forum topics");
+    println!("  search <peer> <query> [--limit N]");
+    println!("  search-global <query> [--limit N]");
+    println!("  mentions <peer> [--limit N]     Unread mentions");
+    println!();
+    println!("  config / version / help");
 }

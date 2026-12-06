@@ -22,12 +22,12 @@
 
 ## 3. Read core (M2)
 
-- [ ] 3.1 Implement peer addressing (username, `t.me` link, numeric id, phone, self) with a persistent peer/alias cache; verify a unit test resolves each form to an `InputPeer`
-- [ ] 3.2 Implement dialog listing with folder/filter selection and continuation cursors; verify a test over a fake multi-page response pages correctly
-- [ ] 3.3 Implement history for private chat/group/channel and topic history via `messages.getReplies`; verify a test asserts `getReplies` is used when a topic is selected
-- [ ] 3.4 Implement topic listing (`messages.getForumTopics`), drafts, pinned messages, unread (mentions/reactions), and message views; verify each maps through the fake `Invoker`
-- [ ] 3.5 Implement in-chat and global search with filters and cursors; verify a test that global search issues `messages.searchGlobal`
-- [ ] 3.6 Implement the stable record formatting (sender/chat/topic/date/media kind/reply/forward) and verify JSON output snapshots for representative messages
+- [x] 3.1 Implement peer addressing (`@username`, `t.me` link, `me`/self) to `InputPeer` via `contacts.resolveUsername`; verify resolution through the fake `Invoker` (numeric-id/phone resolution and the persistent peer cache deferred)
+- [x] 3.2 Implement dialog listing (`messages.getDialogs`) and the `dialogs` CLI command; verify the built `Method` (server-side cursors/paging deferred to the record-formatting work)
+- [x] 3.3 Implement history for private chat/group/channel and topic history via `messages.getReplies`; verify with `history_uses_get_history` and `topic_history_uses_get_replies`
+- [x] 3.4 Implement topic listing (`messages.getForumTopics`), unread mentions and message views; verify built methods (drafts and pinned messages deferred)
+- [x] 3.5 Implement in-chat (`messages.search`) and global (`messages.searchGlobal`) search; verify `search_uses_the_empty_filter`
+- [ ] 3.6 Implement stable record formatting (sender/chat/topic/date/media kind/reply/forward) so agents get curated JSON instead of raw TL `Debug`
 
 ## 4. Push notifications and session health (M3)
 
