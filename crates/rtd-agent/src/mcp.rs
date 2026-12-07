@@ -64,7 +64,7 @@ fn tools() -> Vec<Value> {
             json!({
                 "name": spec.name,
                 "description": spec.description,
-                "inputSchema": { "type": "object", "properties": {} },
+                "inputSchema": input_schema(spec.name),
                 "annotations": {
                     "readOnlyHint": spec.kind == OpKind::Read,
                     "destructiveHint": spec.kind == OpKind::Destructive,
@@ -72,6 +72,23 @@ fn tools() -> Vec<Value> {
             })
         })
         .collect()
+}
+
+/// Builds a tool's JSON Schema from its declared arguments.
+fn input_schema(name: &str) -> Value {
+    let mut properties = serde_json::Map::new();
+    let mut required = Vec::new();
+    for (argument, kind, is_required) in crate::schema::tool_args(name) {
+        properties.insert((*argument).to_owned(), kind.schema());
+        if *is_required {
+            required.push(Value::String((*argument).to_owned()));
+        }
+    }
+    let mut schema = json!({ "type": "object", "properties": properties });
+    if !required.is_empty() {
+        schema["required"] = Value::Array(required);
+    }
+    schema
 }
 
 /// Handles a `tools/call` request.
@@ -131,6 +148,25 @@ mod tests {
         let response = handle_with(&request).expect("response");
         let tools = response["result"]["tools"].as_array().expect("tools");
         assert!(tools.iter().any(|tool| tool["name"] == "help.getConfig"));
+    }
+
+    #[test]
+    fn tools_list_populates_input_schemas() {
+        let request = json!({ "jsonrpc": "2.0", "id": 6, "method": "tools/list" });
+        let response = handle_with(&request).expect("response");
+        let tools = response["result"]["tools"].as_array().expect("tools");
+        let send = tools
+            .iter()
+            .find(|tool| tool["name"] == "messages.sendMessage")
+            .expect("sendMessage tool");
+        let properties = &send["inputSchema"]["properties"];
+        assert_eq!(properties["peer"]["type"], "string");
+        assert_eq!(properties["schedule"]["type"], "integer");
+        let required = send["inputSchema"]["required"]
+            .as_array()
+            .expect("required");
+        assert!(required.iter().any(|value| value == "peer"));
+        assert!(!required.iter().any(|value| value == "schedule"));
     }
 
     #[test]

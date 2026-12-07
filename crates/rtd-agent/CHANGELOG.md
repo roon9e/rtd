@@ -66,6 +66,9 @@
 - Proxy egress timeouts: the SOCKS5 connect and handshake are bounded (20s), so a dead proxy or
   region fails fast instead of hanging a tool call indefinitely; curated records skip
   empty/service messages instead of emitting `null`.
+- MCP tool input schemas: every tool now publishes a JSON Schema of its arguments (name, JSON
+  type, required) via `rtd_agent::schema::tool_args`, so an agent can call a tool in one step
+  without discovering raw TL methods.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

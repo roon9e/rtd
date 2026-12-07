@@ -22,6 +22,7 @@ pub mod proxy;
 pub mod records;
 pub mod runtime;
 pub mod schedule;
+pub mod schema;
 
 #[cfg(test)]
 mod testkit;
