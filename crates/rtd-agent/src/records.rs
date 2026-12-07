@@ -46,7 +46,11 @@ pub fn message_records(object: &Object) -> Value {
     Value::Array(
         messages
             .iter()
-            .map(|message| message_record(message, &names))
+            .filter_map(|message| {
+                let record = message_record(message, &names);
+                // Skip service/empty entries rather than emitting `null`.
+                (!record.is_null()).then_some(record)
+            })
             .collect(),
     )
 }
@@ -240,6 +244,23 @@ mod tests {
     #[test]
     fn non_message_pages_render_as_an_empty_list() {
         let object = rtd_tg::Object::Bool(Box::new(rtd_tg::Bool::BoolTrue));
+        assert_eq!(message_records(&object), json!([]));
+    }
+
+    #[test]
+    fn empty_messages_are_skipped() {
+        use rtd_tg::{Message, MessagesMessages, Object};
+
+        let object = Object::MessagesMessages(Box::new(MessagesMessages::Messages {
+            messages: vec![Message::MessageEmpty {
+                flags: 0,
+                id: 7,
+                peer_id: None,
+            }],
+            topics: Vec::new(),
+            chats: Vec::new(),
+            users: Vec::new(),
+        }));
         assert_eq!(message_records(&object), json!([]));
     }
 }

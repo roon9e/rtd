@@ -63,6 +63,9 @@
   `tg://privatepost?channel=..&post=..` parse and resolve as a peer target anywhere a peer is
   accepted (the access hash is looked up from the account's dialogs); `messages.fromLink` /
   `message-link` fetches the exact post a link points at as a curated record.
+- Proxy egress timeouts: the SOCKS5 connect and handshake are bounded (20s), so a dead proxy or
+  region fails fast instead of hanging a tool call indefinitely; curated records skip
+  empty/service messages instead of emitting `null`.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

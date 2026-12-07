@@ -10,7 +10,8 @@
 //! (`SOCKS5_PROXY`, then `RTD_AGENT_PROXY`).
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
+use std::time::Duration;
 
 use crate::Result;
 
@@ -19,6 +20,10 @@ pub const PROXY_ENV: &str = "SOCKS5_PROXY";
 
 /// The environment variable checked second for a proxy.
 pub const AGENT_PROXY_ENV: &str = "RTD_AGENT_PROXY";
+
+/// Bounds the TCP connect and SOCKS handshake to the proxy, so a dead proxy or
+/// region fails fast instead of hanging a caller indefinitely.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// A parsed SOCKS5 proxy endpoint.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,13 +107,28 @@ fn normalize_address(raw: &str) -> Result<String> {
 
 /// Connects to `target` through the SOCKS5 `proxy`, returning the ready stream.
 ///
+/// The TCP connect and SOCKS handshake are bounded by [`CONNECT_TIMEOUT`]; the
+/// returned stream has the timeouts cleared for long-lived use.
+///
 /// # Errors
 ///
-/// Returns an I/O error when the proxy cannot be reached or rejects the request.
+/// Returns an I/O error when the proxy cannot be reached or rejects the request,
+/// or after [`CONNECT_TIMEOUT`] when it does not answer.
 pub fn connect(target: &str, proxy: &Proxy) -> std::io::Result<TcpStream> {
-    let mut stream = TcpStream::connect(&proxy.address)?;
+    let address = proxy
+        .address
+        .to_socket_addrs()?
+        .next()
+        .ok_or_else(|| invalid("proxy address did not resolve"))?;
+    let mut stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?;
     stream.set_nodelay(true)?;
-    handshake(&mut stream, target, proxy)?;
+    stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+    stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
+    let result = handshake(&mut stream, target, proxy);
+    // The stream is long-lived once framed; drop the handshake timeouts.
+    stream.set_read_timeout(None)?;
+    stream.set_write_timeout(None)?;
+    result?;
     Ok(stream)
 }
 
