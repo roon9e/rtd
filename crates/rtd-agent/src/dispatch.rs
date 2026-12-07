@@ -39,6 +39,9 @@ fn dispatch(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<Stri
         return serde_json::to_string_pretty(&crate::records::message_records(&object))
             .map_err(|error| error.to_string());
     }
+    if tool == "messages.fromLink" {
+        return message_from_link(args, invoker);
+    }
     let object = run(tool, args, invoker)?;
     Ok(rtd_client::json::format(&object))
 }
@@ -64,6 +67,21 @@ fn flood_wait_seconds(message: &str) -> Option<u32> {
         .collect::<String>()
         .parse()
         .ok()
+}
+
+/// Resolves a private-post link and returns the referenced message as curated
+/// records.
+fn message_from_link(args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
+    let target = str_arg(args, "link")?;
+    let post = rtd_client::parse_private_post(&target)
+        .ok_or_else(|| format!("not a private-post link: {target:?}"))?;
+    let post_id = post
+        .post_id
+        .ok_or_else(|| "private-post link has no message id".to_owned())?;
+    let object = ops::messages_from_link(invoker, post.channel_id, post_id)
+        .map_err(|error| error.to_string())?;
+    serde_json::to_string_pretty(&crate::records::message_records(&object))
+        .map_err(|error| error.to_string())
 }
 
 /// Invokes an arbitrary method from named JSON, rendering a named-JSON result
@@ -1169,16 +1187,7 @@ fn saved_gift(args: &Value) -> Result<InputSavedStarGift, String> {
 
 /// Resolves a peer argument (`me`, `@username`, or a `t.me` link).
 fn peer(args: &Value, key: &str, invoker: &mut impl Invoker) -> Result<InputPeer, String> {
-    let target = str_arg(args, key)?;
-    if target == "me" || target == "self" {
-        return Ok(InputPeer::InputPeerSelf);
-    }
-    let username = target.strip_prefix('@').unwrap_or(&target);
-    let username = username
-        .strip_prefix("https://t.me/")
-        .or_else(|| username.strip_prefix("t.me/"))
-        .unwrap_or(username);
-    ops::resolve_username(invoker, username).map_err(|error| error.to_string())
+    peer_target(&str_arg(args, key)?, invoker)
 }
 
 /// Resolves a notification-peer argument.
@@ -1256,12 +1265,21 @@ fn users_arg(
     Ok(users)
 }
 
-/// Resolves a peer target string.
+/// Resolves a peer target string (`me`, a username, or a `t.me` link, including
+/// a private-post link).
 fn peer_target(target: &str, invoker: &mut impl Invoker) -> Result<InputPeer, String> {
     if target == "me" || target == "self" {
         return Ok(InputPeer::InputPeerSelf);
     }
+    if let Some(post) = rtd_client::parse_private_post(target) {
+        return ops::resolve_private_channel(invoker, post.channel_id)
+            .map_err(|error| error.to_string());
+    }
     let username = target.strip_prefix('@').unwrap_or(target);
+    let username = username
+        .strip_prefix("https://t.me/")
+        .or_else(|| username.strip_prefix("t.me/"))
+        .unwrap_or(username);
     ops::resolve_username(invoker, username).map_err(|error| error.to_string())
 }
 
@@ -1629,5 +1647,67 @@ mod tests {
         )
         .expect("dispatch");
         assert_eq!(text.trim(), "[]");
+    }
+
+    /// An invoker that answers dialogs, then records the follow-up call.
+    struct LinkFake {
+        seen: Option<Method>,
+    }
+
+    impl Invoker for LinkFake {
+        fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
+            if matches!(method, Method::MessagesGetDialogs(_)) {
+                return Ok(crate::testkit::dialogs_with_channel(2_941_121_338, 7));
+            }
+            self.seen = Some(method);
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+    }
+
+    #[test]
+    fn peer_resolves_a_private_post_link() {
+        use rtd_tg::InputPeer;
+
+        let mut fake = LinkFake { seen: None };
+        super::call(
+            "messages.getHistory",
+            &json!({"peer": "https://t.me/c/2941121338/179705"}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        match fake.seen {
+            Some(Method::MessagesGetHistory(request)) => assert_eq!(
+                *request.peer,
+                InputPeer::InputPeerChannel {
+                    channel_id: 2_941_121_338,
+                    access_hash: 7,
+                }
+            ),
+            other => panic!("expected messages.getHistory, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn from_link_fetches_and_renders_records() {
+        let mut fake = LinkFake { seen: None };
+        let text = super::call(
+            "messages.fromLink",
+            &json!({"link": "t.me/c/2941121338/179705"}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        assert_eq!(text.trim(), "[]");
+        assert!(matches!(fake.seen, Some(Method::ChannelsGetMessages(_))));
+    }
+
+    #[test]
+    fn from_link_rejects_a_postless_link() {
+        let mut fake = LinkFake { seen: None };
+        let result = super::call(
+            "messages.fromLink",
+            &json!({"link": "t.me/c/2941121338"}),
+            &mut fake,
+        );
+        assert!(result.is_err());
     }
 }

@@ -31,6 +31,18 @@ pub enum DeeplinkError {
     Invalid(&'static str),
 }
 
+/// A parsed private-post deep link to a chat that has no public username.
+///
+/// These carry the channel's raw numeric id (the corresponding peer is
+/// `-100<channel_id>`), which is not resolvable by username.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PrivatePost {
+    /// The raw channel id.
+    pub channel_id: i64,
+    /// The referenced message (post) id, when the link names one.
+    pub post_id: Option<i32>,
+}
+
 /// The web hosts recognised as Telegram deep links.
 const WEB_HOSTS: [&str; 3] = ["t.me", "telegram.me", "telegram.dog"];
 
@@ -60,6 +72,75 @@ pub fn parse(url: &str) -> Result<Deeplink, DeeplinkError> {
 #[must_use]
 pub fn is_deeplink_like(url: &str) -> bool {
     parse(url).is_ok()
+}
+
+/// Parses a private-post deep link, if `url` is one.
+///
+/// Recognises the `t.me/c/<channel_id>[/<post_id>]` web form (with or without a
+/// scheme, on any [`WEB_HOSTS`] host), the bare `c/<channel_id>[/<post_id>]` path
+/// form produced by stripping a link's host, and the
+/// `tg://privatepost?channel=<channel_id>&post=<post_id>` scheme form. Returns
+/// `None` for anything else, including the username and invite forms handled by
+/// [`parse`].
+#[must_use]
+pub fn parse_private_post(url: &str) -> Option<PrivatePost> {
+    let url = url.trim();
+    if let Some(rest) = url
+        .strip_prefix("tg://")
+        .or_else(|| url.strip_prefix("tg:"))
+    {
+        return parse_tg_private_post(rest);
+    }
+    for prefix in ["https://", "http://"] {
+        if let Some(rest) = url.strip_prefix(prefix) {
+            return parse_web_private_post(rest);
+        }
+    }
+    parse_web_private_post(url)
+}
+
+/// Parses a `tg:privatepost` link body.
+fn parse_tg_private_post(rest: &str) -> Option<PrivatePost> {
+    let (path, query) = match rest.split_once('?') {
+        Some((path, query)) => (path, query),
+        None => return None,
+    };
+    if path.trim_start_matches('/') != "privatepost" {
+        return None;
+    }
+    let parameters = parse_query(query);
+    let channel_id = parameters.get("channel")?.parse().ok()?;
+    let post_id = parameters.get("post").and_then(|post| post.parse().ok());
+    Some(PrivatePost {
+        channel_id,
+        post_id,
+    })
+}
+
+/// Parses a `t.me/c/<channel_id>[/<post_id>]` link body (with or without host).
+fn parse_web_private_post(rest: &str) -> Option<PrivatePost> {
+    let path = match rest.split_once('/') {
+        Some((host, path))
+            if WEB_HOSTS.iter().any(|known| {
+                host.split(':')
+                    .next()
+                    .unwrap_or(host)
+                    .eq_ignore_ascii_case(known)
+            }) =>
+        {
+            path
+        }
+        _ => rest,
+    };
+    let path = path.strip_prefix("c/")?;
+    let path = path.split(['?', '#']).next().unwrap_or(path);
+    let mut segments = path.trim_end_matches('/').split('/');
+    let channel_id = segments.next()?.parse().ok()?;
+    let post_id = segments.next().and_then(|post| post.parse().ok());
+    Some(PrivatePost {
+        channel_id,
+        post_id,
+    })
 }
 
 /// Parses a `tg:` link body (for example `resolve?domain=durov`).
@@ -192,6 +273,55 @@ mod tests {
         assert_eq!(
             parse("tg://resolve"),
             Err(DeeplinkError::Invalid("resolve without domain"))
+        );
+    }
+
+    #[test]
+    fn parses_private_post_links() {
+        use super::{PrivatePost, parse_private_post};
+
+        assert_eq!(
+            parse_private_post("https://t.me/c/2941121338/179705"),
+            Some(PrivatePost {
+                channel_id: 2_941_121_338,
+                post_id: Some(179_705),
+            })
+        );
+        assert_eq!(
+            parse_private_post("t.me/c/2941121338/179705?single"),
+            Some(PrivatePost {
+                channel_id: 2_941_121_338,
+                post_id: Some(179_705),
+            })
+        );
+        assert_eq!(
+            parse_private_post("https://t.me/c/2941121338"),
+            Some(PrivatePost {
+                channel_id: 2_941_121_338,
+                post_id: None,
+            })
+        );
+        assert_eq!(
+            parse_private_post("tg://privatepost?channel=2941121338&post=179705"),
+            Some(PrivatePost {
+                channel_id: 2_941_121_338,
+                post_id: Some(179_705),
+            })
+        );
+    }
+
+    #[test]
+    fn private_post_parsing_ignores_other_links() {
+        use super::parse_private_post;
+
+        assert_eq!(parse_private_post("https://t.me/durov"), None);
+        assert_eq!(parse_private_post("https://t.me/+AbCdEf"), None);
+        assert_eq!(parse_private_post("https://example.com/c/1/2"), None);
+        assert_eq!(parse_private_post("tg://resolve?domain=durov"), None);
+        // The username parser still rejects the `c/` form.
+        assert_eq!(
+            parse("https://t.me/c/2941121338/179705"),
+            Err(DeeplinkError::NotADeeplink)
         );
     }
 }

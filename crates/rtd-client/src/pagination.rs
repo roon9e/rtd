@@ -1023,7 +1023,7 @@ impl Query for BlockedIter {
 }
 
 /// Extracts dialogs, users and chats from a page.
-fn extract_dialogs(page: MessagesDialogs) -> (Vec<Dialog>, Vec<User>, Vec<Chat>) {
+pub(crate) fn extract_dialogs(page: MessagesDialogs) -> (Vec<Dialog>, Vec<User>, Vec<Chat>) {
     match page {
         MessagesDialogs::Dialogs {
             dialogs,
@@ -1042,7 +1042,7 @@ fn extract_dialogs(page: MessagesDialogs) -> (Vec<Dialog>, Vec<User>, Vec<Chat>)
 }
 
 /// Converts a `Peer` to an `InputPeer` using the page's users and chats.
-fn input_peer(peer: &Peer, users: &[User], chats: &[Chat]) -> Option<InputPeer> {
+pub(crate) fn input_peer(peer: &Peer, users: &[User], chats: &[Chat]) -> Option<InputPeer> {
     match peer {
         Peer::PeerUser { user_id } => users.iter().find_map(|user| match user {
             User::User {

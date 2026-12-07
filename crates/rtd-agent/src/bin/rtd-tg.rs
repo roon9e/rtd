@@ -57,6 +57,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("dialogs") => dialogs(&args[1..]),
         Some("history") => history(&args[1..]),
         Some("records") => records(&args[1..]),
+        Some("message-link") => message_link(&args[1..]),
         Some("topics") => topics(&args[1..]),
         Some("search") => search(&args[1..]),
         Some("search-global") => search_global(&args[1..]),
@@ -224,10 +225,14 @@ fn connect() -> Result<Account, Error> {
     Account::connect_with(credentials, config.session_path, config.dc, proxy)
 }
 
-/// Returns an [`InputPeer`] for `target` (self, `@username`, or a `t.me` link).
+/// Returns an [`InputPeer`] for `target` (self, `@username`, a `t.me` link, or a
+/// private-post link).
 fn input_peer(account: &mut Account, target: &str) -> Result<InputPeer, Error> {
     if target == "me" || target == "self" {
         return Ok(InputPeer::InputPeerSelf);
+    }
+    if let Some(post) = rtd_client::parse_private_post(target) {
+        return Ok(ops::resolve_private_channel(account, post.channel_id)?);
     }
     Ok(ops::resolve_username(account, username_of(target))?)
 }
@@ -564,6 +569,21 @@ fn records(args: &[String]) -> Result<(), Error> {
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
     let object = ops::get_history(&mut account, peer, limit)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&rtd_agent::records::message_records(&object))?
+    );
+    Ok(())
+}
+
+/// `message-link <link>` — fetch the message a private-post link points at.
+fn message_link(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or("usage: rtd-tg message-link <link>")?;
+    let post = rtd_client::parse_private_post(target)
+        .ok_or_else(|| format!("not a private-post link: {target:?}"))?;
+    let post_id = post.post_id.ok_or("private-post link has no message id")?;
+    let mut account = connect()?;
+    let object = ops::messages_from_link(&mut account, post.channel_id, post_id)?;
     println!(
         "{}",
         serde_json::to_string_pretty(&rtd_agent::records::message_records(&object))?
@@ -2868,6 +2888,7 @@ fn print_help() {
     println!("  dialogs [--limit N]             List dialogs");
     println!("  history <peer> [--topic ID] [--limit N]");
     println!("  records <peer> [--limit N]      Curated message records");
+    println!("  message-link <link>             Fetch a private-post link's message");
     println!("  topics <peer> [--limit N]       List forum topics");
     println!("  search <peer> <query> [--limit N]");
     println!("  search-global <query> [--limit N]");

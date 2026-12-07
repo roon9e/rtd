@@ -7,13 +7,19 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use rtd_tg::{
-    Chat as TgChat, ContactsResolveUsername, InputPeer, Method, Object, Peer, Updates,
-    User as TgUser,
+    Chat as TgChat, ContactsResolveUsername, Dialog, InputPeer, MessagesGetDialogs, Method, Object,
+    Peer, Updates, User as TgUser,
 };
 
 use crate::client::Client;
 use crate::error::{Error, Result};
 use crate::transport::Transport;
+
+/// Dialog page size used by [`PeerManager::resolve_private_channel`].
+const DIALOG_PAGE: i32 = 100;
+
+/// Maximum dialog pages scanned when resolving a private channel.
+const MAX_DIALOG_PAGES: usize = 20;
 
 /// A storage key identifying a peer entity.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -461,6 +467,82 @@ impl PeerManager {
             .insert(username.to_owned(), peer);
         Ok(peer)
     }
+
+    /// Returns the channel entity for `channel_id`, caching `users` and `chats`
+    /// first; `None` when neither carries the channel or it has no access hash.
+    pub fn channel_from_entities(
+        &self,
+        channel_id: i64,
+        users: &[TgUser],
+        chats: &[TgChat],
+    ) -> Option<ResolvedPeer> {
+        self.cache_entities(users, chats);
+        self.get_by_id(PeerKind::Channel, channel_id)
+    }
+
+    /// Resolves a private channel id to its entity, using the cache when present
+    /// and otherwise populating it from the account's dialogs
+    /// (`messages.getDialogs`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a transport, crypto, decode or RPC error, or [`Error::Unexpected`]
+    /// when the account has no dialog for the channel, or the server answers with
+    /// an unexpected constructor.
+    pub fn resolve_private_channel<T: Transport>(
+        &self,
+        client: &mut Client<T>,
+        channel_id: i64,
+    ) -> Result<ResolvedPeer> {
+        if let Some(peer) = self.get_by_id(PeerKind::Channel, channel_id) {
+            return Ok(peer);
+        }
+        let mut offset_id = 0;
+        let mut offset_date = 0;
+        let mut offset_peer = InputPeer::InputPeerEmpty;
+        for _ in 0..MAX_DIALOG_PAGES {
+            let query = Method::MessagesGetDialogs(Box::new(MessagesGetDialogs {
+                flags: 0,
+                exclude_pinned: false,
+                folder_id: None,
+                offset_date,
+                offset_id,
+                offset_peer: Box::new(offset_peer.clone()),
+                limit: DIALOG_PAGE,
+                hash: 0,
+            }));
+            let (dialogs, users, chats) = match client.invoke(query)? {
+                Object::MessagesDialogs(page) => crate::pagination::extract_dialogs(*page),
+                other => {
+                    return Err(Error::Unexpected(format!(
+                        "messages.getDialogs returned unexpected constructor {:#010x}",
+                        other.type_id()
+                    )));
+                }
+            };
+            if let Some(peer) = self.channel_from_entities(channel_id, &users, &chats) {
+                return Ok(peer);
+            }
+            let next = match dialogs.last() {
+                Some(Dialog::Dialog {
+                    peer, top_message, ..
+                }) => crate::pagination::input_peer(peer, &users, &chats)
+                    .map(|input| (*top_message, input)),
+                _ => None,
+            };
+            match next {
+                Some((top_message, input)) if dialogs.len() >= DIALOG_PAGE as usize => {
+                    offset_id = top_message;
+                    offset_date = 0;
+                    offset_peer = input;
+                }
+                _ => break,
+            }
+        }
+        Err(Error::Unexpected(format!(
+            "no dialog found for private channel {channel_id}"
+        )))
+    }
 }
 
 #[cfg(test)]
@@ -622,5 +704,94 @@ mod tests {
         };
         assert_eq!(manager.get_by_id(PeerKind::User, 7), Some(refreshed));
         assert_eq!(manager.get("alice"), Some(refreshed));
+    }
+
+    /// Builds a minimal `Chat::Channel` with the given identity fields set.
+    fn tg_channel(id: i64, access_hash: Option<i64>) -> rtd_tg::Chat {
+        rtd_tg::Chat::Channel {
+            flags: 0,
+            creator: false,
+            left: false,
+            broadcast: false,
+            verified: false,
+            megagroup: false,
+            restricted: false,
+            signatures: false,
+            min: false,
+            scam: false,
+            has_link: false,
+            has_geo: false,
+            slowmode_enabled: false,
+            call_active: false,
+            call_not_empty: false,
+            fake: false,
+            gigagroup: false,
+            noforwards: false,
+            join_to_send: false,
+            join_request: false,
+            forum: false,
+            flags2: 0,
+            stories_hidden: false,
+            stories_hidden_min: false,
+            stories_unavailable: false,
+            signature_profiles: false,
+            autotranslation: false,
+            broadcast_messages_allowed: false,
+            monoforum: false,
+            forum_tabs: false,
+            in_news: false,
+            forum_sidebar: false,
+            id,
+            access_hash,
+            title: String::new(),
+            username: None,
+            photo: Box::new(rtd_tg::ChatPhoto::ChatPhotoEmpty),
+            date: 0,
+            restriction_reason: None,
+            admin_rights: None,
+            banned_rights: None,
+            default_banned_rights: None,
+            participants_count: None,
+            usernames: None,
+            stories_max_id: None,
+            color: None,
+            profile_color: None,
+            emoji_status: None,
+            level: None,
+            subscription_until_date: None,
+            bot_verification_icon: None,
+            send_paid_messages_stars: None,
+            linked_monoforum_id: None,
+            linked_community_id: None,
+            pinned_msg_id: None,
+        }
+    }
+
+    #[test]
+    fn channel_from_entities_finds_and_caches() {
+        use super::{PeerKind, PeerManager, ResolvedPeer};
+
+        let manager = PeerManager::new();
+        let found = manager.channel_from_entities(
+            2_941_121_338,
+            &[],
+            &[tg_channel(2_941_121_338, Some(7))],
+        );
+        assert_eq!(
+            found,
+            Some(ResolvedPeer::Channel {
+                channel_id: 2_941_121_338,
+                access_hash: 7,
+            })
+        );
+        // The channel is now cached under its id.
+        assert_eq!(manager.get_by_id(PeerKind::Channel, 2_941_121_338), found);
+
+        // A channel with no access hash and an absent channel resolve to `None`.
+        assert_eq!(manager.channel_from_entities(99, &[], &[]), None);
+        assert_eq!(
+            manager.channel_from_entities(5, &[], &[tg_channel(5, None)]),
+            None
+        );
     }
 }

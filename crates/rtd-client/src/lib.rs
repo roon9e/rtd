@@ -67,7 +67,7 @@ pub use dcs::{
     DataCenter, DnsConfig, DnsError, Endpoint, Migration, Protocol, Resolver, StaticResolver,
     migrate_plan, migrate_target, parse_dns_config,
 };
-pub use deeplink::{Deeplink, DeeplinkError};
+pub use deeplink::{Deeplink, DeeplinkError, PrivatePost, parse_private_post};
 pub use downloader::Downloader;
 pub use entity::{EntityBuilder, EntityKind, parse_html, parse_markdown, utf16_len};
 pub use env::{ApiCredentials, api_credentials_from_env, parse_api_credentials};

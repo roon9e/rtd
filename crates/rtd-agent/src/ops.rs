@@ -10,13 +10,14 @@ use rtd_client::message::{RequestBuilder, build_send_media, dice_media};
 use rtd_tg::UpdatesGetDifference;
 use rtd_tg::{
     AccountGetAuthorizations, AccountGetPrivacy, AccountResetAuthorization, AccountSetPrivacy,
-    AuthLogOut, Chat, ContactsResolveUsername, HelpGetConfig, InputMedia, InputMessage, InputPeer,
-    InputPrivacyKey, InputPrivacyRule, InputReplyTo, MessagesDeleteMessages, MessagesEditMessage,
-    MessagesFilter, MessagesForwardMessages, MessagesGetDialogs, MessagesGetForumTopics,
-    MessagesGetHistory, MessagesGetMessages, MessagesGetMessagesViews, MessagesGetReplies,
-    MessagesGetUnreadMentions, MessagesReadHistory, MessagesSaveDraft, MessagesSearch,
-    MessagesSearchGlobal, MessagesSendReaction, MessagesSetTyping, MessagesUpdatePinnedMessage,
-    Method, Object, Peer, Reaction, SendMessageAction, User,
+    AuthLogOut, Chat, ContactsResolveUsername, Dialog, HelpGetConfig, InputMedia, InputMessage,
+    InputPeer, InputPrivacyKey, InputPrivacyRule, InputReplyTo, MessagesDeleteMessages,
+    MessagesDialogs, MessagesEditMessage, MessagesFilter, MessagesForwardMessages,
+    MessagesGetDialogs, MessagesGetForumTopics, MessagesGetHistory, MessagesGetMessages,
+    MessagesGetMessagesViews, MessagesGetReplies, MessagesGetUnreadMentions, MessagesReadHistory,
+    MessagesSaveDraft, MessagesSearch, MessagesSearchGlobal, MessagesSendReaction,
+    MessagesSetTyping, MessagesUpdatePinnedMessage, Method, Object, Peer, Reaction,
+    SendMessageAction, User,
 };
 use rtd_tg::{
     AccountGetBusinessChatLinks, AccountGetConnectedBots, AccountResolveBusinessChatLink,
@@ -57,11 +58,11 @@ use rtd_tg::{
 };
 use rtd_tg::{
     ChannelParticipantsFilter, ChannelsCreateChannel, ChannelsDeleteChannel, ChannelsEditAdmin,
-    ChannelsEditBanned, ChannelsEditTitle, ChannelsGetAdminLog, ChannelsGetParticipants,
-    ChannelsJoinChannel, ChannelsLeaveChannel, ChannelsToggleForum, ChannelsToggleSlowMode,
-    ChatAdminRights, ChatBannedRights, FoldersEditPeerFolders, InputChannel, InputDialogPeer,
-    InputFolderPeer, InputUser, MessagesCreateChat, MessagesDeleteHistory,
-    MessagesMarkDialogUnread,
+    ChannelsEditBanned, ChannelsEditTitle, ChannelsGetAdminLog, ChannelsGetMessages,
+    ChannelsGetParticipants, ChannelsJoinChannel, ChannelsLeaveChannel, ChannelsToggleForum,
+    ChannelsToggleSlowMode, ChatAdminRights, ChatBannedRights, FoldersEditPeerFolders,
+    InputChannel, InputDialogPeer, InputFolderPeer, InputUser, MessagesCreateChat,
+    MessagesDeleteHistory, MessagesMarkDialogUnread,
 };
 use rtd_tg::{
     ChannelsEditPhoto, InputChatPhoto, InputFile, MessagesEditChatPhoto, PhotosUploadProfilePhoto,
@@ -3505,6 +3506,11 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Read,
         },
         OpSpec {
+            name: "messages.fromLink",
+            description: "Fetch the message a private-post link points at",
+            kind: OpKind::Read,
+        },
+        OpSpec {
             name: "messages.getReplies",
             description: "Read a forum topic's messages",
             kind: OpKind::Read,
@@ -4440,6 +4446,127 @@ fn input_peer(peer: &Peer, users: &[User], chats: &[Chat]) -> Result<InputPeer> 
     })
 }
 
+/// Dialog page size used when resolving a private channel.
+const DIALOG_PAGE: i32 = 100;
+
+/// Maximum dialog pages scanned when resolving a private channel.
+const MAX_DIALOG_PAGES: usize = 20;
+
+/// Resolves a private channel id to an `InputPeerChannel` by scanning the
+/// account's dialogs (`messages.getDialogs`).
+///
+/// # Errors
+///
+/// Returns the invoker's error, or an error when no dialog carries the channel.
+pub fn resolve_private_channel(invoker: &mut impl Invoker, channel_id: i64) -> Result<InputPeer> {
+    let mut offset_peer = InputPeer::InputPeerEmpty;
+    let mut offset_id = 0;
+    let mut offset_date = 0;
+    for _ in 0..MAX_DIALOG_PAGES {
+        let object = invoker.invoke(Method::MessagesGetDialogs(Box::new(MessagesGetDialogs {
+            flags: 0,
+            exclude_pinned: false,
+            folder_id: None,
+            offset_date,
+            offset_id,
+            offset_peer: Box::new(offset_peer.clone()),
+            limit: DIALOG_PAGE,
+            hash: 0,
+        })))?;
+        let (dialogs, chats, users) = dialogs_page(&object);
+        if let Some(peer) = channel_input_peer(chats, channel_id) {
+            return Ok(peer);
+        }
+        let next = dialogs.last().and_then(|dialog| match dialog {
+            Dialog::Dialog {
+                peer, top_message, ..
+            } => input_peer(peer, users, chats)
+                .ok()
+                .map(|input| (*top_message, input)),
+            _ => None,
+        });
+        match next {
+            Some((top_message, input)) if dialogs.len() >= DIALOG_PAGE as usize => {
+                offset_id = top_message;
+                offset_date = 0;
+                offset_peer = input;
+            }
+            _ => break,
+        }
+    }
+    Err(rtd_client::Error::Unexpected(format!(
+        "no dialog found for private channel {channel_id}"
+    )))
+}
+
+/// Extracts the dialogs, chats and users from a `messages.getDialogs` result.
+fn dialogs_page(object: &Object) -> (&[Dialog], &[Chat], &[User]) {
+    let Object::MessagesDialogs(page) = object else {
+        return (&[], &[], &[]);
+    };
+    match page.as_ref() {
+        MessagesDialogs::Dialogs {
+            dialogs,
+            chats,
+            users,
+            ..
+        }
+        | MessagesDialogs::DialogsSlice {
+            dialogs,
+            chats,
+            users,
+            ..
+        } => (dialogs, chats, users),
+        MessagesDialogs::DialogsNotModified { .. } => (&[], &[], &[]),
+    }
+}
+
+/// Finds an `InputPeerChannel` for `channel_id` in a dialog page's chats.
+fn channel_input_peer(chats: &[Chat], channel_id: i64) -> Option<InputPeer> {
+    chats.iter().find_map(|chat| match chat {
+        Chat::Channel {
+            id,
+            access_hash: Some(access_hash),
+            ..
+        } if *id == channel_id => Some(InputPeer::InputPeerChannel {
+            channel_id,
+            access_hash: *access_hash,
+        }),
+        _ => None,
+    })
+}
+
+/// Fetches a channel post by id (`channels.getMessages`), resolving the channel's
+/// access hash from the account's dialogs.
+///
+/// # Errors
+///
+/// Returns the invoker's error, or an error when the channel cannot be resolved.
+pub fn messages_from_link(
+    invoker: &mut impl Invoker,
+    channel_id: i64,
+    post_id: i32,
+) -> Result<Object> {
+    let peer = resolve_private_channel(invoker, channel_id)?;
+    let InputPeer::InputPeerChannel {
+        channel_id,
+        access_hash,
+    } = peer
+    else {
+        return Err(rtd_client::Error::Unexpected(format!(
+            "resolved peer for channel {channel_id} is not a channel"
+        )));
+    };
+    let channel = InputChannel::InputChannel {
+        channel_id,
+        access_hash,
+    };
+    invoker.invoke(Method::ChannelsGetMessages(Box::new(ChannelsGetMessages {
+        channel: Box::new(channel),
+        id: vec![InputMessage::InputMessageID { id: post_id }],
+    })))
+}
+
 /// Lists dialogs (`messages.getDialogs`).
 ///
 /// # Errors
@@ -4869,6 +4996,76 @@ mod tests {
         let mut fake = Fake { seen: None };
         let _ = super::get_password(&mut fake).expect("invoke");
         assert!(matches!(fake.seen, Some(Method::AccountGetPassword(_))));
+    }
+
+    /// An invoker that answers every call with a dialogs page carrying one channel.
+    struct DialogsFake;
+
+    impl Invoker for DialogsFake {
+        fn invoke(&mut self, _method: Method) -> Result<Object> {
+            Ok(crate::testkit::dialogs_with_channel(2_941_121_338, 7))
+        }
+    }
+
+    #[test]
+    fn resolve_private_channel_finds_the_channel_in_dialogs() {
+        let mut fake = DialogsFake;
+        let peer = super::resolve_private_channel(&mut fake, 2_941_121_338).expect("resolve");
+        assert_eq!(
+            peer,
+            InputPeer::InputPeerChannel {
+                channel_id: 2_941_121_338,
+                access_hash: 7,
+            }
+        );
+    }
+
+    #[test]
+    fn resolve_private_channel_errors_when_absent() {
+        let mut fake = DialogsFake;
+        assert!(super::resolve_private_channel(&mut fake, 123).is_err());
+    }
+
+    /// An invoker that answers dialogs, then records the follow-up call.
+    struct LinkFake {
+        seen: Option<Method>,
+    }
+
+    impl Invoker for LinkFake {
+        fn invoke(&mut self, method: Method) -> Result<Object> {
+            if matches!(method, Method::MessagesGetDialogs(_)) {
+                return Ok(crate::testkit::dialogs_with_channel(2_941_121_338, 7));
+            }
+            self.seen = Some(method);
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+    }
+
+    #[test]
+    fn messages_from_link_fetches_the_post_by_id() {
+        use rtd_tg::InputMessage;
+
+        let mut fake = LinkFake { seen: None };
+        let _ = super::messages_from_link(&mut fake, 2_941_121_338, 179_705).expect("fetch");
+        match fake.seen {
+            Some(Method::ChannelsGetMessages(request)) => {
+                match request.channel.as_ref() {
+                    rtd_tg::InputChannel::InputChannel {
+                        channel_id,
+                        access_hash,
+                    } => {
+                        assert_eq!(*channel_id, 2_941_121_338);
+                        assert_eq!(*access_hash, 7);
+                    }
+                    other => panic!("expected inputChannel, got {other:?}"),
+                }
+                assert_eq!(
+                    request.id,
+                    vec![InputMessage::InputMessageID { id: 179_705 }]
+                );
+            }
+            other => panic!("expected channels.getMessages, got {other:?}"),
+        }
     }
 
     /// An invoker that answers `account.getPassword` with an empty state.

@@ -23,7 +23,7 @@ cargo build -p rtd-agent
 
 - **Auth** — `login sendcode|code|bot|qr`, `login import-telethon`/`import-tdata`, `me`, `logout`,
   `sessions [revoke]`, `privacy get`, `password`/`password-settings`/`set-password`/`remove-password`.
-- **Read** — `resolve`, `dialogs`, `history`, `records`, `topics`, `search`, `search-global`,
+- **Read** — `resolve`, `dialogs`, `history`, `records`, `message-link`, `topics`, `search`, `search-global`,
   `mentions`, `unread-summary`.
 - **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
   `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`, `send-scheduled`/
@@ -64,6 +64,11 @@ rtd-tg me
 # Read (raw vs curated)
 rtd-tg history @somegroup --topic 12 --limit 30
 rtd-tg records @somegroup --limit 10  # {id, date_iso, peer, from, text, media, reply, forward}
+
+# Private chats with no username: a t.me/c/<id>/<post> link works as any <peer>…
+rtd-tg records https://t.me/c/2941121338/179705 --limit 5
+# …and message-link fetches the exact post the link points at.
+rtd-tg message-link https://t.me/c/2941121338/179705
 
 # Write
 rtd-tg send @alice "hello" --silent

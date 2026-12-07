@@ -59,6 +59,10 @@
 - Robustness and records: flood-wait errors surface as structured `{"retry_after":N}`, the MCP
   server reconnects after a transport error, and `records`/`messages.records` render curated
   message JSON (id, ISO-8601 date, names, media kind, reply, forward).
+- Private chat links: `t.me/c/<channel_id>[/<post_id>]` and
+  `tg://privatepost?channel=..&post=..` parse and resolve as a peer target anywhere a peer is
+  accepted (the access hash is looked up from the account's dialogs); `messages.fromLink` /
+  `message-link` fetches the exact post a link points at as a curated record.
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/
@@ -79,5 +83,9 @@
 - `rtd-client::mux::MuxClient`: a multiplexed client with a background reader thread, a pending
   request map, ack flushing and `bad_server_salt` recovery, so updates are delivered without a
   pending call and calls do not block the receive path.
+- `rtd-client::deeplink::parse_private_post`/`PrivatePost` and
+  `PeerManager::resolve_private_channel`/`channel_from_entities`: additive parsing and
+  cache-then-dialogs resolution of a private channel id, without changing the existing
+  `Deeplink` API.
 - `rtd-client::transport::{connect_tcp_split, SplitConnection, ConnectionClose}` for a plain split
   connection.

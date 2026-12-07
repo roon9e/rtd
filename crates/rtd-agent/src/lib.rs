@@ -23,6 +23,9 @@ pub mod records;
 pub mod runtime;
 pub mod schedule;
 
+#[cfg(test)]
+mod testkit;
+
 /// The crate-wide boxed error type.
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
