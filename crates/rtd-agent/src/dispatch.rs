@@ -7,9 +7,9 @@
 use serde_json::Value;
 
 use rtd_tg::{
-    InputChannel, InputEncryptedChat, InputEncryptedFile, InputGroupCall, InputNotifyPeer,
-    InputPeer, InputPhoneCall, InputSavedStarGift, InputStickerSet, InputUser,
-    PhoneCallDiscardReason,
+    BotCommand, BotMenuButton, InputChannel, InputEncryptedChat, InputEncryptedFile,
+    InputGroupCall, InputMedia, InputNotifyPeer, InputPeer, InputPhoneCall, InputPrivacyRule,
+    InputSavedStarGift, InputStickerSet, InputUser, PhoneCallDiscardReason,
 };
 
 use crate::ops::{self, Invoker};
@@ -978,6 +978,127 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 file,
             ))
         }
+        "messages.sendMedia" => {
+            let peer = peer(args, "peer", invoker)?;
+            let emoticon = str_arg(args, "emoticon")?;
+            call0(ops::send_dice(invoker, peer, &emoticon))
+        }
+        "stories.sendStory" => {
+            let target = if args.get("peer").is_some() {
+                peer(args, "peer", invoker)?
+            } else {
+                InputPeer::InputPeerSelf
+            };
+            let media = InputMedia::InputMediaDocumentExternal {
+                flags: 0,
+                spoiler: false,
+                url: str_arg(args, "url")?,
+                ttl_seconds: None,
+                video_cover: None,
+                video_timestamp: None,
+            };
+            let caption = opt_str(args, "caption").unwrap_or_default();
+            let privacy = vec![InputPrivacyRule::InputPrivacyValueAllowAll];
+            call0(ops::send_story(
+                invoker,
+                target,
+                media,
+                &caption,
+                opt_i32(args, "period"),
+                privacy,
+            ))
+        }
+        "messages.requestEncryption" => {
+            let user = user(args, "user", invoker)?;
+            let g_a = rtd_client::json::base64_decode(&str_arg(args, "g_a")?)
+                .ok_or("g_a must be base64")?;
+            call0(ops::request_encryption(
+                invoker,
+                user,
+                i32_arg(args, "random_id", 0),
+                g_a,
+            ))
+        }
+        "messages.acceptEncryption" => {
+            let peer = InputEncryptedChat {
+                chat_id: i32_arg(args, "chat_id", 0),
+                access_hash: i64_arg(args, "access_hash", 0),
+            };
+            let g_b = rtd_client::json::base64_decode(&str_arg(args, "g_b")?)
+                .ok_or("g_b must be base64")?;
+            call0(ops::accept_encryption(
+                invoker,
+                peer,
+                g_b,
+                i64_arg(args, "key_fingerprint", 0),
+            ))
+        }
+        "messages.sendEncrypted" => {
+            let peer = InputEncryptedChat {
+                chat_id: i32_arg(args, "chat_id", 0),
+                access_hash: i64_arg(args, "access_hash", 0),
+            };
+            let data = rtd_client::json::base64_decode(&str_arg(args, "data")?)
+                .ok_or("data must be base64")?;
+            call0(ops::send_encrypted(
+                invoker,
+                peer,
+                i64_arg(args, "random_id", 0),
+                data,
+            ))
+        }
+        "messages.sendEncryptedService" => {
+            let peer = InputEncryptedChat {
+                chat_id: i32_arg(args, "chat_id", 0),
+                access_hash: i64_arg(args, "access_hash", 0),
+            };
+            let data = rtd_client::json::base64_decode(&str_arg(args, "data")?)
+                .ok_or("data must be base64")?;
+            call0(ops::send_encrypted_service(
+                invoker,
+                peer,
+                i64_arg(args, "random_id", 0),
+                data,
+            ))
+        }
+        "messages.sendVote" => {
+            let peer = peer(args, "peer", invoker)?;
+            let options = base64_list(args, "options")?;
+            call0(ops::send_vote(
+                invoker,
+                peer,
+                i32_arg(args, "msg_id", 0),
+                options,
+            ))
+        }
+        "bots.setBotCommands" => {
+            let commands = bot_commands(args)?;
+            call0(ops::set_bot_commands(invoker, commands))
+        }
+        "bots.setBotMenuButton" => {
+            let user = user(args, "user", invoker)?;
+            let kind = str_arg(args, "kind")?;
+            let button = match kind.as_str() {
+                "commands" => BotMenuButton::BotMenuButtonCommands,
+                "default" => BotMenuButton::BotMenuButtonDefault,
+                "url" => BotMenuButton::BotMenuButton {
+                    text: str_arg(args, "text")?,
+                    url: str_arg(args, "url")?,
+                },
+                other => return Err(format!("unknown menu button kind {other:?}")),
+            };
+            call0(ops::set_bot_menu_button(invoker, user, button))
+        }
+        "payments.getStarsRevenueWithdrawalUrl" => {
+            let peer = peer(args, "peer", invoker)?;
+            let password = opt_str(args, "password").unwrap_or_default();
+            call0(ops::withdraw_stars_revenue(
+                invoker,
+                peer,
+                opt_i64(args, "amount"),
+                &password,
+            ))
+        }
         "messages.requestWebView" => {
             let peer = peer(args, "peer", invoker)?;
             let bot = user(args, "bot", invoker)?;
@@ -1301,6 +1422,51 @@ fn peers_arg(
         peers.push(peer_target(target, invoker)?);
     }
     Ok(peers)
+}
+
+/// Parses an array of base64 strings into byte vectors.
+fn base64_list(args: &Value, key: &str) -> Result<Vec<Vec<u8>>, String> {
+    let values = args
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("missing array {key}"))?;
+    let mut out = Vec::with_capacity(values.len());
+    for value in values {
+        let text = value
+            .as_str()
+            .ok_or_else(|| format!("{key} must be an array of base64 strings"))?;
+        out.push(
+            rtd_client::json::base64_decode(text)
+                .ok_or_else(|| format!("{key} entries must be base64"))?,
+        );
+    }
+    Ok(out)
+}
+
+/// Parses a `commands` array of `{command, description}` into `BotCommand`s.
+fn bot_commands(args: &Value) -> Result<Vec<BotCommand>, String> {
+    let values = args
+        .get("commands")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing array commands".to_owned())?;
+    let mut commands = Vec::with_capacity(values.len());
+    for value in values {
+        let command = value
+            .get("command")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "each command needs a command string".to_owned())?;
+        let description = value
+            .get("description")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        commands.push(BotCommand {
+            flags: 0,
+            ephemeral: false,
+            command: command.to_owned(),
+            description: description.to_owned(),
+        });
+    }
+    Ok(commands)
 }
 
 /// Builds a sticker-set reference from `short_name` or `id`.
@@ -1709,5 +1875,52 @@ mod tests {
             &mut fake,
         );
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn send_media_builds_a_dice() {
+        let mut fake = Fake { seen: None };
+        super::call(
+            "messages.sendMedia",
+            &json!({"peer": "me", "emoticon": "🎲"}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    #[test]
+    fn send_vote_decodes_base64_options() {
+        let mut fake = Fake { seen: None };
+        super::call(
+            "messages.sendVote",
+            &json!({"peer": "me", "msg_id": 5, "options": ["Zm9v"]}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        match fake.seen {
+            Some(Method::MessagesSendVote(request)) => {
+                assert_eq!(request.options, vec![b"foo".to_vec()]);
+            }
+            other => panic!("expected messages.sendVote, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn set_bot_commands_builds_the_method() {
+        let mut fake = Fake { seen: None };
+        super::call(
+            "bots.setBotCommands",
+            &json!({"commands": [{"command": "start", "description": "Start"}]}),
+            &mut fake,
+        )
+        .expect("dispatch");
+        match fake.seen {
+            Some(Method::BotsSetBotCommands(request)) => {
+                assert_eq!(request.commands.len(), 1);
+                assert_eq!(request.commands[0].command, "start");
+            }
+            other => panic!("expected bots.setBotCommands, got {other:?}"),
+        }
     }
 }

@@ -69,6 +69,11 @@
 - MCP tool input schemas: every tool now publishes a JSON Schema of its arguments (name, JSON
   type, required) via `rtd_agent::schema::tool_args`, so an agent can call a tool in one step
   without discovering raw TL methods.
+- Wired the ten previously-unhandled tools: `messages.sendMedia` (dice),
+  `stories.sendStory` (URL media), `messages.requestEncryption`/`acceptEncryption`/
+  `sendEncrypted`/`sendEncryptedService`/`sendVote` (secret chat and polls, byte arguments as
+  base64), `bots.setBotCommands`/`setBotMenuButton`, and `payments.getStarsRevenueWithdrawalUrl`
+  (SRP proof built from a password).
 - Notifications, full user and stats: `account.getNotifySettings`/`updateNotifySettings` (mute),
   `users.getFullUser`, and `stats.getBroadcastStats`/`getMegagroupStats`.
 - Invite links and join requests: `messages.exportChatInvite`/`getExportedChatInvites`/

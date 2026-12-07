@@ -2874,6 +2874,23 @@ pub fn get_stars_revenue_withdrawal_url(
     )))
 }
 
+/// Reads a star revenue withdrawal URL (`payments.getStarsRevenueWithdrawalUrl`),
+/// building the SRP proof from `password`.
+///
+/// # Errors
+///
+/// Returns the invoker's error, or a crypto error computing the SRP proof.
+pub fn withdraw_stars_revenue(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    amount: Option<i64>,
+    password: &str,
+) -> Result<Object> {
+    let state = fetch_password_state(invoker)?;
+    let proof = password_proof(&state, password.as_bytes())?;
+    get_stars_revenue_withdrawal_url(invoker, peer, amount, proof)
+}
+
 /// Increments a peer's story views (`stories.incrementStoryViews`).
 ///
 /// # Errors
@@ -3552,7 +3569,7 @@ pub fn registry() -> &'static [OpSpec] {
         },
         OpSpec {
             name: "messages.sendMedia",
-            description: "Send dice or other media",
+            description: "Send a dice emoji",
             kind: OpKind::Write,
         },
         OpSpec {
