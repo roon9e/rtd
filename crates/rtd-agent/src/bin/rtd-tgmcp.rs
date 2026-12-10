@@ -81,18 +81,43 @@ impl Invoker for Client {
         let mut handle = self.ensure()?;
         match handle.invoke(method) {
             Ok(object) => Ok(object),
-            Err(error) => {
-                // A non-RPC (transport/decode) error means the connection is
-                // unusable; drop the runtime so the next call reconnects.
-                if !matches!(error, rtd_client::Error::Rpc(_)) {
-                    self.handle = None;
-                    self._runtime = None;
-                    self.attempted = false;
-                    self.notified = false;
-                }
-                Err(error)
-            }
+            Err(error) => Err(self.fail(error)),
         }
+    }
+
+    fn upload_file(&mut self, name: &str, data: &[u8]) -> rtd_client::Result<rtd_tg::InputFile> {
+        let mut handle = self.ensure()?;
+        match handle.upload_file(name, data) {
+            Ok(file) => Ok(file),
+            Err(error) => Err(self.fail(error)),
+        }
+    }
+
+    fn download(
+        &mut self,
+        location: rtd_tg::InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> rtd_client::Result<Vec<u8>> {
+        let mut handle = self.ensure()?;
+        match handle.download(location, size, dc) {
+            Ok(bytes) => Ok(bytes),
+            Err(error) => Err(self.fail(error)),
+        }
+    }
+}
+
+impl Client {
+    /// Drops the runtime on a non-RPC (transport/decode) error so the next
+    /// call reconnects, and returns the error unchanged.
+    fn fail(&mut self, error: rtd_client::Error) -> rtd_client::Error {
+        if !matches!(error, rtd_client::Error::Rpc(_)) {
+            self.handle = None;
+            self._runtime = None;
+            self.attempted = false;
+            self.notified = false;
+        }
+        error
     }
 }
 

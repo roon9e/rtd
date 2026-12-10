@@ -42,6 +42,12 @@ fn dispatch(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<Stri
     if tool == "messages.fromLink" {
         return message_from_link(args, invoker);
     }
+    if tool == "media.download" {
+        let id = i32_arg(args, "id", 0);
+        let path = str_arg(args, "path")?;
+        let bytes = ops::download_media(invoker, id, &path).map_err(|error| error.to_string())?;
+        return Ok(serde_json::json!({ "path": path, "bytes": bytes }).to_string());
+    }
     let object = run(tool, args, invoker)?;
     Ok(rtd_client::json::format(&object))
 }
@@ -959,6 +965,18 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
                 &opt_str(args, "caption").unwrap_or_default(),
             ))
         }
+        "media.sendFile" => {
+            let peer = peer(args, "peer", invoker)?;
+            let path = str_arg(args, "path")?;
+            let caption = opt_str(args, "caption").unwrap_or_default();
+            call0(ops::send_file(
+                invoker,
+                peer,
+                &path,
+                &caption,
+                bool_arg(args, "silent"),
+            ))
+        }
         "messages.sendEncryptedFile" => {
             let peer = InputEncryptedChat {
                 chat_id: i32_arg(args, "chat_id", 0),
@@ -1709,6 +1727,20 @@ mod tests {
             &json!({"method": "help.getConfig", "params": 5}),
             &mut fake,
         );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn media_send_file_rejects_missing_arguments() {
+        let mut fake = Fake { seen: None };
+        let result = super::call("media.sendFile", &json!({}), &mut fake);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn media_download_rejects_a_missing_path() {
+        let mut fake = Fake { seen: None };
+        let result = super::call("media.download", &json!({"id": 1}), &mut fake);
         assert!(result.is_err());
     }
 

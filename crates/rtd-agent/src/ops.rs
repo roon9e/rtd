@@ -6,7 +6,10 @@
 //! render that description (a subcommand or an MCP tool), so they cannot drift.
 
 use rtd_client::Result;
-use rtd_client::message::{RequestBuilder, build_send_media, dice_media};
+use rtd_client::message::{
+    MediaOptions, RequestBuilder, build_send_media, build_send_media_with, dice_media,
+    document_media,
+};
 use rtd_tg::UpdatesGetDifference;
 use rtd_tg::{
     AccountGetAuthorizations, AccountGetPrivacy, AccountResetAuthorization, AccountSetPrivacy,
@@ -65,7 +68,8 @@ use rtd_tg::{
     MessagesDeleteHistory, MessagesMarkDialogUnread,
 };
 use rtd_tg::{
-    ChannelsEditPhoto, InputChatPhoto, InputFile, MessagesEditChatPhoto, PhotosUploadProfilePhoto,
+    ChannelsEditPhoto, DocumentAttribute, InputChatPhoto, InputFile, InputFileLocation,
+    MessagesEditChatPhoto, PhotosUploadProfilePhoto,
 };
 use rtd_tg::{
     ChannelsGetFullChannel, MessagesGetFullChat, MessagesGetMessageEditData, PhotosGetUserPhotos,
@@ -316,7 +320,82 @@ pub fn send_url(
     invoker.invoke(build_send_media(peer, media, caption))
 }
 
-/// Sends a phone contact (`messages.sendMedia` with a contact).
+/// Uploads a local file and sends it to `peer` as a document
+/// (`messages.sendMedia`).
+///
+/// # Errors
+///
+/// Returns an I/O error when `path` cannot be read, an upload error, or the
+/// invoker's error.
+pub fn send_file(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    path: &str,
+    caption: &str,
+    silent: bool,
+) -> Result<Object> {
+    let data = std::fs::read(path)?;
+    let name = std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("file");
+    let file = invoker.upload_file(name, &data)?;
+    let attributes = vec![DocumentAttribute::DocumentAttributeFilename {
+        file_name: name.to_owned(),
+    }];
+    let media = document_media(file, mime_of(name), attributes);
+    let options = MediaOptions {
+        silent,
+        ..MediaOptions::default()
+    };
+    invoker.invoke(build_send_media_with(peer, media, caption, options))
+}
+
+/// Downloads the media of message `msg_id` and writes it to `path`, returning
+/// the number of bytes written.
+///
+/// # Errors
+///
+/// Returns an error when the message is missing or carries no downloadable
+/// media, an I/O error when `path` cannot be written, or the invoker's error.
+pub fn download_media(invoker: &mut impl Invoker, msg_id: i32, path: &str) -> Result<usize> {
+    let object = get_messages(invoker, vec![msg_id])?;
+    let message = first_message(&object)
+        .ok_or_else(|| rtd_client::Error::Unexpected(format!("message {msg_id} not found")))?;
+    let location = crate::media::media_location(message).ok_or_else(|| {
+        rtd_client::Error::Unexpected(format!("message {msg_id} has no downloadable media"))
+    })?;
+    let bytes = invoker.download(location.location, location.size, location.dc)?;
+    std::fs::write(path, &bytes)?;
+    Ok(bytes.len())
+}
+
+/// Returns the first message in a `messages.getMessages` result.
+fn first_message(object: &Object) -> Option<&rtd_tg::Message> {
+    let Object::MessagesMessages(page) = object else {
+        return None;
+    };
+    match page.as_ref() {
+        rtd_tg::MessagesMessages::Messages { messages, .. }
+        | rtd_tg::MessagesMessages::MessagesSlice { messages, .. }
+        | rtd_tg::MessagesMessages::ChannelMessages { messages, .. } => messages.first(),
+        rtd_tg::MessagesMessages::MessagesNotModified { .. } => None,
+    }
+}
+
+/// Guesses a MIME type from a file name's extension.
+fn mime_of(name: &str) -> &'static str {
+    match name.rsplit('.').next().unwrap_or("") {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "mp4" => "video/mp4",
+        "mp3" => "audio/mpeg",
+        "pdf" => "application/pdf",
+        _ => "application/octet-stream",
+    }
+}
 ///
 /// # Errors
 ///
@@ -3446,6 +3525,38 @@ pub trait Invoker {
     fn invoke_result(&mut self, method: Method) -> Result<rtd_client::InvokeResult> {
         self.invoke(method).map(rtd_client::InvokeResult::Object)
     }
+
+    /// Uploads `data` under `name`, returning the file reference to send.
+    ///
+    /// The default reports that file transfer is unsupported, so an invoker
+    /// that only invokes methods still satisfies the trait.
+    ///
+    /// # Errors
+    ///
+    /// Returns an "unsupported" error by default, or the transport, crypto,
+    /// decode or RPC error when implemented.
+    fn upload_file(&mut self, name: &str, data: &[u8]) -> Result<InputFile> {
+        let _ = (name, data);
+        Err(rtd_client::Error::Unexpected(
+            "file upload is not supported by this invoker".to_owned(),
+        ))
+    }
+
+    /// Downloads `size` bytes of `location` from datacenter `dc`.
+    ///
+    /// The default reports that file transfer is unsupported, so an invoker
+    /// that only invokes methods still satisfies the trait.
+    ///
+    /// # Errors
+    ///
+    /// Returns an "unsupported" error by default, or the transport, crypto,
+    /// decode or RPC error when implemented.
+    fn download(&mut self, location: InputFileLocation, size: usize, dc: i32) -> Result<Vec<u8>> {
+        let _ = (location, size, dc);
+        Err(rtd_client::Error::Unexpected(
+            "file download is not supported by this invoker".to_owned(),
+        ))
+    }
 }
 
 /// How an operation affects account state, for safety annotations.
@@ -4176,6 +4287,16 @@ pub fn registry() -> &'static [OpSpec] {
             name: "messages.sendUrl",
             description: "Send media Telegram fetches from a URL",
             kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "media.sendFile",
+            description: "Upload a local file and send it as a document",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "media.download",
+            description: "Download a message's media to a local path",
+            kind: OpKind::Read,
         },
         OpSpec {
             name: "messages.sendEncryptedFile",
@@ -4918,6 +5039,86 @@ mod tests {
         )
         .expect("invoke");
         assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+    }
+
+    /// A fake invoker that uploads a canned file and records the last method.
+    struct UploadFake {
+        seen: Option<Method>,
+    }
+
+    impl Invoker for UploadFake {
+        fn invoke(&mut self, method: Method) -> Result<Object> {
+            self.seen = Some(method);
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+
+        fn upload_file(&mut self, _name: &str, _data: &[u8]) -> Result<rtd_tg::InputFile> {
+            Ok(rtd_tg::InputFile::InputFile {
+                id: 1,
+                parts: 1,
+                name: "file".to_owned(),
+                md5_checksum: String::new(),
+            })
+        }
+    }
+
+    #[test]
+    fn send_file_builds_a_send_media() {
+        let path = std::env::temp_dir().join("rtd-agent-send-file-test.txt");
+        std::fs::write(&path, b"hello").expect("write");
+        let mut fake = UploadFake { seen: None };
+        let _ = super::send_file(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            path.to_str().expect("path"),
+            "caption",
+            false,
+        )
+        .expect("invoke");
+        assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn send_file_rejects_a_missing_path() {
+        let mut fake = UploadFake { seen: None };
+        let missing =
+            std::env::temp_dir().join(format!("rtd-agent-missing-{}.bin", std::process::id()));
+        let result = super::send_file(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            missing.to_str().expect("path"),
+            "",
+            false,
+        );
+        assert!(result.is_err());
+    }
+
+    /// A fake invoker returning a message without downloadable media.
+    struct EmptyMessageFake;
+
+    impl Invoker for EmptyMessageFake {
+        fn invoke(&mut self, _method: Method) -> Result<Object> {
+            Ok(Object::MessagesMessages(Box::new(
+                rtd_tg::MessagesMessages::Messages {
+                    messages: vec![rtd_tg::Message::MessageEmpty {
+                        flags: 0,
+                        id: 1,
+                        peer_id: None,
+                    }],
+                    topics: Vec::new(),
+                    chats: Vec::new(),
+                    users: Vec::new(),
+                },
+            )))
+        }
+    }
+
+    #[test]
+    fn download_media_rejects_a_message_without_media() {
+        let mut fake = EmptyMessageFake;
+        let result = super::download_media(&mut fake, 1, "unused");
+        assert!(result.is_err());
     }
 
     #[test]

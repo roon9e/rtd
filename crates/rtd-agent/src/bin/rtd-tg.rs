@@ -795,25 +795,15 @@ fn reply_to(topic: Option<i32>, reply: Option<i32>) -> Option<InputReplyTo> {
     })
 }
 
-/// `send-file <peer> <path> [--caption C]`.
+/// `send-file <peer> <path> [--caption C] [--silent]`.
 fn send_file(args: &[String]) -> Result<(), Error> {
     let target = first_positional(args).ok_or("usage: rtd-tg send-file <peer> <path>")?;
     let path = positional_at(args, 1).ok_or("usage: rtd-tg send-file <peer> <path>")?;
     let caption = flag(args, "--caption").unwrap_or("");
+    let silent = args.iter().any(|argument| argument == "--silent");
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
-    let data = std::fs::read(path)?;
-    let name = std::path::Path::new(path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("file");
-    let file = account.upload_file(name, &data)?;
-    let attributes = vec![DocumentAttribute::DocumentAttributeFilename {
-        file_name: name.to_owned(),
-    }];
-    let media = rtd_client::message::document_media(file, mime_of(name), attributes);
-    let object = ops::send_media(&mut account, peer, caption, media)?;
-    print_object(&object);
+    print_object(&ops::send_file(&mut account, peer, path, caption, silent)?);
     Ok(())
 }
 
@@ -824,16 +814,8 @@ fn download_media(args: &[String]) -> Result<(), Error> {
         .parse::<i32>()?;
     let path = positional_at(args, 1).ok_or("usage: rtd-tg download-media <msg-id> <path>")?;
     let mut account = connect()?;
-    let object = ops::get_messages(&mut account, vec![msg_id])?;
-    let message = first_message(&object).ok_or("message not found")?;
-    let location = rtd_agent::media::document_location(message)
-        .ok_or("message has no downloadable document")?;
-    let bytes = account.download(location.location, location.size, location.dc)?;
-    std::fs::write(path, &bytes)?;
-    println!(
-        "{}",
-        serde_json::json!({ "path": path, "bytes": bytes.len() })
-    );
+    let bytes = ops::download_media(&mut account, msg_id, path)?;
+    println!("{}", serde_json::json!({ "path": path, "bytes": bytes }));
     Ok(())
 }
 
@@ -931,19 +913,6 @@ fn unread_summary_of(object: &rtd_tg::Object) -> serde_json::Value {
         }));
     }
     serde_json::Value::Array(entries)
-}
-
-/// Returns the first message in a `messages.getMessages` result.
-fn first_message(object: &rtd_tg::Object) -> Option<&rtd_tg::Message> {
-    let rtd_tg::Object::MessagesMessages(page) = object else {
-        return None;
-    };
-    match page.as_ref() {
-        rtd_tg::MessagesMessages::Messages { messages, .. }
-        | rtd_tg::MessagesMessages::MessagesSlice { messages, .. }
-        | rtd_tg::MessagesMessages::ChannelMessages { messages, .. } => messages.first(),
-        rtd_tg::MessagesMessages::MessagesNotModified { .. } => None,
-    }
 }
 
 /// Guesses a MIME type from a file name's extension.

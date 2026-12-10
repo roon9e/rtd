@@ -13,7 +13,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use rtd_client::MuxClient;
-use rtd_tg::{Method, Object, Updates};
+use rtd_tg::{InputFile, InputFileLocation, Method, Object, Updates};
 use tokio::sync::broadcast;
 
 use crate::account::{Account, Credentials};
@@ -61,6 +61,43 @@ pub trait Driver: Send + 'static {
     fn invoke_raw(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
         self.invoke(method).map(rtd_client::InvokeResult::Object)
     }
+
+    /// Uploads `data` under `name`, returning the file reference to send.
+    ///
+    /// The default reports that file transfer is unsupported, so a fake driver
+    /// used in tests can implement only [`Driver::invoke`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an "unsupported" error by default, or the transport, crypto,
+    /// decode or RPC error when implemented.
+    fn upload_file(&mut self, name: &str, data: &[u8]) -> rtd_client::Result<InputFile> {
+        let _ = (name, data);
+        Err(rtd_client::Error::Unexpected(
+            "file transfer is not supported by this driver".to_owned(),
+        ))
+    }
+
+    /// Downloads `size` bytes of `location` from datacenter `dc`.
+    ///
+    /// The default reports that file transfer is unsupported, so a fake driver
+    /// used in tests can implement only [`Driver::invoke`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an "unsupported" error by default, or the transport, crypto,
+    /// decode or RPC error when implemented.
+    fn download(
+        &mut self,
+        location: InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> rtd_client::Result<Vec<u8>> {
+        let _ = (location, size, dc);
+        Err(rtd_client::Error::Unexpected(
+            "file transfer is not supported by this driver".to_owned(),
+        ))
+    }
 }
 
 impl Driver for Account {
@@ -91,12 +128,59 @@ impl Driver for MuxClient {
     }
 }
 
+/// A driver that serves control calls over the multiplexed client and file
+/// transfers over the account connection.
+///
+/// The multiplexed client delivers background updates but speaks a single
+/// datacenter; the account connection is multi-datacenter and implements
+/// uploads and downloads, so the two are split by command kind.
+struct TransferDriver {
+    /// Control and receive path (single datacenter).
+    control: MuxClient,
+    /// Transfer path (multi-datacenter upload/download).
+    transfers: Account,
+}
+
+impl Driver for TransferDriver {
+    fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
+        MuxClient::invoke(&self.control, method)
+    }
+
+    fn invoke_raw(&mut self, method: Method) -> rtd_client::Result<rtd_client::InvokeResult> {
+        MuxClient::invoke_raw(&self.control, method)
+    }
+
+    fn upload_file(&mut self, name: &str, data: &[u8]) -> rtd_client::Result<InputFile> {
+        Account::upload_file(&mut self.transfers, name, data)
+            .map_err(crate::account::into_client_error)
+    }
+
+    fn download(
+        &mut self,
+        location: InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> rtd_client::Result<Vec<u8>> {
+        Account::download(&mut self.transfers, location, size, dc)
+            .map_err(crate::account::into_client_error)
+    }
+}
+
 /// A command for the runtime thread.
 enum Command {
     /// Invoke a method and reply on the given channel.
     Invoke(Method, Sender<rtd_client::Result<Object>>),
     /// Invoke a method and reply with its raw (possibly vector) result.
     InvokeRaw(Method, Sender<rtd_client::Result<rtd_client::InvokeResult>>),
+    /// Upload a file and reply with its input reference.
+    Upload(String, Vec<u8>, Sender<rtd_client::Result<InputFile>>),
+    /// Download a file location and reply with its bytes.
+    Download(
+        InputFileLocation,
+        usize,
+        i32,
+        Sender<rtd_client::Result<Vec<u8>>>,
+    ),
     /// Read one frame without a pending call.
     Poll(Sender<rtd_client::Result<Option<Updates>>>),
     /// Refresh the session salts.
@@ -131,6 +215,40 @@ impl Handle {
             .map_err(|_| rtd_client::Error::Closed)?;
         reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
     }
+
+    /// Uploads `data` under `name` through the runtime thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns the transport, crypto, decode or RPC error, or
+    /// [`rtd_client::Error::Closed`] when the runtime has stopped.
+    pub fn upload_file(&mut self, name: &str, data: &[u8]) -> rtd_client::Result<InputFile> {
+        let (reply_tx, reply_rx) = channel();
+        self.tx
+            .send(Command::Upload(name.to_owned(), data.to_vec(), reply_tx))
+            .map_err(|_| rtd_client::Error::Closed)?;
+        reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
+    }
+
+    /// Downloads `size` bytes of `location` from datacenter `dc` through the
+    /// runtime thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns the transport, crypto, decode or RPC error, or
+    /// [`rtd_client::Error::Closed`] when the runtime has stopped.
+    pub fn download(
+        &mut self,
+        location: InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> rtd_client::Result<Vec<u8>> {
+        let (reply_tx, reply_rx) = channel();
+        self.tx
+            .send(Command::Download(location, size, dc, reply_tx))
+            .map_err(|_| rtd_client::Error::Closed)?;
+        reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
+    }
 }
 
 impl Invoker for Handle {
@@ -148,6 +266,19 @@ impl Invoker for Handle {
             .send(Command::InvokeRaw(method, reply_tx))
             .map_err(|_| rtd_client::Error::Closed)?;
         reply_rx.recv().map_err(|_| rtd_client::Error::Closed)?
+    }
+
+    fn upload_file(&mut self, name: &str, data: &[u8]) -> rtd_client::Result<InputFile> {
+        Handle::upload_file(self, name, data)
+    }
+
+    fn download(
+        &mut self,
+        location: InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> rtd_client::Result<Vec<u8>> {
+        Handle::download(self, location, size, dc)
     }
 }
 
@@ -206,12 +337,18 @@ impl Runtime {
         let handler = updates.clone();
         let join = thread::spawn(move || {
             match crate::account::connect_mux_with(&credentials, path, home_dc, proxy) {
-                Ok(mux) => {
+                Ok((mux, transfers)) => {
                     mux.set_update_handler(move |update| {
                         let _ = handler.send(update);
                     });
                     let _ = ready_tx.send(Ok(()));
-                    serve(mux, &rx);
+                    serve(
+                        TransferDriver {
+                            control: mux,
+                            transfers,
+                        },
+                        &rx,
+                    );
                 }
                 Err(error) => {
                     let _ = ready_tx.send(Err(error));
@@ -271,6 +408,12 @@ fn serve(mut driver: impl Driver, rx: &Receiver<Command>) {
             Command::InvokeRaw(method, reply) => {
                 let _ = reply.send(driver.invoke_raw(method));
             }
+            Command::Upload(name, data, reply) => {
+                let _ = reply.send(driver.upload_file(&name, &data));
+            }
+            Command::Download(location, size, dc, reply) => {
+                let _ = reply.send(driver.download(location, size, dc));
+            }
             Command::Poll(reply) => {
                 let _ = reply.send(driver.poll());
             }
@@ -320,5 +463,59 @@ mod tests {
         let runtime = Runtime::spawn(Ack);
         let mut handle = runtime.handle();
         assert!(handle.poll().expect("poll").is_none());
+    }
+
+    /// A driver that echoes the bytes it is asked to transfer.
+    struct TransferEcho;
+
+    impl Driver for TransferEcho {
+        fn invoke(&mut self, _method: Method) -> rtd_client::Result<Object> {
+            Ok(Object::Bool(Box::new(Bool::BoolTrue)))
+        }
+
+        fn upload_file(
+            &mut self,
+            name: &str,
+            data: &[u8],
+        ) -> rtd_client::Result<rtd_tg::InputFile> {
+            Ok(rtd_tg::InputFile::InputFile {
+                id: i64::try_from(data.len()).expect("len"),
+                parts: 1,
+                name: name.to_owned(),
+                md5_checksum: String::new(),
+            })
+        }
+
+        fn download(
+            &mut self,
+            _location: rtd_tg::InputFileLocation,
+            size: usize,
+            dc: i32,
+        ) -> rtd_client::Result<Vec<u8>> {
+            assert_eq!(dc, 4);
+            Ok(vec![7u8; size])
+        }
+    }
+
+    #[test]
+    fn handle_transfers_through_the_driver() {
+        let runtime = Runtime::spawn(TransferEcho);
+        let mut handle = runtime.handle();
+        let file = handle.upload_file("a.bin", &[1, 2, 3]).expect("upload");
+        match file {
+            rtd_tg::InputFile::InputFile { id, name, .. } => {
+                assert_eq!(id, 3);
+                assert_eq!(name, "a.bin");
+            }
+            _ => panic!("expected a small input file"),
+        }
+        let location = rtd_tg::InputFileLocation::InputDocumentFileLocation {
+            id: 1,
+            access_hash: 2,
+            file_reference: Vec::new(),
+            thumb_size: String::new(),
+        };
+        let bytes = handle.download(location, 5, 4).expect("download");
+        assert_eq!(bytes, vec![7u8; 5]);
     }
 }

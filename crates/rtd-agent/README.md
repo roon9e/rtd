@@ -73,6 +73,8 @@ rtd-tg message-link https://t.me/c/2941121338/179705
 # Write
 rtd-tg send @alice "hello" --silent
 rtd-tg send-file me ./report.pdf
+rtd-tg send-file @alice ./photo.png --caption "look" --silent
+rtd-tg download-media 12345 ./out.pdf
 rtd-tg send-url @alice https://example.com/cat.jpg
 
 # Admin
@@ -106,6 +108,12 @@ Unsolicited updates (`updateWalletState`, `updateStarsBalance`, `messageActionGr
 messages, …) are delivered as `notifications/rtd/update`, so a host script can react to them and
 schedule jobs with `rtd_agent::schedule::Due`. This crate is the capability layer only — the
 "if GRAM received, then send a gift" policy lives in the script.
+
+File transfer is first-class on both surfaces: `media.sendFile` (`peer`, `path`, optional
+`caption`/`silent`) uploads a local file and sends it as a document, and `media.download`
+(`id`, `path`) fetches a message's document or photo and writes it to `path` (routing the transfer
+to the media's datacenter). The `path` is on the machine running the server, so it must be
+readable (send) or writable (download) there.
 
 ## Configuration
 

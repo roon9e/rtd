@@ -447,6 +447,13 @@ pub fn tool_args(name: &str) -> &'static [(&'static str, Arg, bool)] {
             ("as_document", Arg::Bool, false),
             ("caption", Arg::Str, false),
         ],
+        "media.sendFile" => &[
+            ("peer", Arg::Str, true),
+            ("path", Arg::Str, true),
+            ("caption", Arg::Str, false),
+            ("silent", Arg::Bool, false),
+        ],
+        "media.download" => &[("id", Arg::Int, true), ("path", Arg::Str, true)],
         "messages.sendEncryptedFile" => &[
             ("chat_id", Arg::Int, false),
             ("chat_access_hash", Arg::Int, false),
@@ -549,6 +556,18 @@ mod tests {
 
         let link = tool_args("messages.fromLink");
         assert_eq!(link, &[("link", Arg::Str, true)]);
+    }
+
+    #[test]
+    fn file_tools_declare_their_arguments() {
+        let send = tool_args("media.sendFile");
+        assert!(send.contains(&("peer", Arg::Str, true)));
+        assert!(send.contains(&("path", Arg::Str, true)));
+        assert!(send.contains(&("silent", Arg::Bool, false)));
+
+        let download = tool_args("media.download");
+        assert!(download.contains(&("id", Arg::Int, true)));
+        assert!(download.contains(&("path", Arg::Str, true)));
     }
 
     #[test]

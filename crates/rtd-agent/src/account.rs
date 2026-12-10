@@ -669,11 +669,15 @@ pub fn connect_mux(
     session_path: impl Into<PathBuf>,
     home_dc: i32,
 ) -> Result<MuxClient> {
-    connect_mux_with(credentials, session_path, home_dc, None)
+    connect_mux_with(credentials, session_path, home_dc, None).map(|(mux, _)| mux)
 }
 
 /// Connects a multiplexed client over a split transport, optionally through
-/// `proxy`, resuming `session_path`.
+/// `proxy`, resuming `session_path`, and returns it with the account connection
+/// it was built from.
+///
+/// The returned [`Account`] is multi-datacenter and performs file transfers;
+/// the [`MuxClient`] drives control calls and delivers background updates.
 ///
 /// # Errors
 ///
@@ -683,10 +687,9 @@ pub fn connect_mux_with(
     session_path: impl Into<PathBuf>,
     home_dc: i32,
     proxy: Option<Proxy>,
-) -> Result<MuxClient> {
+) -> Result<(MuxClient, Account)> {
     let account = Account::connect_with(credentials.clone(), session_path, home_dc, proxy.clone())?;
     let data = account.session_data();
-    drop(account);
     let resolver = StaticResolver::production();
     let endpoint = resolver
         .resolve(home_dc)
@@ -710,12 +713,35 @@ pub fn connect_mux_with(
     let mux = MuxClient::spawn(read, write, session, rtd_tg::LAYER, move || close.close());
     mux.initialize(init_params(credentials.api_id))
         .map_err(|error| -> Error { Box::new(error) })?;
-    Ok(mux)
+    Ok((mux, account))
 }
 
 impl Invoker for Account {
     fn invoke(&mut self, method: Method) -> rtd_client::Result<Object> {
         Account::invoke(self, method)
+    }
+
+    fn upload_file(&mut self, name: &str, data: &[u8]) -> rtd_client::Result<InputFile> {
+        Account::upload_file(self, name, data).map_err(into_client_error)
+    }
+
+    fn download(
+        &mut self,
+        location: InputFileLocation,
+        size: usize,
+        dc: i32,
+    ) -> rtd_client::Result<Vec<u8>> {
+        Account::download(self, location, size, dc).map_err(into_client_error)
+    }
+}
+
+/// Recovers the typed client error from a boxed one, so an RPC error (for
+/// example a flood wait) reaches the dispatch layer intact instead of becoming
+/// an opaque string.
+pub(crate) fn into_client_error(error: Error) -> rtd_client::Error {
+    match error.downcast::<rtd_client::Error>() {
+        Ok(client) => *client,
+        Err(other) => rtd_client::Error::Unexpected(other.to_string()),
     }
 }
 
