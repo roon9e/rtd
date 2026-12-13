@@ -5,7 +5,10 @@
 //! (`inputRichMessageHTML`/`inputRichMessageMarkdown`), which [`RichMessage`]
 //! exposes directly.
 
-use rtd_tg::{InputRichMessage, PageBlock, PageListItem, RichText};
+use rtd_tg::{
+    InputRichMessage, PageBlock, PageListItem, PageListOrderedItem, PageTableCell, PageTableRow,
+    RichText,
+};
 
 /// Builds a plain rich-text node.
 #[must_use]
@@ -51,6 +54,121 @@ pub fn link(value: RichText, url: impl Into<String>) -> RichText {
 #[must_use]
 pub fn concat(nodes: Vec<RichText>) -> RichText {
     RichText::TextConcat { texts: nodes }
+}
+
+/// Builds an inline math node carrying LaTeX `source` (`textMath`).
+#[must_use]
+pub fn math(source: impl Into<String>) -> RichText {
+    RichText::TextMath {
+        source: source.into(),
+    }
+}
+
+/// Builds a strikethrough rich-text node.
+#[must_use]
+pub fn strike(value: RichText) -> RichText {
+    RichText::TextStrike {
+        text: Box::new(value),
+    }
+}
+
+/// Builds an underlined rich-text node.
+#[must_use]
+pub fn underline(value: RichText) -> RichText {
+    RichText::TextUnderline {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a spoiler rich-text node.
+#[must_use]
+pub fn spoiler(value: RichText) -> RichText {
+    RichText::TextSpoiler {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a highlighted (marked) rich-text node.
+#[must_use]
+pub fn marked(value: RichText) -> RichText {
+    RichText::TextMarked {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a subscript rich-text node.
+#[must_use]
+pub fn subscript(value: RichText) -> RichText {
+    RichText::TextSubscript {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a superscript rich-text node.
+#[must_use]
+pub fn superscript(value: RichText) -> RichText {
+    RichText::TextSuperscript {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a mention rich-text node.
+#[must_use]
+pub fn mention(value: RichText) -> RichText {
+    RichText::TextMention {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a hashtag rich-text node.
+#[must_use]
+pub fn hashtag(value: RichText) -> RichText {
+    RichText::TextHashtag {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a cashtag rich-text node.
+#[must_use]
+pub fn cashtag(value: RichText) -> RichText {
+    RichText::TextCashtag {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a bot-command rich-text node.
+#[must_use]
+pub fn bot_command(value: RichText) -> RichText {
+    RichText::TextBotCommand {
+        text: Box::new(value),
+    }
+}
+
+/// Builds an email rich-text node with its explicit `email` address.
+#[must_use]
+pub fn email(value: RichText, email: impl Into<String>) -> RichText {
+    RichText::TextEmail {
+        text: Box::new(value),
+        email: email.into(),
+    }
+}
+
+/// Builds a phone rich-text node with its explicit `phone` number.
+#[must_use]
+pub fn phone(value: RichText, phone: impl Into<String>) -> RichText {
+    RichText::TextPhone {
+        text: Box::new(value),
+        phone: phone.into(),
+    }
+}
+
+/// Builds an anchor rich-text node that links to `name`.
+#[must_use]
+pub fn anchor(value: RichText, name: impl Into<String>) -> RichText {
+    RichText::TextAnchor {
+        text: Box::new(value),
+        name: name.into(),
+    }
 }
 
 /// Builds a paragraph page block.
@@ -169,6 +287,148 @@ pub fn subheader(value: RichText) -> PageBlock {
 pub fn subtitle(value: RichText) -> PageBlock {
     PageBlock::PageBlockSubtitle {
         text: Box::new(value),
+    }
+}
+
+/// Builds a title page block.
+#[must_use]
+pub fn title(value: RichText) -> PageBlock {
+    PageBlock::PageBlockTitle {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a kicker page block.
+#[must_use]
+pub fn kicker(value: RichText) -> PageBlock {
+    PageBlock::PageBlockKicker {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a display math page block carrying LaTeX `source` (`pageBlockMath`).
+#[must_use]
+pub fn math_block(source: impl Into<String>) -> PageBlock {
+    PageBlock::PageBlockMath {
+        source: source.into(),
+    }
+}
+
+/// Builds a thinking page block.
+#[must_use]
+pub fn thinking(value: RichText) -> PageBlock {
+    PageBlock::PageBlockThinking {
+        text: Box::new(value),
+    }
+}
+
+/// Builds a pull quote page block with a caption.
+#[must_use]
+pub fn pullquote(value: RichText, caption: RichText) -> PageBlock {
+    PageBlock::PageBlockPullquote {
+        text: Box::new(value),
+        caption: Box::new(caption),
+    }
+}
+
+/// Builds an anchor page block targeting `name`.
+#[must_use]
+pub fn anchor_block(name: impl Into<String>) -> PageBlock {
+    PageBlock::PageBlockAnchor { name: name.into() }
+}
+
+/// Builds an author-date page block.
+#[must_use]
+pub fn author_date(author: RichText, published_date: i32) -> PageBlock {
+    PageBlock::PageBlockAuthorDate {
+        author: Box::new(author),
+        published_date,
+    }
+}
+
+/// Builds a monospaced rich-text node for a Markdown table cell that is not a header.
+#[must_use]
+pub fn table_cell(value: RichText) -> PageTableCell {
+    cell(value, false)
+}
+
+/// Builds a header rich-text node for a Markdown table cell.
+#[must_use]
+pub fn table_header(value: RichText) -> PageTableCell {
+    cell(value, true)
+}
+
+/// Builds a table cell, marking it as a header when `header`.
+fn cell(value: RichText, header: bool) -> PageTableCell {
+    PageTableCell {
+        flags: 0,
+        header,
+        align_center: false,
+        align_right: false,
+        valign_middle: false,
+        valign_bottom: false,
+        text: Some(Box::new(value)),
+        colspan: None,
+        rowspan: None,
+    }
+}
+
+/// Builds a table row from cells.
+#[must_use]
+pub fn table_row(cells: Vec<PageTableCell>) -> PageTableRow {
+    PageTableRow { cells }
+}
+
+/// Builds a bordered, striped table page block from rows of cells.
+#[must_use]
+pub fn table(rows: Vec<Vec<RichText>>) -> PageBlock {
+    table_with(rows, true, true)
+}
+
+/// Builds a table page block from rows of cells, with explicit styling.
+#[must_use]
+pub fn table_with(rows: Vec<Vec<RichText>>, bordered: bool, striped: bool) -> PageBlock {
+    let rows = rows
+        .into_iter()
+        .enumerate()
+        .map(|(row, cells)| {
+            let header = row == 0;
+            table_row(cells.into_iter().map(|value| cell(value, header)).collect())
+        })
+        .collect();
+    PageBlock::PageBlockTable {
+        flags: 0,
+        bordered,
+        striped,
+        compact: false,
+        title: Box::new(RichText::TextEmpty),
+        rows,
+    }
+}
+
+/// Builds a text item for a list or ordered list.
+#[must_use]
+pub fn ordered_item(value: RichText) -> PageListOrderedItem {
+    PageListOrderedItem::PageListOrderedItemText {
+        flags: 0,
+        checkbox: false,
+        checked: false,
+        num: None,
+        text: Box::new(value),
+        value: None,
+        type_: None,
+    }
+}
+
+/// Builds an ordered-list page block from items.
+#[must_use]
+pub fn ordered_list(items: Vec<PageListOrderedItem>) -> PageBlock {
+    PageBlock::PageBlockOrderedList {
+        flags: 0,
+        reversed: false,
+        items,
+        start: None,
+        type_: None,
     }
 }
 
@@ -310,6 +570,77 @@ mod tests {
             PageBlock::PageBlockParagraph { text } => {
                 assert!(matches!(**text, RichText::TextBold { .. }));
             }
+            other => panic!("unexpected block: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn builds_math_and_extended_text_nodes() {
+        use super::{
+            anchor, email, marked, math, spoiler, strike, subscript, superscript, underline,
+        };
+
+        assert!(matches!(math("x^2"), RichText::TextMath { source } if source == "x^2"));
+        assert!(matches!(strike(text("s")), RichText::TextStrike { .. }));
+        assert!(matches!(
+            underline(text("u")),
+            RichText::TextUnderline { .. }
+        ));
+        assert!(matches!(spoiler(text("s")), RichText::TextSpoiler { .. }));
+        assert!(matches!(marked(text("m")), RichText::TextMarked { .. }));
+        assert!(matches!(
+            subscript(text("2")),
+            RichText::TextSubscript { .. }
+        ));
+        assert!(matches!(
+            superscript(text("2")),
+            RichText::TextSuperscript { .. }
+        ));
+        assert!(matches!(
+            anchor(text("a"), "top"),
+            RichText::TextAnchor { .. }
+        ));
+        assert!(
+            matches!(email(text("a@b"), "a@b"), RichText::TextEmail { email, .. } if email == "a@b")
+        );
+    }
+
+    #[test]
+    fn builds_math_table_and_ordered_list_blocks() {
+        use super::{math_block, ordered_item, ordered_list, table, table_with, thinking};
+
+        assert!(
+            matches!(math_block("E=mc^2"), PageBlock::PageBlockMath { source } if source == "E=mc^2")
+        );
+        assert!(matches!(
+            thinking(text("hmm")),
+            PageBlock::PageBlockThinking { .. }
+        ));
+        match table(vec![vec![text("A"), text("B")], vec![text("1"), text("2")]]) {
+            PageBlock::PageBlockTable {
+                bordered,
+                striped,
+                rows,
+                ..
+            } => {
+                assert!(bordered && striped);
+                assert_eq!(rows.len(), 2);
+                assert!(rows[0].cells[0].header);
+                assert!(!rows[1].cells[0].header);
+                assert_eq!(rows[0].cells.len(), 2);
+            }
+            other => panic!("unexpected block: {other:?}"),
+        }
+        assert!(matches!(
+            table_with(vec![], false, false),
+            PageBlock::PageBlockTable {
+                bordered: false,
+                striped: false,
+                ..
+            }
+        ));
+        match ordered_list(vec![ordered_item(text("first"))]) {
+            PageBlock::PageBlockOrderedList { items, .. } => assert_eq!(items.len(), 1),
             other => panic!("unexpected block: {other:?}"),
         }
     }

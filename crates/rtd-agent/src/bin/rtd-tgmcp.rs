@@ -64,7 +64,13 @@ impl Client {
                     self.handle = Some(runtime.handle());
                     self._runtime = Some(runtime);
                 }
-                Err(error) => eprintln!("rtd-tgmcp: not connected: {error}"),
+                Err(error) => {
+                    // A failed attempt must not poison the server for its
+                    // lifetime: clear the flag so the next call retries once
+                    // the transport (e.g. the proxy) is reachable again.
+                    self.attempted = false;
+                    eprintln!("rtd-tgmcp: not connected: {error}");
+                }
             }
         }
         let handle = self.handle.clone().ok_or(rtd_client::Error::Closed)?;

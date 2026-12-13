@@ -10,6 +10,7 @@ use rtd_agent::Error;
 use rtd_agent::account::{Account, Credentials, is_password_needed};
 use rtd_agent::config::Config;
 use rtd_agent::ops::{self, SendOptions};
+use rtd_client::rich::RichMessage;
 use rtd_tg::{
     AuthSentCode, DocumentAttribute, InputChannel, InputFile, InputGroupCall, InputNotifyPeer,
     InputPeer, InputPhoneCall, InputPrivacyKey, InputPrivacyRule, InputReplyTo, InputSavedStarGift,
@@ -64,6 +65,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Some("mentions") => mentions(&args[1..]),
         Some("unread-summary") => unread_summary(&args[1..]),
         Some("send") => send(&args[1..]),
+        Some("send-rich") => send_rich(&args[1..]),
         Some("dice") => dice(&args[1..]),
         Some("edit") => edit(&args[1..]),
         Some("delete") => delete(&args[1..]),
@@ -562,13 +564,21 @@ fn history(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// `records <peer> [--limit N]` — read history as curated JSON records.
+/// `records <peer> [--topic ID] [--limit N]` — read history as curated JSON records.
+///
+/// With `--topic`, the forum topic's replies (`messages.getReplies`) are read
+/// instead of the peer's top-level history.
 fn records(args: &[String]) -> Result<(), Error> {
-    let target = first_positional(args).ok_or("usage: rtd-tg records <peer> [--limit N]")?;
+    let target =
+        first_positional(args).ok_or("usage: rtd-tg records <peer> [--topic ID] [--limit N]")?;
     let limit = limit(args, 20);
+    let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
-    let object = ops::get_history(&mut account, peer, limit)?;
+    let object = match topic {
+        Some(topic) => ops::get_replies(&mut account, peer, topic, limit)?,
+        None => ops::get_history(&mut account, peer, limit)?,
+    };
     println!(
         "{}",
         serde_json::to_string_pretty(&rtd_agent::records::message_records(&object))?
@@ -657,6 +667,56 @@ fn send(args: &[String]) -> Result<(), Error> {
     let peer = input_peer(&mut account, target)?;
     let object = ops::send_text(&mut account, peer, text, options)?;
     print_object(&object);
+    Ok(())
+}
+
+/// `send-rich <peer> [--markdown <text> | --html <text> | --markdown-file <path>]`.
+fn send_rich(args: &[String]) -> Result<(), Error> {
+    let target = first_positional(args).ok_or(
+        "usage: rtd-tg send-rich <peer> [--markdown <text> | --html <text> | --markdown-file <path>]",
+    )?;
+    let file = flag(args, "--markdown-file");
+    let markdown = flag(args, "--markdown");
+    let html = flag(args, "--html");
+    let sources =
+        u8::from(file.is_some()) + u8::from(markdown.is_some()) + u8::from(html.is_some());
+    if sources != 1 {
+        return Err("send-rich needs exactly one of --markdown, --html or --markdown-file".into());
+    }
+    if dry_run(
+        "messages.sendRichMessage",
+        serde_json::json!({ "peer": target }),
+    ) {
+        return Ok(());
+    }
+    let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
+    let reply = flag(args, "--reply").and_then(|value| value.parse::<i32>().ok());
+    let options = SendOptions {
+        silent: has_flag(args, "--silent"),
+        no_webpage: has_flag(args, "--no-webpage"),
+        schedule_date: flag(args, "--schedule").and_then(|value| value.parse::<i32>().ok()),
+        reply_to: reply_to(topic, reply),
+    };
+    let mut account = connect()?;
+    let peer = input_peer(&mut account, target)?;
+    if let Some(path) = file {
+        let split = !has_flag(args, "--no-split");
+        let limit = flag(args, "--limit")
+            .and_then(|value| value.parse::<usize>().ok())
+            .unwrap_or(8000);
+        let sent = ops::send_markdown_file(&mut account, peer, path, options, split, limit)?;
+        println!(
+            "{}",
+            serde_json::json!({ "parts": sent.parts, "message_ids": sent.message_ids })
+        );
+        return Ok(());
+    }
+    let rich = match (markdown, html) {
+        (Some(text), _) => RichMessage::markdown(text),
+        (_, Some(text)) => RichMessage::html(text),
+        _ => return Err("send-rich needs a rich source".into()),
+    };
+    print_object(&ops::send_rich(&mut account, peer, rich, options)?);
     Ok(())
 }
 
@@ -2856,7 +2916,7 @@ fn print_help() {
     println!("  resolve <peer>                  Resolve a peer");
     println!("  dialogs [--limit N]             List dialogs");
     println!("  history <peer> [--topic ID] [--limit N]");
-    println!("  records <peer> [--limit N]      Curated message records");
+    println!("  records <peer> [--topic ID] [--limit N]  Curated message records (+attachments)");
     println!("  message-link <link>             Fetch a private-post link's message");
     println!("  topics <peer> [--limit N]       List forum topics");
     println!("  search <peer> <query> [--limit N]");
@@ -2866,6 +2926,9 @@ fn print_help() {
     println!();
     println!("Write:");
     println!("  send <peer> <text> [--topic ID] [--reply ID] [--schedule TS] [--silent]");
+    println!(
+        "  send-rich <peer> [--markdown T | --html T | --markdown-file PATH] [--no-split] [--limit N]"
+    );
     println!("  dice <peer> <emoji>             Send a dice");
     println!("  edit <peer> <id> <text>         Edit a message");
     println!("  delete <id>... [--revoke]       Delete messages");

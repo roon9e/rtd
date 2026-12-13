@@ -25,9 +25,10 @@ cargo build -p rtd-agent
   `sessions [revoke]`, `privacy get`, `password`/`password-settings`/`set-password`/`remove-password`.
 - **Read** — `resolve`, `dialogs`, `history`, `records`, `message-link`, `topics`, `search`, `search-global`,
   `mentions`, `unread-summary`.
-- **Write** — `send`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`, `draft`,
-  `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`, `send-scheduled`/
-  `delete-scheduled`, `send-poll`, `send-geo`, `send-venue`, `send-contact`, `send-url`.
+- **Write** — `send`, `send-rich`, `dice`, `edit`, `delete`, `forward`, `react`, `read`, `typing`,
+  `draft`, `pin`/`unpin`, `send-file`, `download-media`, `scheduled`/`scheduled-ids`,
+  `send-scheduled`/`delete-scheduled`, `send-poll`, `send-geo`, `send-venue`, `send-contact`,
+  `send-url`.
 - **Chats** — `join`, `leave`, `create-group`, `create-channel`, `participants`, `admin-log`,
   `kick`/`unban`, `promote`, `slow-mode`, `forum`, `delete-history`, `archive`/`unarchive`,
   `create-invite`/`invites`/`invite`/`edit-invite`/`revoke-invite`, `join-invite`/`check-invite`,
@@ -72,6 +73,10 @@ rtd-tg message-link https://t.me/c/2941121338/179705
 
 # Write
 rtd-tg send @alice "hello" --silent
+# Rich text: headings, lists, tables and $...$ LaTeX formulas are parsed by the server.
+rtd-tg send-rich @alice --markdown "**Energy** is \$E = mc^2\$"
+# A local Markdown file is sent as rich text, split so a long document stays renderable.
+rtd-tg send-rich me --markdown-file ./report.md
 rtd-tg send-file me ./report.pdf
 rtd-tg send-file @alice ./photo.png --caption "look" --silent
 rtd-tg download-media 12345 ./out.pdf
@@ -114,6 +119,22 @@ File transfer is first-class on both surfaces: `media.sendFile` (`peer`, `path`,
 (`id`, `path`) fetches a message's document or photo and writes it to `path` (routing the transfer
 to the media's datacenter). The `path` is on the machine running the server, so it must be
 readable (send) or writable (download) there.
+
+Rich text is native too. `messages.sendRichMessage` and `messages.editRichMessage` take exactly one
+of `markdown`, `html` or `blocks` (a named-JSON `PageBlock` array) and send a Telegram rich message;
+the server parses Markdown and HTML, so `$...$` becomes an inline formula (`$$...$$` on its own
+lines a display formula) and tables and lists render — no `tl.call` needed. `media.sendMarkdownFile`
+(`peer`, `path`, optional `split`/`limit`) reads a local `.md` file and sends it as one or more rich
+messages, splitting a long document on block boundaries and returning `{parts, message_ids}`.
+
+```console
+# MCP: send a formula-bearing Markdown message
+echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"messages.sendRichMessage",
+  "arguments":{"peer":"me","markdown":"Euler: $e^{i\\pi}+1=0$"}}}' | rtd-tgmcp
+# MCP: render a whole .md file (splitting it if long)
+echo '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"media.sendMarkdownFile",
+  "arguments":{"peer":"me","path":"./report.md"}}}' | rtd-tgmcp
+```
 
 ## Configuration
 

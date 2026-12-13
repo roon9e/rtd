@@ -6,6 +6,7 @@
 
 use serde_json::Value;
 
+use rtd_client::rich::RichMessage;
 use rtd_tg::{
     BotCommand, BotMenuButton, InputChannel, InputEncryptedChat, InputEncryptedFile,
     InputGroupCall, InputMedia, InputNotifyPeer, InputPeer, InputPhoneCall, InputPrivacyRule,
@@ -35,7 +36,11 @@ fn dispatch(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<Stri
     if tool == "messages.records" {
         let peer = peer(args, "peer", invoker)?;
         let limit = i32_arg(args, "limit", 20);
-        let object = ops::get_history(invoker, peer, limit).map_err(|error| error.to_string())?;
+        let object = match opt_i32(args, "topic") {
+            Some(topic) => ops::get_replies(invoker, peer, topic, limit),
+            None => ops::get_history(invoker, peer, limit),
+        }
+        .map_err(|error| error.to_string())?;
         return serde_json::to_string_pretty(&crate::records::message_records(&object))
             .map_err(|error| error.to_string());
     }
@@ -47,6 +52,9 @@ fn dispatch(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<Stri
         let path = str_arg(args, "path")?;
         let bytes = ops::download_media(invoker, id, &path).map_err(|error| error.to_string())?;
         return Ok(serde_json::json!({ "path": path, "bytes": bytes }).to_string());
+    }
+    if tool == "media.sendMarkdownFile" {
+        return send_markdown_file(args, invoker);
     }
     let object = run(tool, args, invoker)?;
     Ok(rtd_client::json::format(&object))
@@ -88,6 +96,67 @@ fn message_from_link(args: &Value, invoker: &mut impl Invoker) -> Result<String,
         .map_err(|error| error.to_string())?;
     serde_json::to_string_pretty(&crate::records::message_records(&object))
         .map_err(|error| error.to_string())
+}
+
+/// Reads a local Markdown file and sends it as rich text, returning the number
+/// of parts and their message ids.
+fn send_markdown_file(args: &Value, invoker: &mut impl Invoker) -> Result<String, String> {
+    let peer = peer(args, "peer", invoker)?;
+    let path = str_arg(args, "path")?;
+    let split = opt_bool(args, "split").unwrap_or(true);
+    let limit = usize::try_from(i32_arg(args, "limit", 8000).max(1)).unwrap_or(8000);
+    let sent = ops::send_markdown_file(invoker, peer, &path, send_options(args), split, limit)
+        .map_err(|error| error.to_string())?;
+    serde_json::to_string_pretty(&serde_json::json!({
+        "path": path,
+        "parts": sent.parts,
+        "message_ids": sent.message_ids,
+    }))
+    .map_err(|error| error.to_string())
+}
+
+/// Builds the send options shared by the text and rich send commands.
+fn send_options(args: &Value) -> ops::SendOptions {
+    ops::SendOptions {
+        silent: bool_arg(args, "silent"),
+        no_webpage: bool_arg(args, "no_webpage"),
+        schedule_date: opt_i32(args, "schedule"),
+        reply_to: reply_to(opt_i32(args, "topic"), opt_i32(args, "reply")),
+    }
+}
+
+/// Builds a rich message from exactly one of `markdown`, `html` or `blocks`.
+fn rich_arg(args: &Value) -> Result<RichMessage, String> {
+    let markdown = opt_str(args, "markdown").filter(|text| !text.is_empty());
+    let html = opt_str(args, "html").filter(|text| !text.is_empty());
+    let blocks = args.get("blocks").filter(|value| !value.is_null());
+    let named =
+        u8::from(markdown.is_some()) + u8::from(html.is_some()) + u8::from(blocks.is_some());
+    if named != 1 {
+        return Err("provide exactly one of markdown, html or blocks".to_owned());
+    }
+    if let Some(text) = markdown {
+        return Ok(RichMessage::markdown(text));
+    }
+    if let Some(text) = html {
+        return Ok(RichMessage::html(text));
+    }
+    let items = blocks
+        .and_then(Value::as_array)
+        .ok_or_else(|| "blocks must be an array of page blocks".to_owned())?;
+    let mut pages = Vec::with_capacity(items.len());
+    for item in items {
+        match rtd_json::decode_object(item).map_err(|error| error.to_string())? {
+            rtd_tg::Object::PageBlock(block) => pages.push(*block),
+            other => {
+                return Err(format!(
+                    "blocks items must be page blocks, got {}",
+                    rtd_client::json::describe(&other)
+                ));
+            }
+        }
+    }
+    Ok(RichMessage::blocks(pages))
 }
 
 /// Invokes an arbitrary method from named JSON, rendering a named-JSON result
@@ -216,19 +285,24 @@ fn run(tool: &str, args: &Value, invoker: &mut impl Invoker) -> Result<rtd_tg::O
         "messages.sendMessage" => {
             let peer = peer(args, "peer", invoker)?;
             let text = str_arg(args, "text")?;
-            let options = ops::SendOptions {
-                silent: bool_arg(args, "silent"),
-                no_webpage: bool_arg(args, "no_webpage"),
-                schedule_date: opt_i32(args, "schedule"),
-                reply_to: reply_to(opt_i32(args, "topic"), opt_i32(args, "reply")),
-            };
-            call0(ops::send_text(invoker, peer, &text, options))
+            call0(ops::send_text(invoker, peer, &text, send_options(args)))
+        }
+        "messages.sendRichMessage" => {
+            let peer = peer(args, "peer", invoker)?;
+            let rich = rich_arg(args)?;
+            call0(ops::send_rich(invoker, peer, rich, send_options(args)))
         }
         "messages.editMessage" => {
             let peer = peer(args, "peer", invoker)?;
             let id = i32_arg(args, "id", 0);
             let text = str_arg(args, "text")?;
             call0(ops::edit_message(invoker, peer, id, &text))
+        }
+        "messages.editRichMessage" => {
+            let peer = peer(args, "peer", invoker)?;
+            let id = i32_arg(args, "id", 0);
+            let rich = rich_arg(args)?;
+            call0(ops::edit_rich(invoker, peer, id, rich))
         }
         "messages.deleteMessages" => {
             let ids = vec_i32(args, "ids")?;
@@ -1716,6 +1790,85 @@ mod tests {
                 assert_eq!(request.random_id, 7);
             }
             other => panic!("expected messages.sendMessage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn send_rich_message_builds_a_rich_send() {
+        let mut fake = Fake { seen: None };
+        super::call(
+            "messages.sendRichMessage",
+            &json!({
+                "peer": "me",
+                "markdown": "hi $x^2$",
+            }),
+            &mut fake,
+        )
+        .expect("dispatch");
+        match fake.seen {
+            Some(Method::MessagesSendMessage(request)) => assert!(request.rich_message.is_some()),
+            other => panic!("expected messages.sendMessage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn send_rich_message_rejects_no_or_two_sources() {
+        let mut fake = Fake { seen: None };
+        assert!(
+            super::call(
+                "messages.sendRichMessage",
+                &json!({"peer": "me"}),
+                &mut fake,
+            )
+            .is_err()
+        );
+        assert!(
+            super::call(
+                "messages.sendRichMessage",
+                &json!({
+                    "peer": "me",
+                    "markdown": "a",
+                    "html": "<b>b</b>",
+                }),
+                &mut fake,
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn edit_rich_message_builds_a_rich_edit() {
+        let mut fake = Fake { seen: None };
+        super::call(
+            "messages.editRichMessage",
+            &json!({
+                "peer": "me",
+                "id": 9,
+                "markdown": "x",
+            }),
+            &mut fake,
+        )
+        .expect("dispatch");
+        match fake.seen {
+            Some(Method::MessagesEditMessage(request)) => {
+                assert!(request.rich_message.is_some());
+                assert_eq!(request.id, 9);
+            }
+            other => panic!("expected messages.editMessage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn rich_arg_decodes_page_blocks() {
+        let message = super::rich_arg(&json!({
+            "blocks": [{"@type": "pageBlockMath", "source": "E=mc^2"}],
+        }))
+        .expect("blocks");
+        match message {
+            rtd_client::rich::RichMessage::Blocks(blocks) => {
+                assert!(matches!(blocks[0], rtd_tg::PageBlock::PageBlockMath { .. }));
+            }
+            other => panic!("expected blocks, got {other:?}"),
         }
     }
 

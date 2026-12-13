@@ -10,6 +10,7 @@ use rtd_client::message::{
     MediaOptions, RequestBuilder, build_send_media, build_send_media_with, dice_media,
     document_media,
 };
+use rtd_client::rich::RichMessage;
 use rtd_tg::UpdatesGetDifference;
 use rtd_tg::{
     AccountGetAuthorizations, AccountGetPrivacy, AccountResetAuthorization, AccountSetPrivacy,
@@ -161,6 +162,236 @@ pub fn send_text(
         builder = builder.reply_to(reply_to);
     }
     invoker.invoke(builder.build())
+}
+
+/// Sends a rich message (`rich`) to `peer` (`messages.sendMessage`).
+///
+/// The plain-text field is left empty; the content travels in the rich
+/// message, which the server parses (for `Markdown`/`Html`) or renders as-is
+/// (for `Blocks`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn send_rich(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    rich: RichMessage,
+    options: SendOptions,
+) -> Result<Object> {
+    let mut builder = RequestBuilder::new(peer, "").rich_message(rich);
+    if options.silent {
+        builder = builder.silent();
+    }
+    if options.no_webpage {
+        builder = builder.no_webpage();
+    }
+    if let Some(date) = options.schedule_date {
+        builder = builder.schedule_date(date);
+    }
+    if let Some(reply_to) = options.reply_to {
+        builder = builder.reply_to(reply_to);
+    }
+    invoker.invoke(builder.build())
+}
+
+/// Edits message `id` in `peer` to the rich message `rich`
+/// (`messages.editMessage`).
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn edit_rich(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    id: i32,
+    rich: RichMessage,
+) -> Result<Object> {
+    invoker.invoke(Method::MessagesEditMessage(Box::new(MessagesEditMessage {
+        flags: 0,
+        no_webpage: false,
+        invert_media: false,
+        peer: Box::new(peer),
+        id,
+        message: None,
+        media: None,
+        reply_markup: None,
+        entities: None,
+        schedule_date: None,
+        schedule_repeat_period: None,
+        quick_reply_shortcut_id: None,
+        rich_message: Some(Box::new(rich.into_input())),
+    })))
+}
+
+/// The outcome of a Markdown-file send: how many messages were sent and their
+/// ids in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RichSend {
+    /// The number of rich messages sent.
+    pub parts: usize,
+    /// The id of each sent message, in order.
+    pub message_ids: Vec<i32>,
+}
+
+/// Reads a local Markdown file and sends it to `peer` as one or more rich
+/// messages (`messages.sendMessage` with `inputRichMessageMarkdown`).
+///
+/// When `split` is set the document is broken on block boundaries so no part
+/// exceeds `limit` characters; a formula is never cut.
+///
+/// # Errors
+///
+/// Returns an I/O error when `path` cannot be read or the invoker's error.
+pub fn send_markdown_file(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    path: &str,
+    options: SendOptions,
+    split: bool,
+    limit: usize,
+) -> Result<RichSend> {
+    let source = std::fs::read_to_string(path)?;
+    let parts = if split {
+        split_markdown(&source, limit)
+    } else {
+        vec![source]
+    };
+    let mut message_ids = Vec::with_capacity(parts.len());
+    for part in &parts {
+        let object = send_rich(
+            invoker,
+            peer.clone(),
+            RichMessage::markdown(part.clone()),
+            options.clone(),
+        )?;
+        message_ids.push(update_message_id(&object).unwrap_or(0));
+    }
+    Ok(RichSend {
+        parts: parts.len(),
+        message_ids,
+    })
+}
+
+/// Returns the message id carried by an updates result, if any.
+fn update_message_id(object: &Object) -> Option<i32> {
+    let Object::Updates(updates) = object else {
+        return None;
+    };
+    let updates = match updates.as_ref() {
+        rtd_tg::Updates::Updates { updates, .. }
+        | rtd_tg::Updates::UpdatesCombined { updates, .. } => updates,
+        _ => return None,
+    };
+    updates.iter().find_map(|update| match update {
+        rtd_tg::Update::UpdateMessageID { id, .. } => Some(*id),
+        _ => None,
+    })
+}
+
+/// Splits `source` into Markdown chunks no longer than `limit` characters.
+///
+/// The document is broken on blank-line block boundaries - so an inline
+/// formula, which cannot span a blank line, is never cut - and a Markdown
+/// table is kept whole unless it alone exceeds `limit`, in which case it is
+/// split by rows with its header repeated on each continuation.
+#[must_use]
+pub fn split_markdown(source: &str, limit: usize) -> Vec<String> {
+    let limit = limit.max(1);
+    let mut pieces = Vec::new();
+    for block in markdown_blocks(source) {
+        if block.chars().count() <= limit || !is_table(&block) {
+            pieces.push(block);
+        } else {
+            pieces.extend(split_table(&block, limit));
+        }
+    }
+    let mut chunks = Vec::new();
+    let mut chunk = String::new();
+    for piece in pieces {
+        if chunk.is_empty() {
+            chunk = piece;
+        } else if chunk.chars().count() + 2 + piece.chars().count() <= limit {
+            chunk.push_str("\n\n");
+            chunk.push_str(&piece);
+        } else {
+            chunks.push(std::mem::take(&mut chunk));
+            chunk = piece;
+        }
+    }
+    if !chunk.is_empty() {
+        chunks.push(chunk);
+    }
+    if chunks.is_empty() {
+        chunks.push(String::new());
+    }
+    chunks
+}
+
+/// Splits `source` into blocks separated by blank lines.
+fn markdown_blocks(source: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in source.lines() {
+        if line.trim().is_empty() {
+            if !current.is_empty() {
+                blocks.push(current.join("\n"));
+                current.clear();
+            }
+        } else {
+            current.push(line);
+        }
+    }
+    if !current.is_empty() {
+        blocks.push(current.join("\n"));
+    }
+    blocks
+}
+
+/// Reports whether a block is a Markdown table (its first line is a row).
+fn is_table(block: &str) -> bool {
+    block
+        .lines()
+        .next()
+        .is_some_and(|line| line.trim_start().starts_with('|'))
+}
+
+/// Reports whether a Markdown table line is its separator (`|---|:--:|`).
+fn is_table_separator(line: &str) -> bool {
+    let line = line.trim();
+    !line.is_empty()
+        && line.starts_with('|')
+        && line.chars().all(|ch| matches!(ch, '|' | '-' | ':' | ' '))
+        && line.contains('-')
+}
+
+/// Splits one oversized Markdown table into chunks with a repeated header.
+fn split_table(block: &str, limit: usize) -> Vec<String> {
+    let lines: Vec<&str> = block.lines().collect();
+    let (prefix, rows) = match lines.as_slice() {
+        [header, separator, rest @ ..] if is_table_separator(separator) => {
+            (format!("{header}\n{separator}"), rest.to_vec())
+        }
+        _ => return vec![block.to_owned()],
+    };
+    let mut chunks = Vec::new();
+    let mut chunk = prefix.clone();
+    let mut body = 0usize;
+    for row in rows {
+        let projected = chunk.chars().count() + 1 + row.chars().count();
+        if body > 0 && projected > limit {
+            chunks.push(std::mem::take(&mut chunk));
+            chunk = prefix.clone();
+            body = 0;
+        }
+        chunk.push('\n');
+        chunk.push_str(row);
+        body += 1;
+    }
+    if body > 0 || chunks.is_empty() {
+        chunks.push(chunk);
+    }
+    chunks
 }
 
 /// Sends a dice with `emoticon` (`messages.sendMedia`).
@@ -3679,6 +3910,11 @@ pub fn registry() -> &'static [OpSpec] {
             kind: OpKind::Write,
         },
         OpSpec {
+            name: "messages.sendRichMessage",
+            description: "Send a rich message from Markdown, HTML or blocks",
+            kind: OpKind::Write,
+        },
+        OpSpec {
             name: "messages.sendMedia",
             description: "Send a dice emoji",
             kind: OpKind::Write,
@@ -3686,6 +3922,11 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "messages.editMessage",
             description: "Edit a message's text",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "messages.editRichMessage",
+            description: "Edit a message to rich Markdown, HTML or blocks",
             kind: OpKind::Write,
         },
         OpSpec {
@@ -4291,6 +4532,11 @@ pub fn registry() -> &'static [OpSpec] {
         OpSpec {
             name: "media.sendFile",
             description: "Upload a local file and send it as a document",
+            kind: OpKind::Write,
+        },
+        OpSpec {
+            name: "media.sendMarkdownFile",
+            description: "Send a local Markdown file as rich text",
             kind: OpKind::Write,
         },
         OpSpec {
@@ -5041,6 +5287,114 @@ mod tests {
         assert!(matches!(fake.seen, Some(Method::MessagesSendMedia(_))));
     }
 
+    #[test]
+    fn send_rich_builds_a_rich_send_message() {
+        use rtd_client::rich::RichMessage;
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::send_rich(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            RichMessage::markdown("hi $x^2$"),
+            super::SendOptions::default(),
+        )
+        .expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesSendMessage(request)) => {
+                assert!(request.rich_message.is_some());
+                assert_eq!(request.message, "");
+            }
+            _ => panic!("expected messages.sendMessage"),
+        }
+    }
+
+    #[test]
+    fn edit_rich_builds_a_rich_edit_message() {
+        use rtd_client::rich::RichMessage;
+        use rtd_tg::{InputPeer, Method};
+
+        let mut fake = Fake { seen: None };
+        let _ = super::edit_rich(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            7,
+            RichMessage::markdown("x"),
+        )
+        .expect("invoke");
+        match fake.seen {
+            Some(Method::MessagesEditMessage(request)) => {
+                assert!(request.rich_message.is_some());
+                assert_eq!(request.message, None);
+                assert_eq!(request.id, 7);
+            }
+            _ => panic!("expected messages.editMessage"),
+        }
+    }
+
+    #[test]
+    fn split_markdown_keeps_a_small_document_whole() {
+        let chunks = super::split_markdown("# Title\n\nBody with $x^2$.", 1000);
+        assert_eq!(chunks, vec!["# Title\n\nBody with $x^2$."]);
+    }
+
+    #[test]
+    fn split_markdown_breaks_on_block_boundaries() {
+        let chunks = super::split_markdown("# A\n\nbody a\n\n# B\n\nbody b", 14);
+        assert_eq!(chunks.len(), 2);
+        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 14));
+        assert!(chunks[0].contains("# A"));
+        assert!(chunks[1].contains("# B"));
+    }
+
+    #[test]
+    fn split_markdown_splits_a_long_table_with_repeated_header() {
+        let mut doc = String::from("| A | B |\n|---|---|\n");
+        for i in 0..20 {
+            doc.push_str(&format!("| row {i} aaaaaaaa | bbbbbbbb |\n"));
+        }
+        let chunks = super::split_markdown(doc.trim_end(), 120);
+        assert!(chunks.len() > 1);
+        for chunk in &chunks {
+            assert!(chunk.starts_with("| A | B |"));
+            assert!(chunk.contains("|---|---|"));
+            assert!(chunk.lines().all(|line| line.starts_with('|')));
+        }
+    }
+
+    #[test]
+    fn send_markdown_file_sends_one_part_per_chunk() {
+        let path = std::env::temp_dir().join("rtd-agent-send-md-test.md");
+        std::fs::write(&path, "# A\n\nbody a\n\n# B\n\nbody b").expect("write");
+        let mut fake = UploadFake { seen: None };
+        let sent = super::send_markdown_file(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            path.to_str().expect("path"),
+            super::SendOptions::default(),
+            true,
+            10,
+        )
+        .expect("send");
+        assert!(sent.parts >= 2);
+        assert_eq!(sent.message_ids.len(), sent.parts);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn send_markdown_file_rejects_a_missing_path() {
+        let mut fake = UploadFake { seen: None };
+        let result = super::send_markdown_file(
+            &mut fake,
+            InputPeer::InputPeerSelf,
+            "rtd-agent-does-not-exist.md",
+            super::SendOptions::default(),
+            true,
+            100,
+        );
+        assert!(result.is_err());
+    }
+
     /// A fake invoker that uploads a canned file and records the last method.
     struct UploadFake {
         seen: Option<Method>,
@@ -5642,5 +5996,8 @@ mod tests {
             Some(OpKind::Destructive)
         );
         assert_eq!(read("account.setPrivacy"), Some(OpKind::Write));
+        assert_eq!(read("messages.sendRichMessage"), Some(OpKind::Write));
+        assert_eq!(read("messages.editRichMessage"), Some(OpKind::Write));
+        assert_eq!(read("media.sendMarkdownFile"), Some(OpKind::Write));
     }
 }

@@ -34,4 +34,16 @@ fn mcp_stdio_initializes_and_lists_tools() {
     assert!(stdout.contains("protocolVersion"), "stdout: {stdout}");
     assert!(stdout.contains("help.getConfig"), "stdout: {stdout}");
     assert!(stdout.contains("tools"), "stdout: {stdout}");
+    assert!(
+        stdout.contains("messages.sendRichMessage"),
+        "stdout: {stdout}"
+    );
+    assert!(
+        stdout.contains("messages.editRichMessage"),
+        "stdout: {stdout}"
+    );
+    assert!(
+        stdout.contains("media.sendMarkdownFile"),
+        "stdout: {stdout}"
+    );
 }

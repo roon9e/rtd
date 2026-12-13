@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use serde_json::{Map, Value, json};
 
 use rtd_tg::{
-    Chat, Message, MessageFwdHeader, MessageMedia, MessageReplyHeader, MessagesMessages, Object,
-    Peer, User,
+    Chat, Document, DocumentAttribute, Message, MessageFwdHeader, MessageMedia, MessageReplyHeader,
+    MessagesMessages, Object, Peer, Photo, User,
 };
 
 /// Renders a `messages.getHistory`/`search`/etc. result as curated records.
@@ -96,6 +96,7 @@ fn message_record(message: &Message, names: &HashMap<i64, String>) -> Value {
         "media".to_owned(),
         json!(media.as_deref().map(media_kind).unwrap_or_default()),
     );
+    record.insert("files".to_owned(), files_record(media.as_deref()));
     record.insert(
         "reply".to_owned(),
         reply_to.as_deref().map(reply_record).unwrap_or(Value::Null),
@@ -146,6 +147,71 @@ fn peer_number(peer: &Peer) -> i64 {
         Peer::PeerChat { chat_id } => *chat_id,
         Peer::PeerChannel { channel_id } => *channel_id,
     }
+}
+
+/// Renders the attachments of a message as a list of file records.
+///
+/// Documents carry the file name (`documentAttributeFilename`), MIME type, size
+/// and file id; photos carry just their id. This is what lets a downstream
+/// index search for `Формулы_2026.docx` rather than only `document`.
+fn files_record(media: Option<&MessageMedia>) -> Value {
+    let Some(media) = media else {
+        return Value::Array(Vec::new());
+    };
+    let mut files = Vec::new();
+    match media {
+        MessageMedia::MessageMediaDocument {
+            document,
+            alt_documents,
+            ..
+        } => {
+            if let Some(entry) = document.as_deref().and_then(document_entry) {
+                files.push(entry);
+            }
+            if let Some(alts) = alt_documents {
+                files.extend(alts.iter().filter_map(document_entry));
+            }
+        }
+        MessageMedia::MessageMediaPhoto { photo, .. } => {
+            if let Some(photo) = photo.as_deref() {
+                files.push(match photo {
+                    Photo::Photo { id, .. } => {
+                        json!({ "kind": "photo", "id": id.to_string() })
+                    }
+                    Photo::PhotoEmpty { id } => json!({ "kind": "photo", "id": id.to_string() }),
+                });
+            }
+        }
+        _ => {}
+    }
+    Value::Array(files)
+}
+
+/// Renders one document as a file record, or `None` for an empty document.
+fn document_entry(document: &Document) -> Option<Value> {
+    let Document::Document {
+        id,
+        mime_type,
+        size,
+        dc_id,
+        attributes,
+        ..
+    } = document
+    else {
+        return None;
+    };
+    let name = attributes.iter().find_map(|attribute| match attribute {
+        DocumentAttribute::DocumentAttributeFilename { file_name } => Some(file_name.clone()),
+        _ => None,
+    });
+    Some(json!({
+        "kind": "document",
+        "name": name,
+        "mime": mime_type,
+        "size": size,
+        "dc_id": dc_id,
+        "id": id.to_string(),
+    }))
 }
 
 /// Maps a media object to a short kind string.

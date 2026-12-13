@@ -56,7 +56,11 @@ pub fn tool_args(name: &str) -> &'static [(&'static str, Arg, bool)] {
         "account.setPrivacy" => &[("key", Arg::Str, true), ("rule", Arg::Str, true)],
         "messages.getDialogs" => &[("limit", Arg::Int, false)],
         "messages.getHistory" => &[("peer", Arg::Str, true), ("limit", Arg::Int, false)],
-        "messages.records" => &[("peer", Arg::Str, true), ("limit", Arg::Int, false)],
+        "messages.records" => &[
+            ("peer", Arg::Str, true),
+            ("topic", Arg::Int, false),
+            ("limit", Arg::Int, false),
+        ],
         "messages.fromLink" => &[("link", Arg::Str, true)],
         "messages.getReplies" => &[
             ("peer", Arg::Str, true),
@@ -82,11 +86,29 @@ pub fn tool_args(name: &str) -> &'static [(&'static str, Arg, bool)] {
             ("topic", Arg::Int, false),
             ("reply", Arg::Int, false),
         ],
+        "messages.sendRichMessage" => &[
+            ("peer", Arg::Str, true),
+            ("markdown", Arg::Str, false),
+            ("html", Arg::Str, false),
+            ("blocks", Arg::Raw, false),
+            ("silent", Arg::Bool, false),
+            ("no_webpage", Arg::Bool, false),
+            ("schedule", Arg::Int, false),
+            ("topic", Arg::Int, false),
+            ("reply", Arg::Int, false),
+        ],
         "messages.sendMedia" => &[("peer", Arg::Str, true), ("emoticon", Arg::Str, true)],
         "messages.editMessage" => &[
             ("peer", Arg::Str, true),
             ("id", Arg::Int, false),
             ("text", Arg::Str, true),
+        ],
+        "messages.editRichMessage" => &[
+            ("peer", Arg::Str, true),
+            ("id", Arg::Int, false),
+            ("markdown", Arg::Str, false),
+            ("html", Arg::Str, false),
+            ("blocks", Arg::Raw, false),
         ],
         "messages.deleteMessages" => &[("ids", Arg::IntArray, true), ("revoke", Arg::Bool, false)],
         "messages.forwardMessages" => &[
@@ -453,6 +475,17 @@ pub fn tool_args(name: &str) -> &'static [(&'static str, Arg, bool)] {
             ("caption", Arg::Str, false),
             ("silent", Arg::Bool, false),
         ],
+        "media.sendMarkdownFile" => &[
+            ("peer", Arg::Str, true),
+            ("path", Arg::Str, true),
+            ("split", Arg::Bool, false),
+            ("limit", Arg::Int, false),
+            ("silent", Arg::Bool, false),
+            ("no_webpage", Arg::Bool, false),
+            ("schedule", Arg::Int, false),
+            ("topic", Arg::Int, false),
+            ("reply", Arg::Int, false),
+        ],
         "media.download" => &[("id", Arg::Int, true), ("path", Arg::Str, true)],
         "messages.sendEncryptedFile" => &[
             ("chat_id", Arg::Int, false),
@@ -556,6 +589,15 @@ mod tests {
 
         let link = tool_args("messages.fromLink");
         assert_eq!(link, &[("link", Arg::Str, true)]);
+
+        let send_rich = tool_args("messages.sendRichMessage");
+        assert!(send_rich.contains(&("markdown", Arg::Str, false)));
+        assert!(send_rich.contains(&("blocks", Arg::Raw, false)));
+        assert!(tool_args("messages.editRichMessage").contains(&("markdown", Arg::Str, false)));
+
+        let send_markdown = tool_args("media.sendMarkdownFile");
+        assert!(send_markdown.contains(&("path", Arg::Str, true)));
+        assert!(send_markdown.contains(&("split", Arg::Bool, false)));
     }
 
     #[test]

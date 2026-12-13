@@ -1,5 +1,6 @@
 # Rust
 /target
+/target-win
 **/*.rs.bk
 
 # OpenSpec local state
