@@ -898,9 +898,12 @@ fn reply_to(topic: Option<i32>, reply: Option<i32>) -> Option<InputReplyTo> {
     if topic.is_none() && reply.is_none() {
         return None;
     }
+    // For a forum topic with no explicit reply, reply to the topic's top message
+    // itself; otherwise `reply_to_msg_id: 0` makes Telegram ignore `top_msg_id`
+    // and the message lands in the General topic.
     Some(InputReplyTo::InputReplyToMessage {
         flags: 0,
-        reply_to_msg_id: reply.unwrap_or(0),
+        reply_to_msg_id: reply.or(topic).unwrap_or(0),
         top_msg_id: topic,
         reply_to_peer_id: None,
         quote_text: None,
