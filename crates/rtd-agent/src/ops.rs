@@ -4975,9 +4975,26 @@ pub fn get_dialogs(invoker: &mut impl Invoker, limit: i32) -> Result<Object> {
 ///
 /// Returns the invoker's error.
 pub fn get_history(invoker: &mut impl Invoker, peer: InputPeer, limit: i32) -> Result<Object> {
+    get_history_page(invoker, peer, 0, limit)
+}
+
+/// Reads one page of a peer's history from `offset_id` (`messages.getHistory`).
+///
+/// `offset_id` is the exclusive upper bound (oldest-first paging walks message
+/// ids downward); `0` starts from the most recent message.
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_history_page(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    offset_id: i32,
+    limit: i32,
+) -> Result<Object> {
     invoker.invoke(Method::MessagesGetHistory(Box::new(MessagesGetHistory {
         peer: Box::new(peer),
-        offset_id: 0,
+        offset_id,
         offset_date: 0,
         add_offset: 0,
         limit,
@@ -4998,10 +5015,27 @@ pub fn get_replies(
     topic_id: i32,
     limit: i32,
 ) -> Result<Object> {
+    get_replies_page(invoker, peer, topic_id, 0, limit)
+}
+
+/// Reads one page of a forum topic's replies (`messages.getReplies`).
+///
+/// `offset_id` pages downward like [`get_history_page`].
+///
+/// # Errors
+///
+/// Returns the invoker's error.
+pub fn get_replies_page(
+    invoker: &mut impl Invoker,
+    peer: InputPeer,
+    topic_id: i32,
+    offset_id: i32,
+    limit: i32,
+) -> Result<Object> {
     invoker.invoke(Method::MessagesGetReplies(Box::new(MessagesGetReplies {
         peer: Box::new(peer),
         msg_id: topic_id,
-        offset_id: 0,
+        offset_id,
         offset_date: 0,
         add_offset: 0,
         limit,

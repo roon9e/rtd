@@ -564,24 +564,71 @@ fn history(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// `records <peer> [--topic ID] [--limit N]` — read history as curated JSON records.
+/// `records <peer> [--topic ID] [--all] [--limit N]` — curated JSON records.
 ///
 /// With `--topic`, the forum topic's replies (`messages.getReplies`) are read
-/// instead of the peer's top-level history.
+/// instead of the peer's top-level history. With `--all`, pages through the
+/// whole history/topic (Telegram caps one call at ~100) until exhausted or
+/// `--limit` messages were collected.
 fn records(args: &[String]) -> Result<(), Error> {
-    let target =
-        first_positional(args).ok_or("usage: rtd-tg records <peer> [--topic ID] [--limit N]")?;
+    let target = first_positional(args)
+        .ok_or("usage: rtd-tg records <peer> [--topic ID] [--all] [--limit N]")?;
     let limit = limit(args, 20);
     let topic = flag(args, "--topic").and_then(|value| value.parse::<i32>().ok());
+    let all = has_flag(args, "--all");
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
-    let object = match topic {
-        Some(topic) => ops::get_replies(&mut account, peer, topic, limit)?,
-        None => ops::get_history(&mut account, peer, limit)?,
-    };
+
+    if !all {
+        let object = match topic {
+            Some(topic) => ops::get_replies(&mut account, peer, topic, limit)?,
+            None => ops::get_history(&mut account, peer, limit)?,
+        };
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rtd_agent::records::message_records(&object))?
+        );
+        return Ok(());
+    }
+
+    let cap = if limit <= 0 { i32::MAX } else { limit };
+    let mut collected: Vec<serde_json::Value> = Vec::new();
+    let mut offset_id = 0i32;
+    loop {
+        let remaining = cap.saturating_sub(collected.len() as i32);
+        if remaining <= 0 {
+            break;
+        }
+        let page = remaining.min(100);
+        let object = match topic {
+            Some(topic) => {
+                ops::get_replies_page(&mut account, peer.clone(), topic, offset_id, page)?
+            }
+            None => ops::get_history_page(&mut account, peer.clone(), offset_id, page)?,
+        };
+        let batch = rtd_agent::records::message_records(&object);
+        let items = batch.as_array().cloned().unwrap_or_default();
+        if items.is_empty() {
+            break;
+        }
+        let oldest = items
+            .iter()
+            .filter_map(|value| value.get("id").and_then(serde_json::Value::as_i64))
+            .min();
+        let short_page = items.len() < page as usize;
+        collected.extend(items);
+        if short_page {
+            break;
+        }
+        match oldest {
+            Some(id) if id > 0 => offset_id = id as i32,
+            _ => break,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+    }
     println!(
         "{}",
-        serde_json::to_string_pretty(&rtd_agent::records::message_records(&object))?
+        serde_json::to_string_pretty(&serde_json::Value::Array(collected))?
     );
     Ok(())
 }
@@ -601,13 +648,24 @@ fn message_link(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// `topics <peer> [--limit N]`.
+/// `topics <peer> [--json] [--limit N]`.
+///
+/// With `--json`, prints curated topic records (`{id, title, top_message, ...}`)
+/// instead of the raw TL dump; the `id` is the `--topic` argument for `records`.
 fn topics(args: &[String]) -> Result<(), Error> {
-    let target = first_positional(args).ok_or("usage: rtd-tg topics <peer> [--limit N]")?;
+    let target =
+        first_positional(args).ok_or("usage: rtd-tg topics <peer> [--json] [--limit N]")?;
     let limit = limit(args, 20);
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
     let object = ops::get_forum_topics(&mut account, peer, limit)?;
+    if has_flag(args, "--json") {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rtd_agent::records::forum_topic_records(&object))?
+        );
+        return Ok(());
+    }
     print_object(&object);
     Ok(())
 }
@@ -1487,17 +1545,53 @@ fn send_inline(args: &[String]) -> Result<(), Error> {
 
 /// `callback <peer> <msg-id>`.
 fn callback(args: &[String]) -> Result<(), Error> {
-    let target = first_positional(args).ok_or("usage: rtd-tg callback <peer> <msg-id>")?;
+    let target = first_positional(args)
+        .ok_or("usage: rtd-tg callback <peer> <msg-id> [--index N | --data BASE64 | --list]")?;
     let msg_id = positional_at(args, 1)
-        .ok_or("usage: rtd-tg callback <peer> <msg-id>")?
+        .ok_or("usage: rtd-tg callback <peer> <msg-id> [--index N | --data BASE64 | --list]")?
         .parse::<i32>()?;
+    let index = flag(args, "--index")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let explicit = flag(args, "--data").and_then(rtd_client::json::base64_decode);
     let mut account = connect()?;
     let peer = input_peer(&mut account, target)?;
+
+    if has_flag(args, "--list") {
+        let object = ops::get_messages(&mut account, vec![msg_id])?;
+        for (position, button) in rtd_agent::records::inline_buttons(&object)
+            .iter()
+            .enumerate()
+        {
+            println!(
+                "[{position}] {} (data {} bytes, url {})",
+                button.text,
+                button.data.as_ref().map_or(0, Vec::len),
+                button.url.as_deref().unwrap_or("-"),
+            );
+        }
+        return Ok(());
+    }
+
+    let data = match explicit {
+        Some(data) => Some(data),
+        None => {
+            let object = ops::get_messages(&mut account, vec![msg_id])?;
+            rtd_agent::records::inline_buttons(&object)
+                .get(index)
+                .and_then(|button| button.data.clone())
+        }
+    };
+    if data.is_none() {
+        return Err(
+            "no callback data: pass --data, or an --index whose button is a callback".into(),
+        );
+    }
     print_object(&ops::request_callback_answer(
         &mut account,
         peer,
         msg_id,
-        None,
+        data,
     )?);
     Ok(())
 }
@@ -2916,9 +3010,9 @@ fn print_help() {
     println!("  resolve <peer>                  Resolve a peer");
     println!("  dialogs [--limit N]             List dialogs");
     println!("  history <peer> [--topic ID] [--limit N]");
-    println!("  records <peer> [--topic ID] [--limit N]  Curated message records (+attachments)");
+    println!("  records <peer> [--topic ID] [--all] [--limit N]  Curated records (+attachments)");
     println!("  message-link <link>             Fetch a private-post link's message");
-    println!("  topics <peer> [--limit N]       List forum topics");
+    println!("  topics <peer> [--json] [--limit N]  List forum topics (curated with --json)");
     println!("  search <peer> <query> [--limit N]");
     println!("  search-global <query> [--limit N]");
     println!("  mentions <peer> [--limit N]");
@@ -2983,7 +3077,7 @@ fn print_help() {
     println!("Bots:");
     println!("  inline-query <bot> <query>      Query an inline bot");
     println!("  send-inline <peer> <qid> <rid>  Send an inline result");
-    println!("  callback <peer> <msg-id>        Press a callback button");
+    println!("  callback <peer> <msg-id> [--index N | --list]  Press an inline button");
     println!(
         "  web-view <peer> <bot> [--url U] [--start S] | simple-web-view <bot> | prolong-web-view <peer> <bot> <qid>"
     );

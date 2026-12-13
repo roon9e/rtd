@@ -11,9 +11,67 @@ use std::collections::HashMap;
 use serde_json::{Map, Value, json};
 
 use rtd_tg::{
-    Chat, Document, DocumentAttribute, Message, MessageFwdHeader, MessageMedia, MessageReplyHeader,
-    MessagesMessages, Object, Peer, Photo, User,
+    Chat, Document, DocumentAttribute, ForumTopic, InlineButtonType, Message, MessageFwdHeader,
+    MessageMedia, MessageReplyHeader, MessagesMessages, Object, Peer, Photo, ReplyMarkup, User,
 };
+
+/// One inline-keyboard button, flattened out of a message page.
+pub struct InlineButton {
+    /// Button label.
+    pub text: String,
+    /// Callback payload, when the button is a callback button.
+    pub data: Option<Vec<u8>>,
+    /// Target URL, when the button is a URL/web-view button.
+    pub url: Option<String>,
+}
+
+/// Flattens the inline buttons of the first message in a page (for `callback`).
+#[must_use]
+pub fn inline_buttons(object: &Object) -> Vec<InlineButton> {
+    let Object::MessagesMessages(page) = object else {
+        return Vec::new();
+    };
+    let messages = match page.as_ref() {
+        MessagesMessages::Messages { messages, .. }
+        | MessagesMessages::MessagesSlice { messages, .. }
+        | MessagesMessages::ChannelMessages { messages, .. } => messages,
+        MessagesMessages::MessagesNotModified { .. } => return Vec::new(),
+    };
+    let mut buttons = Vec::new();
+    for message in messages {
+        let Message::Message {
+            reply_markup: Some(markup),
+            ..
+        } = message
+        else {
+            continue;
+        };
+        let ReplyMarkup::ReplyInlineMarkup { rows, .. } = markup.as_ref() else {
+            continue;
+        };
+        for row in rows {
+            for button in &row.buttons {
+                let mut entry = InlineButton {
+                    text: button.text.clone(),
+                    data: None,
+                    url: None,
+                };
+                match button.type_.as_ref() {
+                    InlineButtonType::InlineButtonTypeCallback { data, .. } => {
+                        entry.data = Some(data.clone());
+                    }
+                    InlineButtonType::InlineButtonTypeUrl { url }
+                    | InlineButtonType::InlineButtonTypeWebView { url } => {
+                        entry.url = Some(url.clone());
+                    }
+                    _ => {}
+                }
+                buttons.push(entry);
+            }
+        }
+    }
+    buttons
+}
 
 /// Renders a `messages.getHistory`/`search`/etc. result as curated records.
 #[must_use]
@@ -50,6 +108,43 @@ pub fn message_records(object: &Object) -> Value {
                 let record = message_record(message, &names);
                 // Skip service/empty entries rather than emitting `null`.
                 (!record.is_null()).then_some(record)
+            })
+            .collect(),
+    )
+}
+
+/// Renders a `messages.getForumTopics` result as curated topic records.
+///
+/// Each entry is `{id, title, top_message, date, closed, pinned, hidden}` — the
+/// topic id doubles as the `--topic` argument for [`message_records`] callers.
+#[must_use]
+pub fn forum_topic_records(object: &Object) -> Value {
+    let Object::MessagesForumTopics(page) = object else {
+        return Value::Array(Vec::new());
+    };
+    Value::Array(
+        page.topics
+            .iter()
+            .filter_map(|topic| match topic {
+                ForumTopic::ForumTopic {
+                    id,
+                    title,
+                    top_message,
+                    date,
+                    closed,
+                    pinned,
+                    hidden,
+                    ..
+                } => Some(json!({
+                    "id": id,
+                    "title": title,
+                    "top_message": top_message,
+                    "date": date,
+                    "closed": closed,
+                    "pinned": pinned,
+                    "hidden": hidden,
+                })),
+                ForumTopic::ForumTopicDeleted { .. } => None,
             })
             .collect(),
     )
