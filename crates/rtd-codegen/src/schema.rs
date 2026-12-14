@@ -272,14 +272,14 @@ mod tests {
     fn loads_real_manifest() {
         let manifest = load_manifest(std::path::Path::new("../../schema/layers/manifest.json"));
         let manifest = manifest.expect("manifest loads");
-        assert_eq!(manifest.canonical_layer, 236);
-        assert_eq!(manifest.layers.len(), 12);
+        assert_eq!(manifest.canonical_layer, 237);
+        assert_eq!(manifest.layers.len(), 13);
     }
 
     #[test]
     fn loads_real_policy() {
         let policy = load_policy(std::path::Path::new("../../schema/layers/policy.json"));
-        assert_eq!(policy.expect("policy loads").entries.len(), 353);
+        assert_eq!(policy.expect("policy loads").entries.len(), 381);
     }
 
     #[test]
@@ -288,7 +288,9 @@ mod tests {
         let config = config.expect("config loads");
         assert_eq!(
             config.enabled_layers,
-            vec![225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236]
+            vec![
+                225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237
+            ]
         );
     }
 }

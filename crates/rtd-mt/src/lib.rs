@@ -2794,117 +2794,222 @@ impl Object {
     /// Decodes a boxed value whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x04deb57d => Ok(Object::MsgsStateInfo(::std::boxed::Box::new(
-                MsgsStateInfo::decode_with_id(__d, id)?,
-            ))),
-            0x05162463 => Ok(Object::ResPQ(::std::boxed::Box::new(
-                ResPQ::decode_with_id(__d, id)?,
-            ))),
-            0x0949d9dc => Ok(Object::FutureSalt(::std::boxed::Box::new(
-                FutureSalt::decode_with_id(__d, id)?,
-            ))),
-            0x2144ca19 => Ok(Object::RpcError(::std::boxed::Box::new(
-                RpcError::decode_with_id(__d, id)?,
-            ))),
-            0x276d3ec6 => Ok(Object::MsgDetailedInfo(::std::boxed::Box::new(
-                MsgDetailedInfo::decode_with_id(__d, id)?,
-            ))),
-            0x3072cfa1 => Ok(Object::Gzip_packed(::std::boxed::Box::new(
-                Gzip_packed::decode_with_id(__d, id)?,
-            ))),
-            0x347773c5 => Ok(Object::Pong(::std::boxed::Box::new(Pong::decode_with_id(
-                __d, id,
-            )?))),
-            0x3bcbf734 => Ok(Object::Set_client_DH_params_answer(::std::boxed::Box::new(
-                Set_client_DH_params_answer::decode_with_id(__d, id)?,
-            ))),
-            0x46dc1fb9 => Ok(Object::Set_client_DH_params_answer(::std::boxed::Box::new(
-                Set_client_DH_params_answer::decode_with_id(__d, id)?,
-            ))),
-            0x56fddf88 => Ok(Object::P_Q_inner_data(::std::boxed::Box::new(
-                P_Q_inner_data::decode_with_id(__d, id)?,
-            ))),
-            0x5bb8e511 => Ok(Object::Message(::std::boxed::Box::new(
-                Message::decode_with_id(__d, id)?,
-            ))),
-            0x5e2ad36e => Ok(Object::RpcDropAnswer(::std::boxed::Box::new(
-                RpcDropAnswer::decode_with_id(__d, id)?,
-            ))),
-            0x62d350c9 => Ok(Object::DestroySessionRes(::std::boxed::Box::new(
-                DestroySessionRes::decode_with_id(__d, id)?,
-            ))),
-            0x62d6b459 => Ok(Object::MsgsAck(::std::boxed::Box::new(
-                MsgsAck::decode_with_id(__d, id)?,
-            ))),
-            0x6643b654 => Ok(Object::Client_DH_Inner_Data(::std::boxed::Box::new(
-                Client_DH_Inner_Data::decode_with_id(__d, id)?,
-            ))),
-            0x73f1f8dc => Ok(Object::MessageContainer(::std::boxed::Box::new(
-                MessageContainer::decode_with_id(__d, id)?,
-            ))),
-            0x79cb045d => Ok(Object::Server_DH_Params(::std::boxed::Box::new(
-                Server_DH_Params::decode_with_id(__d, id)?,
-            ))),
-            0x7d861a08 => Ok(Object::MsgResendReq(::std::boxed::Box::new(
-                MsgResendReq::decode_with_id(__d, id)?,
-            ))),
-            0x809db6df => Ok(Object::MsgDetailedInfo(::std::boxed::Box::new(
-                MsgDetailedInfo::decode_with_id(__d, id)?,
-            ))),
-            0x83c95aec => Ok(Object::P_Q_inner_data(::std::boxed::Box::new(
-                P_Q_inner_data::decode_with_id(__d, id)?,
-            ))),
-            0x8cc0d131 => Ok(Object::MsgsAllInfo(::std::boxed::Box::new(
-                MsgsAllInfo::decode_with_id(__d, id)?,
-            ))),
-            0x9ec20908 => Ok(Object::NewSession(::std::boxed::Box::new(
-                NewSession::decode_with_id(__d, id)?,
-            ))),
-            0xa43ad8b7 => Ok(Object::RpcDropAnswer(::std::boxed::Box::new(
-                RpcDropAnswer::decode_with_id(__d, id)?,
-            ))),
-            0xa69dae02 => Ok(Object::Set_client_DH_params_answer(::std::boxed::Box::new(
-                Set_client_DH_params_answer::decode_with_id(__d, id)?,
-            ))),
-            0xa7eff811 => Ok(Object::BadMsgNotification(::std::boxed::Box::new(
-                BadMsgNotification::decode_with_id(__d, id)?,
-            ))),
-            0xa9f55f95 => Ok(Object::P_Q_inner_data(::std::boxed::Box::new(
-                P_Q_inner_data::decode_with_id(__d, id)?,
-            ))),
-            0xae500895 => Ok(Object::FutureSalts(::std::boxed::Box::new(
-                FutureSalts::decode_with_id(__d, id)?,
-            ))),
-            0xb5890dba => Ok(Object::Server_DH_inner_data(::std::boxed::Box::new(
-                Server_DH_inner_data::decode_with_id(__d, id)?,
-            ))),
-            0xcd78e586 => Ok(Object::RpcDropAnswer(::std::boxed::Box::new(
-                RpcDropAnswer::decode_with_id(__d, id)?,
-            ))),
-            0xd0e8075c => Ok(Object::Server_DH_Params(::std::boxed::Box::new(
-                Server_DH_Params::decode_with_id(__d, id)?,
-            ))),
-            0xda69fb52 => Ok(Object::MsgsStateReq(::std::boxed::Box::new(
-                MsgsStateReq::decode_with_id(__d, id)?,
-            ))),
-            0xe06046b2 => Ok(Object::MessageCopy(::std::boxed::Box::new(
-                MessageCopy::decode_with_id(__d, id)?,
-            ))),
-            0xe22045fc => Ok(Object::DestroySessionRes(::std::boxed::Box::new(
-                DestroySessionRes::decode_with_id(__d, id)?,
-            ))),
-            0xedab447b => Ok(Object::BadMsgNotification(::std::boxed::Box::new(
-                BadMsgNotification::decode_with_id(__d, id)?,
-            ))),
-            0xf35c6d01 => Ok(Object::RpcResult(::std::boxed::Box::new(
-                RpcResult::decode_with_id(__d, id)?,
-            ))),
+            0x04deb57d => decode_object_04deb57d(__d, id),
+            0x05162463 => decode_object_05162463(__d, id),
+            0x0949d9dc => decode_object_0949d9dc(__d, id),
+            0x2144ca19 => decode_object_2144ca19(__d, id),
+            0x276d3ec6 => decode_object_276d3ec6(__d, id),
+            0x3072cfa1 => decode_object_3072cfa1(__d, id),
+            0x347773c5 => decode_object_347773c5(__d, id),
+            0x3bcbf734 => decode_object_3bcbf734(__d, id),
+            0x46dc1fb9 => decode_object_46dc1fb9(__d, id),
+            0x56fddf88 => decode_object_56fddf88(__d, id),
+            0x5bb8e511 => decode_object_5bb8e511(__d, id),
+            0x5e2ad36e => decode_object_5e2ad36e(__d, id),
+            0x62d350c9 => decode_object_62d350c9(__d, id),
+            0x62d6b459 => decode_object_62d6b459(__d, id),
+            0x6643b654 => decode_object_6643b654(__d, id),
+            0x73f1f8dc => decode_object_73f1f8dc(__d, id),
+            0x79cb045d => decode_object_79cb045d(__d, id),
+            0x7d861a08 => decode_object_7d861a08(__d, id),
+            0x809db6df => decode_object_809db6df(__d, id),
+            0x83c95aec => decode_object_83c95aec(__d, id),
+            0x8cc0d131 => decode_object_8cc0d131(__d, id),
+            0x9ec20908 => decode_object_9ec20908(__d, id),
+            0xa43ad8b7 => decode_object_a43ad8b7(__d, id),
+            0xa69dae02 => decode_object_a69dae02(__d, id),
+            0xa7eff811 => decode_object_a7eff811(__d, id),
+            0xa9f55f95 => decode_object_a9f55f95(__d, id),
+            0xae500895 => decode_object_ae500895(__d, id),
+            0xb5890dba => decode_object_b5890dba(__d, id),
+            0xcd78e586 => decode_object_cd78e586(__d, id),
+            0xd0e8075c => decode_object_d0e8075c(__d, id),
+            0xda69fb52 => decode_object_da69fb52(__d, id),
+            0xe06046b2 => decode_object_e06046b2(__d, id),
+            0xe22045fc => decode_object_e22045fc(__d, id),
+            0xedab447b => decode_object_edab447b(__d, id),
+            0xf35c6d01 => decode_object_f35c6d01(__d, id),
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
                 expected: 0x04deb57d,
             }),
         }
     }
+}
+fn decode_object_04deb57d(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgsStateInfo(::std::boxed::Box::new(
+        MsgsStateInfo::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_05162463(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::ResPQ(::std::boxed::Box::new(
+        ResPQ::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_0949d9dc(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::FutureSalt(::std::boxed::Box::new(
+        FutureSalt::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_2144ca19(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::RpcError(::std::boxed::Box::new(
+        RpcError::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_276d3ec6(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgDetailedInfo(::std::boxed::Box::new(
+        MsgDetailedInfo::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_3072cfa1(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Gzip_packed(::std::boxed::Box::new(
+        Gzip_packed::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_347773c5(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Pong(::std::boxed::Box::new(Pong::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_object_3bcbf734(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Set_client_DH_params_answer(::std::boxed::Box::new(
+        Set_client_DH_params_answer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_46dc1fb9(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Set_client_DH_params_answer(::std::boxed::Box::new(
+        Set_client_DH_params_answer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_56fddf88(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::P_Q_inner_data(::std::boxed::Box::new(
+        P_Q_inner_data::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_5bb8e511(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Message(::std::boxed::Box::new(
+        Message::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_5e2ad36e(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::RpcDropAnswer(::std::boxed::Box::new(
+        RpcDropAnswer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_62d350c9(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DestroySessionRes(::std::boxed::Box::new(
+        DestroySessionRes::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_62d6b459(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgsAck(::std::boxed::Box::new(
+        MsgsAck::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6643b654(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Client_DH_Inner_Data(::std::boxed::Box::new(
+        Client_DH_Inner_Data::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_73f1f8dc(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageContainer(::std::boxed::Box::new(
+        MessageContainer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_79cb045d(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Server_DH_Params(::std::boxed::Box::new(
+        Server_DH_Params::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_7d861a08(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgResendReq(::std::boxed::Box::new(
+        MsgResendReq::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_809db6df(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgDetailedInfo(::std::boxed::Box::new(
+        MsgDetailedInfo::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_83c95aec(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::P_Q_inner_data(::std::boxed::Box::new(
+        P_Q_inner_data::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_8cc0d131(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgsAllInfo(::std::boxed::Box::new(
+        MsgsAllInfo::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_9ec20908(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::NewSession(::std::boxed::Box::new(
+        NewSession::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a43ad8b7(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::RpcDropAnswer(::std::boxed::Box::new(
+        RpcDropAnswer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a69dae02(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Set_client_DH_params_answer(::std::boxed::Box::new(
+        Set_client_DH_params_answer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a7eff811(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::BadMsgNotification(::std::boxed::Box::new(
+        BadMsgNotification::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a9f55f95(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::P_Q_inner_data(::std::boxed::Box::new(
+        P_Q_inner_data::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_ae500895(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::FutureSalts(::std::boxed::Box::new(
+        FutureSalts::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_b5890dba(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Server_DH_inner_data(::std::boxed::Box::new(
+        Server_DH_inner_data::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_cd78e586(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::RpcDropAnswer(::std::boxed::Box::new(
+        RpcDropAnswer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_d0e8075c(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Server_DH_Params(::std::boxed::Box::new(
+        Server_DH_Params::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_da69fb52(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MsgsStateReq(::std::boxed::Box::new(
+        MsgsStateReq::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_e06046b2(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageCopy(::std::boxed::Box::new(
+        MessageCopy::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_e22045fc(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DestroySessionRes(::std::boxed::Box::new(
+        DestroySessionRes::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_edab447b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::BadMsgNotification(::std::boxed::Box::new(
+        BadMsgNotification::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_f35c6d01(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::RpcResult(::std::boxed::Box::new(
+        RpcResult::decode_with_id(__d, id)?,
+    )))
 }
 #[derive(Debug, Clone, PartialEq)]
 pub enum Method {
@@ -2977,42 +3082,72 @@ impl Method {
     /// Decodes a boxed method whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x60469778 => Ok(Method::Req_pq(::std::boxed::Box::new(
-                Req_pq::decode_with_id(__d, id)?,
-            ))),
-            0xbe7e8ef1 => Ok(Method::Req_pq_multi(::std::boxed::Box::new(
-                Req_pq_multi::decode_with_id(__d, id)?,
-            ))),
-            0xd712e4be => Ok(Method::Req_DH_params(::std::boxed::Box::new(
-                Req_DH_params::decode_with_id(__d, id)?,
-            ))),
-            0xf5045f1f => Ok(Method::Set_client_DH_params(::std::boxed::Box::new(
-                Set_client_DH_params::decode_with_id(__d, id)?,
-            ))),
-            0x58e4a740 => Ok(Method::Rpc_drop_answer(::std::boxed::Box::new(
-                Rpc_drop_answer::decode_with_id(__d, id)?,
-            ))),
-            0xb921bd04 => Ok(Method::Get_future_salts(::std::boxed::Box::new(
-                Get_future_salts::decode_with_id(__d, id)?,
-            ))),
-            0x7abe77ec => Ok(Method::Ping(::std::boxed::Box::new(Ping::decode_with_id(
-                __d, id,
-            )?))),
-            0xf3427b8c => Ok(Method::Ping_delay_disconnect(::std::boxed::Box::new(
-                Ping_delay_disconnect::decode_with_id(__d, id)?,
-            ))),
-            0xe7512126 => Ok(Method::Destroy_session(::std::boxed::Box::new(
-                Destroy_session::decode_with_id(__d, id)?,
-            ))),
-            0x9299359f => Ok(Method::Http_wait(::std::boxed::Box::new(
-                Http_wait::decode_with_id(__d, id)?,
-            ))),
+            0x60469778 => decode_method_60469778(__d, id),
+            0xbe7e8ef1 => decode_method_be7e8ef1(__d, id),
+            0xd712e4be => decode_method_d712e4be(__d, id),
+            0xf5045f1f => decode_method_f5045f1f(__d, id),
+            0x58e4a740 => decode_method_58e4a740(__d, id),
+            0xb921bd04 => decode_method_b921bd04(__d, id),
+            0x7abe77ec => decode_method_7abe77ec(__d, id),
+            0xf3427b8c => decode_method_f3427b8c(__d, id),
+            0xe7512126 => decode_method_e7512126(__d, id),
+            0x9299359f => decode_method_9299359f(__d, id),
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
                 expected: 0x60469778,
             }),
         }
     }
+}
+fn decode_method_60469778(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Req_pq(::std::boxed::Box::new(
+        Req_pq::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_be7e8ef1(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Req_pq_multi(::std::boxed::Box::new(
+        Req_pq_multi::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_d712e4be(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Req_DH_params(::std::boxed::Box::new(
+        Req_DH_params::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_f5045f1f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Set_client_DH_params(::std::boxed::Box::new(
+        Set_client_DH_params::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_58e4a740(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Rpc_drop_answer(::std::boxed::Box::new(
+        Rpc_drop_answer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_b921bd04(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Get_future_salts(::std::boxed::Box::new(
+        Get_future_salts::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_7abe77ec(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Ping(::std::boxed::Box::new(Ping::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_method_f3427b8c(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Ping_delay_disconnect(::std::boxed::Box::new(
+        Ping_delay_disconnect::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_e7512126(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Destroy_session(::std::boxed::Box::new(
+        Destroy_session::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_method_9299359f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::Http_wait(::std::boxed::Box::new(
+        Http_wait::decode_with_id(__d, id)?,
+    )))
 }
 /// A wire constructor identifier accessor.
 pub trait TypeId {

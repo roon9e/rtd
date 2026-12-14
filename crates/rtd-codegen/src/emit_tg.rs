@@ -1084,14 +1084,16 @@ fn emit_object(
         code.line("let _ = __d;");
         code.line("Err(::rtd_bin::Error::UnexpectedId { id, expected: 0x00000000 })");
     } else {
+        // The dispatch is a thin table of calls to per-constructor helpers rather
+        // than one arm per constructor inline: a debug build allocates a stack
+        // slot per arm, so inlining every constructor's temporaries here made the
+        // frame hundreds of kilobytes and overflowed the stack on a deeply nested
+        // value (see `emit_method_enum`).
         code.open("match id {");
-        let mut expected = 0;
-        for (wire_id, ident) in &entries {
-            if expected == 0 {
-                expected = *wire_id;
-            }
+        let expected = entries.first().map(|(wire_id, _)| *wire_id).unwrap_or(0);
+        for (wire_id, _ident) in &entries {
             code.line(&format!(
-                "{wire_id:#010x} => Ok(Object::{ident}(::std::boxed::Box::new({ident}::decode_with_id(__d, id)?))),"
+                "{wire_id:#010x} => decode_object_{wire_id:08x}(__d, id),"
             ));
         }
         code.line(&format!(
@@ -1102,6 +1104,15 @@ fn emit_object(
     code.close("}");
     code.close("");
     code.close("}");
+    for (wire_id, ident) in &entries {
+        code.open(&format!(
+            "fn decode_object_{wire_id:08x}(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {{"
+        ));
+        code.line(&format!(
+            "Ok(Object::{ident}(::std::boxed::Box::new({ident}::decode_with_id(__d, id)?)))"
+        ));
+        code.close("}");
+    }
     Ok(())
 }
 
@@ -1163,16 +1174,17 @@ fn emit_method_enum(code: &mut Code, methods: &[&Definition]) -> Result<(), Emit
     code.close("");
     code.open("/// Decodes a boxed method whose identifier has already been read.");
     code.open("pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {");
+    // The dispatch is a thin table of calls to per-constructor helpers rather
+    // than one arm per constructor inline: a debug build allocates a stack slot
+    // per arm, so inlining every constructor's temporaries here made the frame
+    // hundreds of kilobytes and overflowed the stack on a deeply nested request
+    // (for example a chain of `invokeWithLayer` wrappers).
     code.open("match id {");
-    let mut expected = 0;
+    let expected = methods.first().map(|method| method.wire_id).unwrap_or(0);
     for method in methods {
-        let ident = ident_for_qname(&method.key.qname);
-        if expected == 0 {
-            expected = method.wire_id;
-        }
         code.line(&format!(
-            "{:#010x} => Ok(Method::{ident}(::std::boxed::Box::new({ident}::decode_with_id(__d, id)?))),",
-            method.wire_id
+            "{:#010x} => decode_method_{:08x}(__d, id),",
+            method.wire_id, method.wire_id
         ));
     }
     code.line(&format!(
@@ -1182,6 +1194,17 @@ fn emit_method_enum(code: &mut Code, methods: &[&Definition]) -> Result<(), Emit
     code.close("}");
     code.close("");
     code.close("}");
+    for method in methods {
+        let ident = ident_for_qname(&method.key.qname);
+        code.open(&format!(
+            "fn decode_method_{:08x}(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {{",
+            method.wire_id
+        ));
+        code.line(&format!(
+            "Ok(Method::{ident}(::std::boxed::Box::new({ident}::decode_with_id(__d, id)?)))"
+        ));
+        code.close("}");
+    }
     Ok(())
 }
 

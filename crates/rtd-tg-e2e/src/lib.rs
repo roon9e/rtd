@@ -3781,291 +3781,570 @@ impl Object {
     /// Decodes a boxed value whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0x020df5d0 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x051448e5 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x089f5c4a => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x0c4f40be => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x0e17e23c => Ok(Object::PhotoSize(::std::boxed::Box::new(
-                PhotoSize::decode_with_id(__d, id)?,
-            ))),
-            0x0ef02ce6 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x11b58939 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x15590068 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x16bf744e => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x176f8ba1 => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x1be31789 => Ok(Object::DecryptedMessageLayer(::std::boxed::Box::new(
-                DecryptedMessageLayer::decode_with_id(__d, id)?,
-            ))),
-            0x1f814f1f => Ok(Object::DecryptedMessage(::std::boxed::Box::new(
-                DecryptedMessage::decode_with_id(__d, id)?,
-            ))),
-            0x204d3878 => Ok(Object::DecryptedMessage(::std::boxed::Box::new(
-                DecryptedMessage::decode_with_id(__d, id)?,
-            ))),
-            0x22076cba => Ok(Object::Long(::std::boxed::Box::new(Long::decode_with_id(
-                __d, id,
-            )?))),
-            0x2210c154 => Ok(Object::Double(::std::boxed::Box::new(
-                Double::decode_with_id(__d, id)?,
-            ))),
-            0x28a20571 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x32798a8c => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x32ca960f => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x352dca58 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x35480a59 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x36b091de => Ok(Object::DecryptedMessage(::std::boxed::Box::new(
-                DecryptedMessage::decode_with_id(__d, id)?,
-            ))),
-            0x3a556302 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x3fedd339 => Ok(Object::True(::std::boxed::Box::new(True::decode_with_id(
-                __d, id,
-            )?))),
-            0x4c4e743f => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x4cee6ef3 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x511110b0 => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x524a415d => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x53d69076 => Ok(Object::FileLocation(::std::boxed::Box::new(
-                FileLocation::decode_with_id(__d, id)?,
-            ))),
-            0x57e0a9cb => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x588a0a97 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x5910cccb => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x6080758f => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x628cbc6f => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x64e475c2 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x65614304 => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x6719e45c => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x6abd9782 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x6c37c15c => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x6cef8ac7 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x6ed02538 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x6f635b0d => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x6fe1735b => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x73164160 => Ok(Object::DecryptedMessage(::std::boxed::Box::new(
-                DecryptedMessage::decode_with_id(__d, id)?,
-            ))),
-            0x73924be0 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x761e6af4 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x76a6d327 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x77bfb61b => Ok(Object::PhotoSize(::std::boxed::Box::new(
-                PhotoSize::decode_with_id(__d, id)?,
-            ))),
-            0x7afe8ae2 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x7c596b46 => Ok(Object::FileLocation(::std::boxed::Box::new(
-                FileLocation::decode_with_id(__d, id)?,
-            ))),
-            0x826f8b60 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x861cc8a0 => Ok(Object::InputStickerSet(::std::boxed::Box::new(
-                InputStickerSet::decode_with_id(__d, id)?,
-            ))),
-            0x88f27fbc => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x8a0df56f => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x8ac1f475 => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x8faee98e => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x91cc4674 => Ok(Object::DecryptedMessage(::std::boxed::Box::new(
-                DecryptedMessage::decode_with_id(__d, id)?,
-            ))),
-            0x92042ff7 => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x970c8c0e => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0x9852f9c6 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0x990a3c1a => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0x997275b5 => Ok(Object::Bool(::std::boxed::Box::new(Bool::decode_with_id(
-                __d, id,
-            )?))),
-            0x9b69e34b => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0x9c4e7e8b => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0xa1733aec => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xa187d66f => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xa82fdd63 => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xa8509bda => Ok(Object::Int(::std::boxed::Box::new(Int::decode_with_id(
-                __d, id,
-            )?))),
-            0xaa48327d => Ok(Object::DecryptedMessage(::std::boxed::Box::new(
-                DecryptedMessage::decode_with_id(__d, id)?,
-            ))),
-            0xb095434b => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0xb5286e24 => Ok(Object::String(::std::boxed::Box::new(
-                String::decode_with_id(__d, id)?,
-            ))),
-            0xbb718624 => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xbb92ba95 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0xbc799737 => Ok(Object::Bool(::std::boxed::Box::new(Bool::decode_with_id(
-                __d, id,
-            )?))),
-            0xbd610bc9 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0xbf0693d4 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0xc8cf05f8 => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0xccb27641 => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xd52f73f7 => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xdd05ec6b => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xded218e0 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0xe50511d8 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0xe6ac8a6f => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xe937bb82 => Ok(Object::Bytes(::std::boxed::Box::new(
-                Bytes::decode_with_id(__d, id)?,
-            ))),
-            0xe9a734fa => Ok(Object::PhotoSize(::std::boxed::Box::new(
-                PhotoSize::decode_with_id(__d, id)?,
-            ))),
-            0xec2e0b9b => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xf1fa8d78 => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0xf3048883 => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xf3c9611b => Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
-                DecryptedMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xfa04579d => Ok(Object::MessageEntity(::std::boxed::Box::new(
-                MessageEntity::decode_with_id(__d, id)?,
-            ))),
-            0xfa95b0dd => Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
-                DecryptedMessageMedia::decode_with_id(__d, id)?,
-            ))),
-            0xfb0a5727 => Ok(Object::DocumentAttribute(::std::boxed::Box::new(
-                DocumentAttribute::decode_with_id(__d, id)?,
-            ))),
-            0xfd5ec8f5 => Ok(Object::SendMessageAction(::std::boxed::Box::new(
-                SendMessageAction::decode_with_id(__d, id)?,
-            ))),
-            0xffb62b95 => Ok(Object::InputStickerSet(::std::boxed::Box::new(
-                InputStickerSet::decode_with_id(__d, id)?,
-            ))),
+            0x020df5d0 => decode_object_020df5d0(__d, id),
+            0x051448e5 => decode_object_051448e5(__d, id),
+            0x089f5c4a => decode_object_089f5c4a(__d, id),
+            0x0c4f40be => decode_object_0c4f40be(__d, id),
+            0x0e17e23c => decode_object_0e17e23c(__d, id),
+            0x0ef02ce6 => decode_object_0ef02ce6(__d, id),
+            0x11b58939 => decode_object_11b58939(__d, id),
+            0x15590068 => decode_object_15590068(__d, id),
+            0x16bf744e => decode_object_16bf744e(__d, id),
+            0x176f8ba1 => decode_object_176f8ba1(__d, id),
+            0x1be31789 => decode_object_1be31789(__d, id),
+            0x1f814f1f => decode_object_1f814f1f(__d, id),
+            0x204d3878 => decode_object_204d3878(__d, id),
+            0x22076cba => decode_object_22076cba(__d, id),
+            0x2210c154 => decode_object_2210c154(__d, id),
+            0x28a20571 => decode_object_28a20571(__d, id),
+            0x32798a8c => decode_object_32798a8c(__d, id),
+            0x32ca960f => decode_object_32ca960f(__d, id),
+            0x352dca58 => decode_object_352dca58(__d, id),
+            0x35480a59 => decode_object_35480a59(__d, id),
+            0x36b091de => decode_object_36b091de(__d, id),
+            0x3a556302 => decode_object_3a556302(__d, id),
+            0x3fedd339 => decode_object_3fedd339(__d, id),
+            0x4c4e743f => decode_object_4c4e743f(__d, id),
+            0x4cee6ef3 => decode_object_4cee6ef3(__d, id),
+            0x511110b0 => decode_object_511110b0(__d, id),
+            0x524a415d => decode_object_524a415d(__d, id),
+            0x53d69076 => decode_object_53d69076(__d, id),
+            0x57e0a9cb => decode_object_57e0a9cb(__d, id),
+            0x588a0a97 => decode_object_588a0a97(__d, id),
+            0x5910cccb => decode_object_5910cccb(__d, id),
+            0x6080758f => decode_object_6080758f(__d, id),
+            0x628cbc6f => decode_object_628cbc6f(__d, id),
+            0x64e475c2 => decode_object_64e475c2(__d, id),
+            0x65614304 => decode_object_65614304(__d, id),
+            0x6719e45c => decode_object_6719e45c(__d, id),
+            0x6abd9782 => decode_object_6abd9782(__d, id),
+            0x6c37c15c => decode_object_6c37c15c(__d, id),
+            0x6cef8ac7 => decode_object_6cef8ac7(__d, id),
+            0x6ed02538 => decode_object_6ed02538(__d, id),
+            0x6f635b0d => decode_object_6f635b0d(__d, id),
+            0x6fe1735b => decode_object_6fe1735b(__d, id),
+            0x73164160 => decode_object_73164160(__d, id),
+            0x73924be0 => decode_object_73924be0(__d, id),
+            0x761e6af4 => decode_object_761e6af4(__d, id),
+            0x76a6d327 => decode_object_76a6d327(__d, id),
+            0x77bfb61b => decode_object_77bfb61b(__d, id),
+            0x7afe8ae2 => decode_object_7afe8ae2(__d, id),
+            0x7c596b46 => decode_object_7c596b46(__d, id),
+            0x826f8b60 => decode_object_826f8b60(__d, id),
+            0x861cc8a0 => decode_object_861cc8a0(__d, id),
+            0x88f27fbc => decode_object_88f27fbc(__d, id),
+            0x8a0df56f => decode_object_8a0df56f(__d, id),
+            0x8ac1f475 => decode_object_8ac1f475(__d, id),
+            0x8faee98e => decode_object_8faee98e(__d, id),
+            0x91cc4674 => decode_object_91cc4674(__d, id),
+            0x92042ff7 => decode_object_92042ff7(__d, id),
+            0x970c8c0e => decode_object_970c8c0e(__d, id),
+            0x9852f9c6 => decode_object_9852f9c6(__d, id),
+            0x990a3c1a => decode_object_990a3c1a(__d, id),
+            0x997275b5 => decode_object_997275b5(__d, id),
+            0x9b69e34b => decode_object_9b69e34b(__d, id),
+            0x9c4e7e8b => decode_object_9c4e7e8b(__d, id),
+            0xa1733aec => decode_object_a1733aec(__d, id),
+            0xa187d66f => decode_object_a187d66f(__d, id),
+            0xa82fdd63 => decode_object_a82fdd63(__d, id),
+            0xa8509bda => decode_object_a8509bda(__d, id),
+            0xaa48327d => decode_object_aa48327d(__d, id),
+            0xb095434b => decode_object_b095434b(__d, id),
+            0xb5286e24 => decode_object_b5286e24(__d, id),
+            0xbb718624 => decode_object_bb718624(__d, id),
+            0xbb92ba95 => decode_object_bb92ba95(__d, id),
+            0xbc799737 => decode_object_bc799737(__d, id),
+            0xbd610bc9 => decode_object_bd610bc9(__d, id),
+            0xbf0693d4 => decode_object_bf0693d4(__d, id),
+            0xc8cf05f8 => decode_object_c8cf05f8(__d, id),
+            0xccb27641 => decode_object_ccb27641(__d, id),
+            0xd52f73f7 => decode_object_d52f73f7(__d, id),
+            0xdd05ec6b => decode_object_dd05ec6b(__d, id),
+            0xded218e0 => decode_object_ded218e0(__d, id),
+            0xe50511d8 => decode_object_e50511d8(__d, id),
+            0xe6ac8a6f => decode_object_e6ac8a6f(__d, id),
+            0xe937bb82 => decode_object_e937bb82(__d, id),
+            0xe9a734fa => decode_object_e9a734fa(__d, id),
+            0xec2e0b9b => decode_object_ec2e0b9b(__d, id),
+            0xf1fa8d78 => decode_object_f1fa8d78(__d, id),
+            0xf3048883 => decode_object_f3048883(__d, id),
+            0xf3c9611b => decode_object_f3c9611b(__d, id),
+            0xfa04579d => decode_object_fa04579d(__d, id),
+            0xfa95b0dd => decode_object_fa95b0dd(__d, id),
+            0xfb0a5727 => decode_object_fb0a5727(__d, id),
+            0xfd5ec8f5 => decode_object_fd5ec8f5(__d, id),
+            0xffb62b95 => decode_object_ffb62b95(__d, id),
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
                 expected: 0x020df5d0,
             }),
         }
     }
+}
+fn decode_object_020df5d0(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_051448e5(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_089f5c4a(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_0c4f40be(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_0e17e23c(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::PhotoSize(::std::boxed::Box::new(
+        PhotoSize::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_0ef02ce6(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_11b58939(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_15590068(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_16bf744e(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_176f8ba1(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_1be31789(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageLayer(::std::boxed::Box::new(
+        DecryptedMessageLayer::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_1f814f1f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessage(::std::boxed::Box::new(
+        DecryptedMessage::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_204d3878(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessage(::std::boxed::Box::new(
+        DecryptedMessage::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_22076cba(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Long(::std::boxed::Box::new(Long::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_object_2210c154(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Double(::std::boxed::Box::new(
+        Double::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_28a20571(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_32798a8c(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_32ca960f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_352dca58(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_35480a59(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_36b091de(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessage(::std::boxed::Box::new(
+        DecryptedMessage::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_3a556302(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_3fedd339(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::True(::std::boxed::Box::new(True::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_object_4c4e743f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_4cee6ef3(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_511110b0(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_524a415d(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_53d69076(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::FileLocation(::std::boxed::Box::new(
+        FileLocation::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_57e0a9cb(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_588a0a97(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_5910cccb(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6080758f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_628cbc6f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_64e475c2(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_65614304(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6719e45c(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6abd9782(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6c37c15c(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6cef8ac7(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6ed02538(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6f635b0d(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_6fe1735b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_73164160(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessage(::std::boxed::Box::new(
+        DecryptedMessage::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_73924be0(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_761e6af4(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_76a6d327(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_77bfb61b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::PhotoSize(::std::boxed::Box::new(
+        PhotoSize::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_7afe8ae2(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_7c596b46(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::FileLocation(::std::boxed::Box::new(
+        FileLocation::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_826f8b60(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_861cc8a0(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::InputStickerSet(::std::boxed::Box::new(
+        InputStickerSet::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_88f27fbc(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_8a0df56f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_8ac1f475(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_8faee98e(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_91cc4674(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessage(::std::boxed::Box::new(
+        DecryptedMessage::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_92042ff7(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_970c8c0e(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_9852f9c6(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_990a3c1a(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_997275b5(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Bool(::std::boxed::Box::new(Bool::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_object_9b69e34b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_9c4e7e8b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a1733aec(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a187d66f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a82fdd63(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_a8509bda(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Int(::std::boxed::Box::new(Int::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_object_aa48327d(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessage(::std::boxed::Box::new(
+        DecryptedMessage::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_b095434b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_b5286e24(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::String(::std::boxed::Box::new(
+        String::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_bb718624(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_bb92ba95(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_bc799737(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Bool(::std::boxed::Box::new(Bool::decode_with_id(
+        __d, id,
+    )?)))
+}
+fn decode_object_bd610bc9(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_bf0693d4(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_c8cf05f8(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_ccb27641(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_d52f73f7(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_dd05ec6b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_ded218e0(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_e50511d8(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_e6ac8a6f(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_e937bb82(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::Bytes(::std::boxed::Box::new(
+        Bytes::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_e9a734fa(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::PhotoSize(::std::boxed::Box::new(
+        PhotoSize::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_ec2e0b9b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_f1fa8d78(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_f3048883(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_f3c9611b(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageAction(::std::boxed::Box::new(
+        DecryptedMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_fa04579d(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::MessageEntity(::std::boxed::Box::new(
+        MessageEntity::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_fa95b0dd(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DecryptedMessageMedia(::std::boxed::Box::new(
+        DecryptedMessageMedia::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_fb0a5727(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::DocumentAttribute(::std::boxed::Box::new(
+        DocumentAttribute::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_fd5ec8f5(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::SendMessageAction(::std::boxed::Box::new(
+        SendMessageAction::decode_with_id(__d, id)?,
+    )))
+}
+fn decode_object_ffb62b95(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Object> {
+    Ok(Object::InputStickerSet(::std::boxed::Box::new(
+        InputStickerSet::decode_with_id(__d, id)?,
+    )))
 }
 #[derive(Debug, Clone, PartialEq)]
 pub enum Method {
@@ -4102,15 +4381,18 @@ impl Method {
     /// Decodes a boxed method whose identifier has already been read.
     pub fn decode_with_id(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Self> {
         match id {
-            0xc8357709 => Ok(Method::TestDummyFunction(::std::boxed::Box::new(
-                TestDummyFunction::decode_with_id(__d, id)?,
-            ))),
+            0xc8357709 => decode_method_c8357709(__d, id),
             other => Err(::rtd_bin::Error::UnexpectedId {
                 id: other,
                 expected: 0xc8357709,
             }),
         }
     }
+}
+fn decode_method_c8357709(__d: &mut Decoder<'_>, id: u32) -> ::rtd_bin::Result<Method> {
+    Ok(Method::TestDummyFunction(::std::boxed::Box::new(
+        TestDummyFunction::decode_with_id(__d, id)?,
+    )))
 }
 /// A wire constructor identifier accessor.
 pub trait TypeId {

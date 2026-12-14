@@ -133,7 +133,7 @@ fn join_channel_policy_drops_for_news_for_historical_profiles() {
     }));
 
     let canonical_semantic =
-        semantic_for_wire_id(Profile::new(236), 0x416c_b50c).expect("canonical semantic");
+        semantic_for_wire_id(Profile::new(237), 0x416c_b50c).expect("canonical semantic");
 
     for layer in 225..=234 {
         let profile = Profile::new(layer);

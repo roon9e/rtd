@@ -166,6 +166,7 @@ fn emit_profile_codec(
             family_projects.insert(obligation.semantic.qname.clone(), function);
         }
     }
+    let class_defaults = build_class_defaults(&class_map, &classes, &bare_ids);
     let ctx = CodecContext {
         universe,
         plan,
@@ -173,6 +174,7 @@ fn emit_profile_codec(
         bare_ids: &bare_ids,
         semantic: &semantic,
         family_projects: &family_projects,
+        class_defaults: &class_defaults,
     };
     let unit_variants = canonical_unit_variants(universe);
     let legacy_classes = {
@@ -237,6 +239,9 @@ struct CodecContext<'a> {
     /// Canonical constructor qname to the family-level projection function that
     /// replaces it when an older profile lacks the member.
     family_projects: &'a std::collections::BTreeMap<String, &'static str>,
+    /// Zero-value struct literal per concrete canonical class identifier, used by
+    /// a `default` required-field obligation whose field type is a compound class.
+    class_defaults: &'a std::collections::BTreeMap<String, String>,
 }
 
 /// Per-container parameters for emitting a policy encode function set.
@@ -990,6 +995,7 @@ fn emit_policy_layer_body(
     definition: &Definition,
     types: &[crate::emit_tg::RustType],
     layer: &PolicyLayer<'_>,
+    class_defaults: &BTreeMap<String, String>,
 ) -> Result<bool, String> {
     use crate::emit::field_ident;
     use crate::emit_tg::encode_value;
@@ -1162,9 +1168,9 @@ fn emit_policy_layer_body(
                 } else {
                     // The profile field is mandatory but canonical may omit it;
                     // the reviewed `default` substitutes the absent value.
-                    let default = default_expr(ty).ok_or_else(|| {
+                    let default = default_expr(ty, class_defaults).ok_or_else(|| {
                         format!(
-                            "policy: canonical field {canonical} has no scalar default for {}",
+                            "policy: canonical field {canonical} has no default for {}",
                             definition.key.as_string()
                         )
                     })?;
@@ -1213,9 +1219,15 @@ fn wrap_canonical(ty: &crate::emit_tg::RustType, expr: &str) -> String {
     }
 }
 
-/// The expression a class default substitutes for an absent scalar value, or
+/// The expression a class default substitutes for an absent canonical value, or
 /// `None` when the type has no representable default (so the layer fails closed).
-fn default_expr(ty: &crate::emit_tg::RustType) -> Option<String> {
+///
+/// Scalars, byte/string values and vectors are zeroed directly; a compound class
+/// value is the zero literal of its concrete class (`class_defaults`).
+fn default_expr(
+    ty: &crate::emit_tg::RustType,
+    class_defaults: &BTreeMap<String, String>,
+) -> Option<String> {
     use crate::emit_tg::RustType;
     Some(match ty {
         RustType::U32 => "0u32".to_owned(),
@@ -1225,7 +1237,138 @@ fn default_expr(ty: &crate::emit_tg::RustType) -> Option<String> {
         RustType::Bool => "false".to_owned(),
         RustType::String => "::std::string::String::new()".to_owned(),
         RustType::Bytes => "::std::vec::Vec::new()".to_owned(),
+        RustType::VectorBoxed(_) | RustType::VectorBare(_) => "::std::vec::Vec::new()".to_owned(),
+        RustType::ClassBare(name, _) => class_defaults.get(name)?.clone(),
+        RustType::Class(name) => {
+            format!("::std::boxed::Box::new({})", class_defaults.get(name)?)
+        }
         _ => return None,
+    })
+}
+
+/// Builds the zero-value struct literal for every concrete single-constructor
+/// canonical class, keyed by its Rust identifier.
+///
+/// A concrete class (one whose only constructor is named after the class) is
+/// emitted as a struct, so its zero value is a struct literal with every field
+/// zeroed. A class with a non-representable field (a union, `Object`, `Method`,
+/// a cycle, an integer wider than 128 bits) is omitted, so a `default`
+/// obligation on it fails closed instead of emitting an uncompilable literal.
+fn build_class_defaults(
+    class_map: &BTreeMap<String, Vec<&Definition>>,
+    classes: &BTreeSet<String>,
+    bare_ids: &BTreeMap<String, (String, u32)>,
+) -> BTreeMap<String, String> {
+    let mut concrete: BTreeMap<String, &Definition> = BTreeMap::new();
+    for (qname, ctors) in class_map {
+        if ctors.len() != 1 {
+            continue;
+        }
+        let ctor_local = ctors[0]
+            .key
+            .qname
+            .rsplit('.')
+            .next()
+            .unwrap_or(&ctors[0].key.qname);
+        let type_local = qname.rsplit('.').next().unwrap_or(qname);
+        if type_local.eq_ignore_ascii_case(ctor_local) {
+            concrete.insert(ident_for_qname(qname), ctors[0]);
+        }
+    }
+    let mut defaults = BTreeMap::new();
+    for ident in concrete.keys() {
+        let mut visiting = BTreeSet::new();
+        if let Some(literal) = zero_class_literal(
+            ident,
+            concrete[ident],
+            &concrete,
+            classes,
+            bare_ids,
+            &mut visiting,
+        ) {
+            defaults.insert(ident.clone(), literal);
+        }
+    }
+    defaults
+}
+
+/// Returns the `rtd_tg::<Ident> { ... }` literal with every field zeroed, or
+/// `None` when a field has no representable zero value.
+fn zero_class_literal(
+    ident: &str,
+    ctor: &Definition,
+    concrete: &BTreeMap<String, &Definition>,
+    classes: &BTreeSet<String>,
+    bare_ids: &BTreeMap<String, (String, u32)>,
+    visiting: &mut BTreeSet<String>,
+) -> Option<String> {
+    use crate::emit::field_ident;
+    use crate::model::FieldKind;
+
+    if !visiting.insert(ident.to_owned()) {
+        return None;
+    }
+    let types = crate::emit_tg::prepare(ctor, classes, bare_ids).ok()?;
+    let mut fields = Vec::new();
+    for (field, ty) in ctor.fields.iter().zip(&types) {
+        let name = field_ident(&field.name);
+        if field.kind == FieldKind::FlagsWord {
+            fields.push(format!("{name}: 0u32"));
+            continue;
+        }
+        let value = match &field.condition {
+            Some(condition) if condition.presence_only => "false".to_owned(),
+            Some(_) => "None".to_owned(),
+            None => zero_value_expr(ty, concrete, classes, bare_ids, visiting)?,
+        };
+        fields.push(format!("{name}: {value}"));
+    }
+    visiting.remove(ident);
+    if fields.is_empty() {
+        Some(format!("rtd_tg::{ident}"))
+    } else {
+        Some(format!("rtd_tg::{ident} {{ {} }}", fields.join(", ")))
+    }
+}
+
+/// The zero value of one field type, or `None` when it has none.
+fn zero_value_expr(
+    ty: &crate::emit_tg::RustType,
+    concrete: &BTreeMap<String, &Definition>,
+    classes: &BTreeSet<String>,
+    bare_ids: &BTreeMap<String, (String, u32)>,
+    visiting: &mut BTreeSet<String>,
+) -> Option<String> {
+    use crate::emit_tg::RustType;
+    Some(match ty {
+        RustType::U32 => "0u32".to_owned(),
+        RustType::I32 => "0i32".to_owned(),
+        RustType::I64 => "0i64".to_owned(),
+        RustType::F64 => "0.0f64".to_owned(),
+        RustType::Bool => "false".to_owned(),
+        RustType::String => "::std::string::String::new()".to_owned(),
+        RustType::Bytes => "::std::vec::Vec::new()".to_owned(),
+        RustType::VectorBoxed(_) | RustType::VectorBare(_) => "::std::vec::Vec::new()".to_owned(),
+        RustType::ClassBare(name, _) => zero_class_literal(
+            name,
+            concrete.get(name)?,
+            concrete,
+            classes,
+            bare_ids,
+            visiting,
+        )?,
+        RustType::Class(name) => {
+            let literal = zero_class_literal(
+                name,
+                concrete.get(name)?,
+                concrete,
+                classes,
+                bare_ids,
+                visiting,
+            )?;
+            format!("::std::boxed::Box::new({literal})")
+        }
+        RustType::Int128 | RustType::Int256 | RustType::Object | RustType::Method => return None,
     })
 }
 
@@ -1563,6 +1706,7 @@ fn emit_policy_encode_fns(
     definition: &Definition,
     types: &[crate::emit_tg::RustType],
     layers: &[PolicyLayer<'_>],
+    class_defaults: &BTreeMap<String, String>,
 ) -> Result<(), String> {
     use crate::emit_tg::Code;
     use crate::model::FieldKind;
@@ -1676,7 +1820,7 @@ fn emit_policy_encode_fns(
             layer.layer
         ));
         code.line(&extract);
-        if emit_policy_layer_body(&mut code, definition, types, layer)? {
+        if emit_policy_layer_body(&mut code, definition, types, layer, class_defaults)? {
             code.line("Ok(())");
         }
         code.close("}");
@@ -1693,6 +1837,7 @@ fn emit_policy_decode_fns(
     definition: &Definition,
     types: &[crate::emit_tg::RustType],
     layers: &[PolicyLayer<'_>],
+    class_defaults: &BTreeMap<String, String>,
 ) -> Result<(), String> {
     use crate::emit::field_ident;
     use crate::emit_tg::{Code, decode_expr};
@@ -1982,9 +2127,9 @@ fn emit_policy_decode_fns(
                 continue;
             }
             if layer.canonical_defaults.contains(&field.name) {
-                let default = default_expr(ty).ok_or_else(|| {
+                let default = default_expr(ty, class_defaults).ok_or_else(|| {
                     format!(
-                        "policy: canonical field {} has no scalar default for {}",
+                        "policy: canonical field {} has no default for {}",
                         field.name,
                         definition.key.as_string()
                     )
@@ -2110,6 +2255,7 @@ fn emit_struct_codec(
         definition,
         &types,
         &layers,
+        ctx.class_defaults,
     )?;
 
     let mut code = Code::new();
@@ -2162,6 +2308,7 @@ fn emit_struct_codec(
         definition,
         &types,
         &layers,
+        ctx.class_defaults,
     )?;
     if let Some(legacy) = legacy {
         emit_legacy_class_codec(out, &fn_name, &qualified, legacy);
@@ -2291,6 +2438,7 @@ fn emit_enum_codec(
             ctor,
             types,
             layers,
+            ctx.class_defaults,
         )?;
     }
 
@@ -2370,6 +2518,7 @@ fn emit_enum_codec(
             ctor,
             types,
             layers,
+            ctx.class_defaults,
         )?;
     }
     Ok(())

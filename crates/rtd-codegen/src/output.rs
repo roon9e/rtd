@@ -15,12 +15,12 @@ impl Budget {
     /// The budget for the generated multi-layer sidecar.
     ///
     /// `td` mirrors 16 MiB / 400k lines for its sidecar; rtd's representation is
-    /// line-heavier, so the line ceiling is raised to fit the twelve exact
-    /// profiles (225–236). Bytes stay within 16 MiB; the byte ceiling is not
-    /// raised.
+    /// both line- and byte-heavier, so both ceilings are raised to fit the
+    /// thirteen exact profiles (225–237). The byte ceiling rose from 16 MiB to
+    /// 20 MiB for the thirteenth profile.
     pub(crate) const fn layer_sidecar() -> Self {
         Budget {
-            max_bytes: 16 * 1024 * 1024,
+            max_bytes: 20 * 1024 * 1024,
             max_lines: 550_000,
         }
     }
